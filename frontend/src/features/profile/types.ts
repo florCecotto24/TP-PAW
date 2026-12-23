@@ -1,8 +1,6 @@
-// Tipos del área PROFILE. Derivados de openapi.yaml (UserDto, UserPatchDto,
-// CarDto). Se definen localmente para no acoplar la feature a src/api/types.ts
-// más allá de lo necesario; los campos coinciden con el contrato.
+// Types of the profile feature, from openapi.yaml.
 
-/** Bloque de hipervínculos. Siempre incluye `self`; el resto es opcional. */
+/** Links of a representation: `self` always, the others when they apply. */
 export interface Links {
   self: string;
   profilePicture?: string;
@@ -18,13 +16,11 @@ export interface Links {
   [rel: string]: string | undefined;
 }
 
-/** Rol del usuario. */
 export type UserRole = 'user' | 'admin';
 
 /**
- * UserDto público ({@code application/vnd.paw.user.v1+json}) — sin email, CBU, teléfono, role, blocked.
- * UserPrivateDto ({@code application/vnd.paw.user.private.v1+json}) — schema fijo con todos los campos
- * privados; pedirlo con {@code Accept} en GET/PATCH (solo self/admin, 403 si no).
+ * Public view (user.v1): no email, CBU, phone, role or block. The private one (user.private.v1) has them, for that user and
+ * admins only.
  */
 export interface UserDto {
   forename: string;
@@ -53,11 +49,7 @@ export interface UserDto {
   links: Links;
 }
 
-/**
- * Cuerpo del PATCH /users/{id}. Todos opcionales: solo se mandan los campos a
- * cambiar (LINEAMIENTOS / openapi UserPatchDto). La feature usa el subconjunto
- * que el usuario puede editar sobre sí mismo + el cambio de password.
- */
+/** Body of PATCH /users/{id}: only the fields that change. */
 export interface UserPatchDto {
   forename?: string;
   surname?: string;
@@ -71,7 +63,7 @@ export interface UserPatchDto {
   currentPassword?: string;
 }
 
-/** Campos editables del perfil propio (datos, sin password). */
+/** Fields of the own profile, without the password. */
 export interface ProfileFormValues {
   forename: string;
   surname: string;
@@ -81,10 +73,9 @@ export interface ProfileFormValues {
   cbu: string;
 }
 
-/** Tipos de documento expuestos mediante links tipados del usuario privado. */
+/** Documents that the private user links to. */
 export type DocumentType = 'license' | 'identity';
 
-/** Enums de auto (subconjunto necesario para mostrar el CarDto). */
 export type CarType =
   | 'sedan'
   | 'hatchback'
@@ -104,7 +95,7 @@ export type CarStatus =
   | 'unavailable'
   | 'deactivated';
 
-/** Teaser de auto para colecciones (favoritos, autos activos en perfil). */
+/** Car of a collection. */
 export interface CarSummaryDto {
   brandName: string;
   modelName: string;

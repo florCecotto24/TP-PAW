@@ -43,7 +43,7 @@ public class CarBookableSegmentController {
     }
 
     @GET
-    @Produces(VndMediaType.BOOKABLE_SEGMENT_V1_JSON)
+    @Produces(VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON)
     @PreAuthorize("@carResourceAccess.canListBookableSegments("
             + "#id, #offered, @currentUserResolver.currentPrincipalOrNull())")
     public Response listBookableSegments(

@@ -72,11 +72,11 @@ public class RecordingJavaMailSender implements JavaMailSender {
 
     @Override
     public void send(final SimpleMailMessage simpleMessage) {
-        throw new UnsupportedOperationException("SimpleMailMessage not used in EmailServiceImpl");
+        throw new UnsupportedOperationException("SimpleMailMessage not used by the mail senders");
     }
 
     @Override
     public void send(final SimpleMailMessage... simpleMessages) {
-        throw new UnsupportedOperationException("SimpleMailMessage not used in EmailServiceImpl");
+        throw new UnsupportedOperationException("SimpleMailMessage not used by the mail senders");
     }
 }

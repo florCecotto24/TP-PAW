@@ -20,7 +20,7 @@ import ar.edu.itba.paw.services.support.RecordingJavaMailSender;
 import ar.edu.itba.paw.services.support.RecordingLogProvider;
 import ar.edu.itba.paw.services.support.RejectingJavaMailSender;
 
-class UserAccountEmailServiceImplTest {
+class UserAccountEmailSenderTest {
 
     @BeforeEach
     void setUp() {
@@ -30,7 +30,7 @@ class UserAccountEmailServiceImplTest {
     @Test
     void testSendAdminPromotedLogsTheUserIdAndNotTheAddress() {
         // 1.Arrange
-        final UserAccountEmailServiceImpl service = serviceSendingWith(new RecordingJavaMailSender());
+        final UserAccountEmailSender service = serviceSendingWith(new RecordingJavaMailSender());
         final AdminPromotedEmailPayload payload = AdminPromotedEmailPayload.builder()
                 .messageLocale(Locale.ENGLISH)
                 .recipientEmail("admin@test.com")
@@ -50,7 +50,7 @@ class UserAccountEmailServiceImplTest {
     @Test
     void testSendPasswordResetCodeRejectedBySmtpLogsTheFailureWithoutTheAddress() {
         // 1.Arrange
-        final UserAccountEmailServiceImpl service = serviceSendingWith(new RejectingJavaMailSender());
+        final UserAccountEmailSender service = serviceSendingWith(new RejectingJavaMailSender());
         final PasswordResetCodeEmailPayload payload = PasswordResetCodeEmailPayload.builder()
                 .messageLocale(Locale.ENGLISH)
                 .recipientEmail("user@test.com")
@@ -66,11 +66,11 @@ class UserAccountEmailServiceImplTest {
         Assertions.assertFalse(log.contains("user@test.com"), log);
     }
 
-    private static UserAccountEmailServiceImpl serviceSendingWith(final JavaMailSender sender) {
+    private static UserAccountEmailSender serviceSendingWith(final JavaMailSender sender) {
         final StaticMessageSource messages = new StaticMessageSource();
         messages.setUseCodeAsDefaultMessage(true);
         final MailPublicUrls urls = new MailPublicUrls(new StandardEnvironment());
-        return new UserAccountEmailServiceImpl(
+        return new UserAccountEmailSender(
                 new MailDispatchSupport(new StandardEnvironment(), sender, messages, urls),
                 urls, messages, new TemplateEngine(), VerificationCodePolicy.fromValidatedConfiguration(6, 15));
     }

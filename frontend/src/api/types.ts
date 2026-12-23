@@ -1,13 +1,12 @@
-// Tipos del contrato de la API (subconjunto usado por la infra core).
-// Derivados de openapi.yaml. Las páginas de feature (F9) extienden esto.
+// Types of the API contract that the shared code uses, taken from openapi.yaml. Each feature adds its own.
 
-/** Bloque de hipervínculos presente en TODA representación (siempre `self`). */
+/** Links of a representation: always `self`. */
 export interface Links {
   self: string;
   [rel: string]: string;
 }
 
-/** DTO de usuario público (lectura). Campos privados solo en user.private MIME. */
+/** Public view of a user. The private fields are only in the user.private type. */
 export interface UserDto {
   forename: string;
   surname: string;
@@ -28,7 +27,7 @@ export interface UserDto {
   identityUploaded?: boolean;
   hasProfilePicture?: boolean;
   blocked?: boolean;
-  /** Por qué está bloqueado: `refund_overdue` se levanta solo al subir los comprobantes; `admin`, no. */
+  /** Why the account is blocked: `refund_overdue` ends when the receipts are uploaded; `admin` does not. */
   blockReason?: 'admin' | 'refund_overdue' | null;
   /** Reservations with an overdue refund proof (user.private); the most overdue is links.blocked-overdue-reservation. */
   overdueRefundProofCount?: number;
@@ -54,7 +53,7 @@ export interface UserDto {
   };
 }
 
-/** Cuerpo para registrar un usuario (POST /users). */
+/** Body of POST /users. */
 export interface UserCreateDto {
   email: string;
   forename: string;
@@ -71,7 +70,7 @@ export interface ErrorDto {
   errors?: Array<{ field: string; message: string }>;
 }
 
-/** Links de paginación parseados del header `Link` (RFC 5988) + X-Total-Count. */
+/** Pagination links of the `Link` header (RFC 5988) and the total of X-Total-Count. */
 export interface PageLinks {
   first?: string;
   prev?: string;

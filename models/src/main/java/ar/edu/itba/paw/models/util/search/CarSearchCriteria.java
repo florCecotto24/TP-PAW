@@ -26,8 +26,6 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
     private final Instant availabilityRangeEndExclusive;
     /** When set, SQL requires published availability reaching this wall-calendar day or later. */
     private final LocalDate browseWallDate;
-    /** When set, SQL excludes cars owned by this user id (public rider browse). */
-    private final Long excludeOwnerUserId;
     private final List<Long> neighborhoodIds;
     /** Non-null when the rider chose flexible dates: month to search within (wall calendar). */
     private final YearMonth flexibleMonth;
@@ -46,7 +44,6 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
         this.availabilityRangeStart = b.availabilityRangeStart;
         this.availabilityRangeEndExclusive = b.availabilityRangeEndExclusive;
         this.browseWallDate = b.browseWallDate;
-        this.excludeOwnerUserId = b.excludeOwnerUserId;
         this.neighborhoodIds = normalizeIdList(b.neighborhoodIds);
         this.flexibleMonth = b.flexibleMonth;
         this.flexibleDays = b.flexibleDays;
@@ -78,7 +75,6 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
         private String sortBy = "date";
         private String sortDirection = "desc";
         private LocalDate browseWallDate;
-        private Long excludeOwnerUserId;
         private List<Long> neighborhoodIds = List.of();
         private YearMonth flexibleMonth;
         private Integer flexibleDays;
@@ -150,11 +146,6 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
             return this;
         }
 
-        public Builder excludeOwnerUserId(final Long excludeOwnerUserId) {
-            this.excludeOwnerUserId = excludeOwnerUserId;
-            return this;
-        }
-
         public Builder neighborhoodIds(final List<Long> neighborhoodIds) {
             this.neighborhoodIds = neighborhoodIds == null ? List.of() : List.copyOf(neighborhoodIds);
             return this;
@@ -218,10 +209,6 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
 
     public LocalDate getBrowseWallDate() {
         return browseWallDate;
-    }
-
-    public Long getExcludeOwnerUserId() {
-        return excludeOwnerUserId;
     }
 
     public List<Long> getNeighborhoodIds() {

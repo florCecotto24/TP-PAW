@@ -3,7 +3,6 @@ package ar.edu.itba.paw.persistence.car;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Optional;
-import java.util.Set;
 
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.FavCar;
@@ -51,10 +50,4 @@ public interface FavCarDao {
      */
     Page<CarCard> findFavoriteCarCards(
             long userId, Collection<Car.Status> allowedStatuses, int page, int pageSize);
-
-    /**
-     * Returns the subset of {@code carIds} already favorited by {@code userId}. Used to annotate
-     * card grids (search, home, etc.) with the current heart state in a single query.
-     */
-    Set<Long> filterFavoritedCarIds(long userId, Collection<Long> carIds);
 }

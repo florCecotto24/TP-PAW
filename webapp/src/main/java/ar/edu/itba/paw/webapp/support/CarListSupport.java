@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.util.List;
 import java.util.Objects;
-
 import javax.ws.rs.NotAcceptableException;
 import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.MediaType;
@@ -20,8 +19,9 @@ import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
-import ar.edu.itba.paw.services.car.FavCarService;
+import ar.edu.itba.paw.services.car.CarSearchService;
 import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -37,10 +37,11 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 @Component
 public final class CarListSupport {
 
-    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON);
-    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
+    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_LIST_V1_JSON);
+    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_LIST_V1_JSON);
 
     private final CarService carService;
+    private final CarSearchService carSearchService;
     private final AdminService adminService;
     private final CarResourceAccess carResourceAccess;
     private final PaginationSupport paginationSupport;
@@ -49,11 +50,13 @@ public final class CarListSupport {
     @Autowired
     public CarListSupport(
             final CarService carService,
+            final CarSearchService carSearchService,
             final AdminService adminService,
             final CarResourceAccess carResourceAccess,
             final PaginationSupport paginationSupport,
             final FavCarService favCarService) {
         this.carService = carService;
+        this.carSearchService = carSearchService;
         this.adminService = adminService;
         this.carResourceAccess = carResourceAccess;
         this.paginationSupport = paginationSupport;
@@ -129,19 +132,22 @@ public final class CarListSupport {
         final List<Car.Status> statuses = query.getStatus().isEmpty()
                 ? List.of(Car.Status.ACTIVE)
                 : toCarStatuses(query.getStatus());
-        final OwnerCarSearchCriteria criteria = carService.buildOwnerCarSearchCriteria(
-                ownerId,
-                query.getCategories(),
-                query.getTransmissions(),
-                query.getPowertrains(),
-                query.getPriceMin(),
-                query.getPriceMax(),
-                statuses,
-                query.getMinimumRatings(),
-                query.getQ(),
-                paging.getZeroBasedPage(),
-                paging.getPageSize(),
-                RestCarSortMapper.toInternalSort(query.getSort()));
+        final String[] order = RestCarSortMapper.toInternalSort(query.getSort()).split(",");
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .carStatusFilters(statuses)
+                .textQuery(query.getQ())
+                .carTypes(query.getCategories())
+                .transmissions(query.getTransmissions())
+                .powertrains(query.getPowertrains())
+                .minPrice(query.getPriceMin())
+                .maxPrice(query.getPriceMax())
+                .minimumRatings(query.getMinimumRatings())
+                .page(paging.getZeroBasedPage())
+                .pageSize(paging.getPageSize())
+                .sortBy(order[0])
+                .sortDirection(order[1])
+                .prioritizeRefundPending(true)
+                .build();
         return pagedCarSummaries(carService.getOwnerCarCards(criteria), paging, uriInfo);
     }
 
@@ -167,7 +173,7 @@ public final class CarListSupport {
                 .flexDays(query.getFlexDays())
                 .priceMarketPositions(query.getPriceMarketPositions())
                 .build();
-        return pagedCarSummaries(carService.browseCarCards(searchRequest), paging, uriInfo);
+        return pagedCarSummaries(carSearchService.browseCarCards(searchRequest), paging, uriInfo);
     }
 
     private static Response pagedCarSummaries(
@@ -198,8 +204,8 @@ public final class CarListSupport {
             final UriInfo uriInfo) {
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<CarSummaryDto>>(dtos) {})
-                        .type(VndMediaType.CAR_SUMMARY_V1_JSON)
-                        .header("X-Total-Count", totalItems);
+                        .type(VndMediaType.CAR_SUMMARY_LIST_V1_JSON)
+                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
     }
@@ -211,8 +217,8 @@ public final class CarListSupport {
             final UriInfo uriInfo) {
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<CarPrivateDto>>(dtos) {})
-                        .type(VndMediaType.CAR_PRIVATE_V1_JSON)
-                        .header("X-Total-Count", totalItems);
+                        .type(VndMediaType.CAR_PRIVATE_LIST_V1_JSON)
+                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
     }
@@ -236,7 +242,7 @@ public final class CarListSupport {
         carResourceAccess.requireViewableCar(carId, viewer);
         final PaginationParams paging = paginationSupport.forSimilarCars(query.getPage(), query.getPageSize());
         final Page<CarCardWithMarket> similar =
-                carService.findSimilarCarCards(carId, paging.getZeroBasedPage(), paging.getPageSize());
+                carSearchService.findSimilarCarCards(carId, paging.getZeroBasedPage(), paging.getPageSize());
         return pagedCarSummaries(similar, paging, uriInfo);
     }
 

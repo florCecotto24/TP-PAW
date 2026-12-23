@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.user;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -156,7 +157,7 @@ public class OtpAttemptLimiter {
     }
 
     private static String normalize(final String emailKey) {
-        return emailKey == null ? "" : emailKey.trim().toLowerCase(java.util.Locale.ROOT);
+        return emailKey == null ? "" : emailKey.trim().toLowerCase(Locale.ROOT);
     }
 
     /** Key space for email-verification OTP <em>issuance</em> (separate from failed-verify lockout). */

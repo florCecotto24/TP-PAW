@@ -1,5 +1,4 @@
-// i18n del área OWNER (es/en), prefijo `owner.`. Se mergea en el bundle global
-// desde index.ts (ownerI18n). Mantener ambos idiomas en sincronía.
+// Texts of the owner feature (`owner.`), merged in src/i18n/index.ts.
 
 export const ownerI18n = {
   es: {

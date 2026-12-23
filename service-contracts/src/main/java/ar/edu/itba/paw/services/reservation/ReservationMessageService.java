@@ -13,11 +13,7 @@ public interface ReservationMessageService {
 
     boolean isChatAvailable(Reservation reservation);
 
-    int getMessageBodyMaxLength();
-
     int getHistoryPageSize();
-
-    int getMaxChatAttachmentMegabytes();
 
     Page<ReservationMessageDto> getMessagesForParticipant(
             long viewerUserId, long reservationId, Integer page, Integer size);
@@ -62,8 +58,6 @@ public interface ReservationMessageService {
      */
     Optional<BinaryContent> findMessageAttachmentContentForAdmin(long reservationId, long messageId);
 
-    boolean canParticipantAccessReservationChat(long viewerUserId, long reservationId);
-
     int dispatchChatDigestEmails();
 
     /**
@@ -92,7 +86,6 @@ public interface ReservationMessageService {
     /** Participant-scoped message fetch for {@code GET .../messages/{messageId}}. */
     Optional<ReservationMessageDto> getMessageForParticipant(
             long viewerUserId, long reservationId, long messageId);
-
 
     /** Admin-scoped message DTO fetch (no participant gate). */
     Optional<ReservationMessageDto> findMessageDtoForAdmin(long reservationId, long messageId);

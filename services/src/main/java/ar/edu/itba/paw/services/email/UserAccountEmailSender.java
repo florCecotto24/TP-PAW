@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSource;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
@@ -23,15 +23,15 @@ import ar.edu.itba.paw.mail.MailPublicUrls;
 import ar.edu.itba.paw.policy.VerificationCodePolicy;
 
 /**
- * Identity / auth lifecycle emails. Extracted from {@code EmailServiceImpl}.
+ * Identity / auth lifecycle emails.
  *
  * Every public method is an {@code @Async} mail sender: Thymeleaf template render + dispatch
  * through {@link MailDispatchSupport}, no JPA touch. {@code @Transactional} is intentionally omitted.
  */
-@Service
-public class UserAccountEmailServiceImpl implements UserAccountEmailService {
+@Component
+class UserAccountEmailSender {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(UserAccountEmailServiceImpl.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(UserAccountEmailSender.class);
 
     private static final String EMAIL_VERIFICATION_TEMPLATE = "html/email-verification-code";
     private static final String PASSWORD_RESET_TEMPLATE = "html/password-reset-code";
@@ -45,7 +45,7 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
     private final VerificationCodePolicy verificationCodePolicy;
 
     @Autowired
-    public UserAccountEmailServiceImpl(
+    UserAccountEmailSender(
             final MailDispatchSupport mailDispatch,
             final MailPublicUrls mailPublicUrls,
             @Qualifier("emailMessageSource") final MessageSource emailMessageSource,
@@ -58,7 +58,6 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         this.verificationCodePolicy = verificationCodePolicy;
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendEmailVerificationCode(final EmailVerificationCodeEmailPayload payload) {
         final String to = payload.getRecipientEmail();
@@ -86,7 +85,6 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendAdminInvitation(final AdminInvitationEmailPayload payload) {
         final String to = payload.getRecipientEmail();
@@ -112,7 +110,6 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendAdminPromoted(final AdminPromotedEmailPayload payload) {
         if (payload == null) {
@@ -145,7 +142,6 @@ public class UserAccountEmailServiceImpl implements UserAccountEmailService {
         }
     }
 
-    @Override
     @Async("mailTaskExecutor")
     public void sendPasswordResetCode(final PasswordResetCodeEmailPayload payload) {
         final String to = payload.getRecipientEmail();

@@ -20,7 +20,9 @@ import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarModel;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
@@ -29,11 +31,16 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 public class CarMarketInsightServiceImpl implements CarMarketInsightService {
 
     private final CarService carService;
+    private final CarSearchService carSearchService;
     private final CarModelService carModelService;
 
     @Autowired
-    public CarMarketInsightServiceImpl(@Lazy final CarService carService, final CarModelService carModelService) {
+    public CarMarketInsightServiceImpl(
+            @Lazy final CarService carService,
+            @Lazy final CarSearchService carSearchService,
+            final CarModelService carModelService) {
         this.carService = carService;
+        this.carSearchService = carSearchService;
         this.carModelService = carModelService;
     }
 
@@ -50,7 +57,7 @@ public class CarMarketInsightServiceImpl implements CarMarketInsightService {
                     .orElseThrow(() -> new CarNotFoundException(excludeCarId));
         }
         final long minimumCars = excludeCarId == null ? CarPriceMarketInsight.MIN_COMPARABLE_CARS : 1;
-        return carService.findActiveDayPriceMarketInsightByBrandAndModel(
+        return carSearchService.findActiveDayPriceMarketInsightByBrandAndModel(
                         model.getBrand().getName(), model.getName(), excludeCarId)
                 .filter(insight -> insight.getSampleCount() >= minimumCars);
     }
@@ -59,6 +66,16 @@ public class CarMarketInsightServiceImpl implements CarMarketInsightService {
     @Transactional(readOnly = true)
     public Map<Long, ConsumerCarCardMarketContext> resolveConsumerPriceMarketContexts(
             final List<CarCard> cards) {
+        return contextsByCarId(cards);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CarCardWithMarket> withMarketContext(final Page<CarCard> cards) {
+        return CarCardWithMarket.page(cards, contextsByCarId(cards.getContent()));
+    }
+
+    private Map<Long, ConsumerCarCardMarketContext> contextsByCarId(final List<CarCard> cards) {
         if (cards == null || cards.isEmpty()) {
             return Map.of();
         }
@@ -78,7 +95,7 @@ public class CarMarketInsightServiceImpl implements CarMarketInsightService {
             models.add(bm[1]);
         }
         final List<CarModelPriceSample> samples =
-                carService.findActiveDayPricesForBrandModelPairs(brands, models);
+                carSearchService.findActiveDayPricesForBrandModelPairs(brands, models);
         final Map<String, List<CarModelPriceSample>> samplesByPair = samples.stream()
                 .collect(Collectors.groupingBy(s -> pairKey(s.getBrand(), s.getModel())));
 

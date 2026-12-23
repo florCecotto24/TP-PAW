@@ -1,6 +1,4 @@
-// i18n del área AUTH. Claves planas con prefijo `auth.` (el host las mergea en
-// el bundle global de i18next). Cubre TODA clave referenciada por las páginas
-// de auth. Las claves comunes (validation.*, error.*) viven en el bundle global.
+// Texts of the auth feature (`auth.`), merged in src/i18n/index.ts.
 
 const es: Record<string, string> = {
   'auth.password.show': 'Mostrar contraseña',

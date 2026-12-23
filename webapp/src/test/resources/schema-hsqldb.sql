@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS cars (
 
     minimum_rental_days INTEGER DEFAULT 1 NOT NULL,
 
+    CONSTRAINT cars_transmission_check CHECK (transmission IN ('MANUAL', 'AUTOMATIC', 'SEMI_AUTOMATIC')),
+    CONSTRAINT cars_powertrain_check CHECK (powertrain IN ('GASOLINE', 'DIESEL', 'ELECTRIC', 'HYBRID', 'CNG')),
     CONSTRAINT cars_status_check CHECK (status IN ('active', 'paused', 'admin_paused', 'lack_doc', 'unavailable', 'deactivated')),
     CONSTRAINT cars_status_before_admin_pause_check
         CHECK (status_before_admin_pause IN ('active', 'paused', 'lack_doc', 'unavailable')),

@@ -37,7 +37,7 @@ import ar.edu.itba.paw.webapp.support.ReviewSubmitSupport;
  */
 @Path("/reviews")
 @Component
-public class ReviewsController {
+public class ReviewController {
 
     private final CurrentUserResolver currentUserResolver;
     private final ReviewRepresentationSupport reviewRepresentationSupport;
@@ -47,7 +47,7 @@ public class ReviewsController {
     private UriInfo uriInfo;
 
     @Autowired
-    public ReviewsController(
+    public ReviewController(
             final CurrentUserResolver currentUserResolver,
             final ReviewRepresentationSupport reviewRepresentationSupport,
             final ReviewSubmitSupport reviewSubmitSupport) {
@@ -57,7 +57,7 @@ public class ReviewsController {
     }
 
     @GET
-    @Produces(VndMediaType.REVIEW_V1_JSON)
+    @Produces(VndMediaType.REVIEW_LIST_V1_JSON)
     @PreAuthorize("@reviewResourceAccess.canListReservationReviews("
             + "#reservation, @currentUserResolver.currentPrincipalOrNull())")
     public Response listReviews(
@@ -83,8 +83,9 @@ public class ReviewsController {
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @MultipartUpload(MultipartUpload.Kind.REVIEW)
     @Produces(VndMediaType.REVIEW_V1_JSON)
+    @PreAuthorize("@reviewResourceAccess.canReview(#reservationUri, @currentUserResolver.currentPrincipalOrNull())")
     public Response submitReview(
-            @FormDataParam("reservationUri") final String reservationUri,
+            @P("reservationUri") @FormDataParam("reservationUri") final String reservationUri,
             @FormDataParam("rating") final Integer rating,
             @FormDataParam("comment") final String comment,
             @FormDataParam("image") final FormDataBodyPart imagePart) throws IOException {

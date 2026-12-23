@@ -28,6 +28,7 @@ import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.persistence.car.CarAvailabilityDao;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -62,16 +63,14 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
          *   created one), so this is a "top 1" pagination case and must use the 1+1 pattern.
          * - Step 2 (JPQL):   hydrate the {@link CarAvailability} entity by id.
          */
-        @SuppressWarnings("unchecked")
-        final List<Number> ids = em.createNativeQuery(
+        final List<Number> ids = NativeRows.numbers(em.createNativeQuery(
                         "SELECT la.id FROM car_availability la "
                                 + "WHERE la.car_id = :carId "
                                 + "AND la.start_date <= :day AND la.end_date >= :day "
                                 + "ORDER BY la.created_at DESC, la.id DESC "
                                 + "LIMIT 1")
                 .setParameter("carId", carId)
-                .setParameter("day", day)
-                .getResultList();
+                .setParameter("day", day));
         if (ids.isEmpty()) {
             return Optional.empty();
         }
@@ -165,7 +164,6 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<CarAvailability> findCurrentByCar(
             final long carId, final LocalDate from, final LocalDate until, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
@@ -254,15 +252,13 @@ public class CarAvailabilityJpaDao implements CarAvailabilityDao {
         if (carIds == null || carIds.isEmpty()) {
             return Map.of();
         }
-        @SuppressWarnings("unchecked")
-        final List<Object[]> rows = em.createNativeQuery(
+        final List<Object[]> rows = NativeRows.of(em.createNativeQuery(
                         "SELECT la.car_id, MIN(la.day_price) FROM car_availability la "
                                 + "WHERE la.car_id IN (:carIds) AND la.kind = '" + CarQueries.KIND_OFFERED + "' "
                                 + "AND " + CarQueries.decidesSomeDay("la", "today") + " "
                                 + "GROUP BY la.car_id")
                 .setParameter("carIds", carIds)
-                .setParameter("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)))
-                .getResultList();
+                .setParameter("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE))));
         final Map<Long, BigDecimal> result = new HashMap<>();
         for (final Object[] row : rows) {
             final long carId = ((Number) row[0]).longValue();

@@ -42,7 +42,7 @@ function DiscoveryGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  // Rehidrata la sesión (tokens + URN) desde localStorage al arrancar.
+  // Restores the session (tokens and user URN) from localStorage.
   useEffect(() => {
     useSessionStore.getState().loadFromStorage();
   }, []);

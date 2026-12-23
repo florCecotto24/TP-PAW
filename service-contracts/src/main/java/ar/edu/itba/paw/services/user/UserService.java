@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.user;
 
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -8,7 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
@@ -149,75 +147,16 @@ public interface UserService {
     void updateRatingAsOwner(long userId, BigDecimal average);
 
     /**
-     * The user's explicitly-chosen UI locale (from {@code latest_locale}), if any. Returns {@link Optional#empty()}
-     * when the user has not picked one; callers can then fall back to a cookie or system default. Only returns
-     * locales the application supports; unknown stored tags are normalised to empty.
-     */
-    Optional<Locale> findUserPreferredLocale(long userId);
-
-    /** Locale for async mail copy for this user; defaults to English when unknown. */
-    Locale resolveMailLocale(long userId);
-
-    /**
-     * Locale for mail when the user has a persisted {@link User#getLatestLocale()}; otherwise {@code fallback}
-     * (or English if {@code fallback} is null).
-     */
-    Locale resolveMailLocaleOrElse(long userId, Locale fallback);
-
-    /**
-     * In-memory variant of {@link #resolveMailLocale(long)} for callers that already hold a loaded
-     * {@link User} entity (e.g. schedulers that JOIN FETCH rider/owner). Avoids a redundant
-     * {@code SELECT users WHERE id = ?} per row in tight loops.
-     */
-    Locale resolveMailLocaleFor(User user);
-
-    /**
      * Persists a valid CBU or clears it when the trimmed input is empty.
      * @throws ar.edu.itba.paw.exception.user.InvalidCbuFormatException when input is non-blank but not a valid CBU
      */
     void updateCbu(long userId, String cbu);
 
     /**
-     * Non-blank CBU for payouts; {@code userId} must exist and have a stored CBU.
-     *
-     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when the account is missing
-     * @throws ar.edu.itba.paw.exception.user.CBUNotFoundException when CBU is unset or blank
-     */
-    String getUserCbu(long userId);
-
-    /** Whether {@code user} has a persisted CBU that satisfies {@link ar.edu.itba.paw.models.util.rules.CbuRules}. */
-    boolean hasValidCbu(User user);
-
-    /**
-     * Whether both profile verification documents are present (license and government ID file slots).
-     * Used to gate booking when riders must upload documentation first.
-     */
-    boolean hasUploadedLicenseAndIdentity(User user);
-
-    /**
-     * Combined gate used by the publish-car flow: the user has a valid CBU <em>and</em> a stored
-     * identity document. Centralises what the controller previously assembled inline as
-     * {@code hasValidCbu(user) && user.getIdentityFileId().isPresent()} so callers do not need
-     * to remember which fields participate in the prerequisite.
-     */
-    boolean meetsPublishingPrerequisites(User user);
-
-    /**
-     * Resolves the stored profile document of {@code documentType} for {@code userId} in one call.
-     * Returns empty when the user is unknown, the slot is empty, or the underlying stored file row
-     * is missing. Centralises the two-step lookup ({@link #getUserById(long)} plus the per-document
-     * file id) so the download/view endpoints don't have to.
-     */
-    Optional<StoredFile> findProfileDocument(long userId, UserDocumentType documentType);
-
-    /**
      * Same scoping as {@link #findProfileDocument} but returns a detached
      * {@link BinaryContent} value object so download endpoints don't leak the JPA entity.
      */
     Optional<BinaryContent> findProfileDocumentContent(long userId, UserDocumentType documentType);
-
-    /** Whether {@code cbuRaw} is acceptable as a CBU per {@link ar.edu.itba.paw.models.util.rules.CbuRules}. */
-    boolean isValidCbuFormat(String cbuRaw);
 
     /**
      * Registration: creates the user and runs the post-registration account-confirmation step (policy and side effects are internal to the service).
@@ -275,11 +214,6 @@ public interface UserService {
      */
     User createAdminUserWithEncodedPassword(String email, String forename, String surname,
                                             String bcryptEncodedHash, long assignedByUserId);
-
-    /**
-     * Paginated list of every user in the system, ordered by id. Admin-only listing.
-     */
-    Page<User> findAllUsersPaginated(int page, int pageSize);
 
     /**
      * Admin user listing with optional filters ({@code blocked}, {@code role}, {@code query}).

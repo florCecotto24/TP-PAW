@@ -1,7 +1,4 @@
-/**
- * Claves planas de los componentes compartidos de Ryden.
- * Se mergean en el bundle global vía unflatten en src/i18n/index.ts.
- */
+/** Texts of the shared components, with flat keys that src/i18n/index.ts nests. */
 export const rydenI18n = {
   es: {
     'common.day': 'día',

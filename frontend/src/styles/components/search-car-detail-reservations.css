@@ -178,8 +178,8 @@
     line-height: 1.5;
 }
 
-/* Ocultar el círculo del radio sin display:none: si el input no participa en el layout, el clic en la
-   etiqueta no activa el control en varios navegadores (el select nativo del resto del formulario sí funciona). */
+/* Hides the circle of the radio without display:none: some browsers ignore a click on the label of an input that is out of
+   the layout. */
 .neighborhood-picker:not(.neighborhood-picker--search-bar) input[type="radio"].js-neighborhood-pick {
     position: absolute !important;
     width: 1px !important;

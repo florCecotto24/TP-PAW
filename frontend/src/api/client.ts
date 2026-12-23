@@ -5,9 +5,9 @@ import { resolveApiUrl } from './uri';
 // =============================================================================
 // Ryden hypermedia client
 // -----------------------------------------------------------------------------
-// Thin layer over `fetch` that implements the API contract (LINEAMIENTOS):
-//   - §1.7  sets Accept/Content-Type to the `vnd.paw.*` vendor MIME types.
-//   - §1.8  stateless auth through the Authorization header:
+// Thin layer over `fetch` that implements the API contract:
+//   - sets Accept/Content-Type to the `vnd.paw.*` vendor MIME types.
+//   - stateless auth through the Authorization header:
 //             * "login" = Basic base64(email:password) to a neutral endpoint;
 //               the response carries X-Access-Token / X-Refresh-Token and a
 //               Link rel="authenticated-user" header with the signed-in user's URN.
@@ -18,7 +18,7 @@ import { resolveApiUrl } from './uri';
 //               it and repeat their request with the new access token.
 //             * if the refresh is rejected too, the session is gone: the store drops it
 //               (onSessionExpired) and the request is repeated without Authorization.
-//   - §1.6  pagination ONLY through the `Link` header (RFC 5988) + X-Total-Count.
+//   - pagination ONLY through the `Link` header (RFC 5988) + X-Total-Count.
 //   - hyperlinks: navigation follows the DTOs' `links` (follow); URLs are never
 //     built by hand.
 //   - conditional GET: when an earlier response carried an `ETag`, refetches send
@@ -42,7 +42,7 @@ export interface TokenAccessors {
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// Provider of the active language for the `Accept-Language` header (LINEAMIENTOS §3.3). Injected by
+// Provider of the active language for the `Accept-Language` header. Injected by
 // the i18n layer (setAcceptLanguageProvider) so this client is not coupled to i18next; by default it
 // adds no header (tests / contexts without i18n).
 let acceptLanguageProvider: () => string | null = () => null;
@@ -134,7 +134,7 @@ export function isFormDataBody(body: unknown): boolean {
 }
 
 // "Neutral" endpoint to authenticate with Basic / renew with the refresh token.
-// The API has NO /me or /login; the API descriptor at `/` (§1.10) is the light,
+// The API has NO /me or /login; the API descriptor at `/` is the light,
 // public endpoint openapi.yaml recommends for this: it returns the tokens in
 // headers and the Link rel="authenticated-user".
 export const AUTH_PROBE_PATH = '/api';
@@ -365,7 +365,7 @@ export class HypermediaClient {
   private buildInit(opts: RequestOptions, authorization: string | null): RequestInit {
     const headers = new Headers();
     if (opts.accept) headers.set('Accept', opts.accept);
-    // Client-side i18n: the backend negotiates the language through Accept-Language (LINEAMIENTOS §3.3).
+    // Client-side i18n: the backend negotiates the language through Accept-Language.
     const acceptLanguage = acceptLanguageProvider();
     if (acceptLanguage) headers.set('Accept-Language', acceptLanguage);
 
@@ -638,7 +638,7 @@ export class HypermediaClient {
    * "Login": sends Authorization: Basic base64(email:password) to the neutral
    * endpoint `/`. The response carries X-Access-Token / X-Refresh-Token (absorbed
    * by absorbAuthHeaders -> onTokens) and the Link rel="authenticated-user"
-   * (-> onAuthenticatedUser). There is no /login or /me (§1.8).
+   * (-> onAuthenticatedUser). There is no /login or /me.
    */
   async loginBasic(email: string, password: string): Promise<void> {
     const basic = `Basic ${encodeBase64(`${email}:${password}`)}`;

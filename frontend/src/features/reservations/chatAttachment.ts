@@ -1,4 +1,4 @@
-/** Validación de adjuntos de chat — límites desde GET /config. */
+/** Validates the files of the chat against the limits of GET /config. */
 
 import { getClientConfig, megabytesToBytes } from '../../api/clientConfig';
 

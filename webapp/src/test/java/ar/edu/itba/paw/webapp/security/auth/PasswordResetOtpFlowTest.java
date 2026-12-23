@@ -16,12 +16,15 @@ import java.util.Locale;
 import java.util.Optional;
 
 import javax.servlet.FilterChain;
+import javax.validation.ConstraintValidator;
+import javax.validation.ConstraintValidatorFactory;
 import javax.validation.ConstraintViolationException;
 import javax.validation.Validation;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.validation.Validator;
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
@@ -245,11 +248,11 @@ class PasswordResetOtpFlowTest {
                 UserValidationPolicy.fromValidatedConfiguration(8, 72, 200, 50, 30, 500, "^[0-9+]+$");
         final StaticMessageSource messages = new StaticMessageSource();
         messages.setUseCodeAsDefaultMessage(true);
-        final javax.validation.Validator validator = Validation.byDefaultProvider().configure()
-                .constraintValidatorFactory(new javax.validation.ConstraintValidatorFactory() {
+        final Validator validator = Validation.byDefaultProvider().configure()
+                .constraintValidatorFactory(new ConstraintValidatorFactory() {
                     @Override
-                    @SuppressWarnings("unchecked")
-                    public <T extends javax.validation.ConstraintValidator<?, ?>> T getInstance(final Class<T> key) {
+                    @SuppressWarnings("unchecked") // the key names the class, so T is that validator
+                    public <T extends ConstraintValidator<?, ?>> T getInstance(final Class<T> key) {
                         try {
                             return key == RegistrationPasswordRulesValidator.class
                                     ? (T) new RegistrationPasswordRulesValidator(policy, messages)
@@ -260,7 +263,7 @@ class PasswordResetOtpFlowTest {
                     }
 
                     @Override
-                    public void releaseInstance(final javax.validation.ConstraintValidator<?, ?> instance) {
+                    public void releaseInstance(final ConstraintValidator<?, ?> instance) {
                     }
                 })
                 .buildValidatorFactory().getValidator();

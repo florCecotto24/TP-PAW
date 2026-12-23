@@ -26,7 +26,7 @@ import ar.edu.itba.paw.models.util.format.DeletedAccountEmails;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
 import ar.edu.itba.paw.models.util.time.WallDateTimeDisplayFormat;
 /**
- * Cross-cutting mail-dispatch primitives shared by every {@code *EmailServiceImpl}.
+ * Cross-cutting mail-dispatch primitives shared by every {@code *EmailSender}.
  *
  * Encapsulates the JavaMail/MimeMessage assembly, exception wrapping, and the small set of
  * locale-aware Thymeleaf helpers (HTML lang attribute, optional-email fallback,
@@ -72,7 +72,7 @@ public final class MailDispatchSupport {
     /**
      * Runs {@code action}; rethrows {@link EmailMessagingException} as-is and wraps any
      * {@link RuntimeException} (Thymeleaf template parse/render errors, Spring
-     * {@code NoSuchMessageException}, etc.) into one so the calling {@code *EmailServiceImpl} only
+     * {@code NoSuchMessageException}, etc.) into one so the calling {@code *EmailSender} only
      * has to catch a single typed failure.
      */
     public void runMail(final MailAction action) throws EmailMessagingException {
@@ -134,7 +134,7 @@ public final class MailDispatchSupport {
     /**
      * Sets the variables every Thymeleaf mail template expects in addition to its own payload:
      * {@code htmlLang} for the {@code <html lang="...">} attribute and {@code homeUrl} for the
-     * clickable header logo. Single source of truth so every {@code *EmailServiceImpl} stays in
+     * clickable header logo. Single source of truth so every {@code *EmailSender} stays in
      * sync without having to remember to set both per template.
      */
     public void setHtmlLangFromLocale(final Context ctx, final Locale mailLocale) {

@@ -31,6 +31,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import org.springframework.validation.beanvalidation.SpringConstraintValidatorFactory;
 
 import ar.edu.itba.paw.models.util.security.OtpCodeDigest;
@@ -210,10 +211,10 @@ public class WebConfig {
     }
 
     @Bean
-    public org.springframework.validation.beanvalidation.MethodValidationPostProcessor methodValidationPostProcessor(
+    public MethodValidationPostProcessor methodValidationPostProcessor(
             final LocalValidatorFactoryBean localValidatorFactoryBean) {
-        final org.springframework.validation.beanvalidation.MethodValidationPostProcessor processor =
-                new org.springframework.validation.beanvalidation.MethodValidationPostProcessor();
+        final MethodValidationPostProcessor processor =
+                new MethodValidationPostProcessor();
         processor.setValidator(localValidatorFactoryBean);
         return processor;
     }

@@ -57,7 +57,7 @@ class ReservationListSupportTest {
         final Response response = support.pagedReservations(onePage(), paging(), uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(MediaType.valueOf(VndMediaType.RESERVATION_SUMMARY_V1_JSON), response.getMediaType());
+        Assertions.assertEquals(MediaType.valueOf(VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON), response.getMediaType());
     }
 
     @Test
@@ -137,7 +137,7 @@ class ReservationListSupportTest {
                 .thenReturn(URI.create("http://localhost/paw-2026a-08/api/reservations?riderId=5"));
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings("unchecked") // the entity of a response is an Object
     private static List<ReservationSummaryDto> summaries(final Response response) {
         final Object entity = response.getEntity();
         return (List<ReservationSummaryDto>) (entity instanceof GenericEntity<?> generic

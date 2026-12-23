@@ -1,8 +1,6 @@
 package ar.edu.itba.paw.policy;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.Objects;
 
 /**
@@ -126,20 +124,5 @@ public final class ListingFormValidationPolicy {
 
     public int getPricePerDayFractionDigits() {
         return pricePerDayFractionDigits;
-    }
-
-    /**
-     * Maximum value derived from the configured digit precision (e.g. {@code 99999999.99} when
-     * integer-digits=8 and fraction-digits=2). Useful for HTML {@code <input max="...">}
-     * attributes whose value must mirror the {@code @Digits} bound on the form.
-     */
-    public BigDecimal getPricePerDayMaxValue() {
-        final BigDecimal integerPart = BigDecimal.TEN.pow(pricePerDayIntegerDigits).subtract(BigDecimal.ONE);
-        if (pricePerDayFractionDigits == 0) {
-            return integerPart;
-        }
-        final BigDecimal fractionPart = BigDecimal.ONE.subtract(
-                BigDecimal.TEN.pow(-pricePerDayFractionDigits, MathContext.DECIMAL64));
-        return integerPart.add(fractionPart).setScale(pricePerDayFractionDigits, RoundingMode.DOWN);
     }
 }

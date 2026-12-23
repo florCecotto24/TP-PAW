@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -32,6 +31,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 import ar.edu.itba.paw.models.util.time.AppTimezone;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
@@ -197,8 +197,7 @@ public class CarJpaDao implements CarDao {
               .append(" LIMIT :limit OFFSET :offset");
         params.put("limit", pageSize);
         params.put("offset", page * pageSize);
-        @SuppressWarnings("unchecked")
-        final List<Object[]> rows = bindParams(em.createNativeQuery(idsSql.toString()), params).getResultList();
+        final List<Object[]> rows = NativeRows.of(bindParams(em.createNativeQuery(idsSql.toString()), params));
         final List<Long> orderedCarIds = new ArrayList<>();
         final Map<Long, BigDecimal> priceById = new HashMap<>();
         for (final Object[] row : rows) {
@@ -220,12 +219,10 @@ public class CarJpaDao implements CarDao {
         if (carIds.isEmpty()) {
             return List.of();
         }
-        @SuppressWarnings("unchecked")
-        final List<Object[]> rows = bindParams(
+        final List<Object[]> rows = NativeRows.of(bindParams(
                 em.createNativeQuery("SELECT from_price.car_id, from_price.min_price FROM "
                         + CarQueries.fromPrices("today") + " from_price WHERE from_price.car_id IN (:carIds)"),
-                Map.of("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)), "carIds", carIds))
-                .getResultList();
+                Map.of("today", LocalDate.now(clock.withZone(AppTimezone.WALL_ZONE)), "carIds", carIds)));
         final Map<Long, BigDecimal> priceById = rows.stream().collect(Collectors.toMap(
                 row -> ((Number) row[0]).longValue(), row -> CarQueries.toBigDecimal(row[1])));
         return cardAssembler.assemble(carIds, priceById);
@@ -258,7 +255,8 @@ public class CarJpaDao implements CarDao {
             final OwnerCarSearchCriteria criteria) {
         if (!criteria.getCarStatusFilters().isEmpty()) {
             sql.append("AND LOWER(c.status) IN (:ownerCarStatuses) ");
-            params.put("ownerCarStatuses", criteria.getCarStatusFilters());
+            params.put("ownerCarStatuses",
+                    criteria.getCarStatusFilters().stream().map(CarQueries::enumDbValue).toList());
         }
         final String textQuery = criteria.getTextQuery();
         if (textQuery != null) {
@@ -286,10 +284,6 @@ public class CarJpaDao implements CarDao {
         if (criteria.getMaxPrice() != null) {
             sql.append("AND from_price.min_price <= :ownerMaxPrice ");
             params.put("ownerMaxPrice", criteria.getMaxPrice());
-        }
-        if (criteria.getExcludeCarId() != null) {
-            sql.append("AND c.id <> :excludeCarId ");
-            params.put("excludeCarId", criteria.getExcludeCarId());
         }
         criteria.getMinimumRating().ifPresent(rating -> {
             sql.append("AND c.rating_avg >= :ownerMinRating ");
@@ -324,23 +318,20 @@ public class CarJpaDao implements CarDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<Long> findCarIdsByStatusAfter(final Car.Status status, final Long afterId, final int limit) {
         final int safeLimit = Math.max(1, limit);
         final long minExclusive = afterId == null ? 0L : afterId;
-        final List<Number> rows = em.createNativeQuery(
+        final List<Number> rows = NativeRows.numbers(em.createNativeQuery(
                         "SELECT c.id FROM cars c "
                                 + "WHERE c.status = :status AND c.id > :afterId "
                                 + "ORDER BY c.id ASC LIMIT :limit")
                 .setParameter("status", CarQueries.enumDbValue(status))
                 .setParameter("afterId", minExclusive)
-                .setParameter("limit", safeLimit)
-                .getResultList();
+                .setParameter("limit", safeLimit));
         return rows.stream().map(Number::longValue).collect(Collectors.toList());
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<Car> findAllCarsPaginated(
             final Collection<Car.Status> statuses, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
@@ -356,8 +347,8 @@ public class CarJpaDao implements CarDao {
                 .setParameter("offset", safePage * safePageSize);
         if (filtered) {
             final List<String> statusValues = statuses.stream()
-                    .map(status -> status.name().toLowerCase(Locale.ROOT))
-                    .collect(Collectors.toList());
+                    .map(CarQueries::enumDbValue)
+                    .toList();
             countQuery.setParameter("statuses", statusValues);
             idQuery.setParameter("statuses", statusValues);
         }
@@ -365,7 +356,7 @@ public class CarJpaDao implements CarDao {
         if (total == 0L) {
             return new Page<>(List.of(), safePage, safePageSize, 0L);
         }
-        final List<Number> idRows = idQuery.getResultList();
+        final List<Number> idRows = NativeRows.numbers(idQuery);
         if (idRows.isEmpty()) {
             return new Page<>(List.of(), safePage, safePageSize, total);
         }

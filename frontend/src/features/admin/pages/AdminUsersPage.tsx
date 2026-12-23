@@ -73,7 +73,7 @@ export default function AdminUsersPage() {
     });
   }, [applied]);
 
-  const list = usePagedList<UserDto>(listPath, MediaTypes.userPrivate, pageIndex + 1, undefined, [applied]);
+  const list = usePagedList<UserDto>(listPath, MediaTypes.userPrivateList, pageIndex + 1, undefined, [applied]);
   const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_PAGE_SIZE);
   useClampedPage({
     pageIndex,

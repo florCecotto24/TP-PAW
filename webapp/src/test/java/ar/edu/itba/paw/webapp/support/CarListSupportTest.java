@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.support;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
-
 import javax.ws.rs.BadRequestException;
 import javax.ws.rs.NotAcceptableException;
 import javax.ws.rs.core.MediaType;
@@ -34,6 +33,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
+import ar.edu.itba.paw.services.car.CarSearchService;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.car.FavCarService;
 import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
@@ -48,14 +48,16 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 class CarListSupportTest {
 
     private static final int PAGE = 1;
-    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_V1_JSON);
-    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_V1_JSON);
+    private static final MediaType CAR_SUMMARY = MediaType.valueOf(VndMediaType.CAR_SUMMARY_LIST_V1_JSON);
+    private static final MediaType CAR_PRIVATE = MediaType.valueOf(VndMediaType.CAR_PRIVATE_LIST_V1_JSON);
     private static final List<Variant> ADMIN_CATALOG_VARIANTS =
             Variant.mediaTypes(CAR_SUMMARY, CAR_PRIVATE).build();
     private static final List<Variant> SUMMARY_ONLY_VARIANTS = Variant.mediaTypes(CAR_SUMMARY).build();
 
     @Mock
     private CarService carService;
+    @Mock
+    private CarSearchService carSearchService;
     @Mock
     private AdminService adminService;
     @Mock
@@ -82,6 +84,7 @@ class CarListSupportTest {
         similarPageSize = paginationProperties.getSimilarCarsPageSize();
         support = new CarListSupport(
                 carService,
+                carSearchService,
                 adminService,
                 new CarResourceAccess(carService, reservationService, reservationAvailabilityService),
                 new PaginationSupport(paginationProperties),
@@ -172,7 +175,7 @@ class CarListSupportTest {
         Mockito.when(request.selectVariant(SUMMARY_ONLY_VARIANTS))
                 .thenReturn(new Variant(CAR_SUMMARY, (String) null, null));
         Mockito.when(carService.getCarById(42L)).thenReturn(Optional.of(car));
-        Mockito.when(carService.findSimilarCarCards(42L, 0, similarPageSize))
+        Mockito.when(carSearchService.findSimilarCarCards(42L, 0, similarPageSize))
                 .thenReturn(new Page<>(List.of(), 0, similarPageSize, 0L));
 
         // 2.Act

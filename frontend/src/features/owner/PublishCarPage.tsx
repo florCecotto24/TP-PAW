@@ -21,8 +21,7 @@ export default function PublishCarPage() {
   const [loading, setLoading] = useState(true);
   const [publishedUri, setPublishedUri] = useState<string | null>(null);
 
-  // Releemos el usuario para tener cbu/identityValidated frescos (el del store
-  // puede estar desactualizado tras cargar documento/cbu en otra pantalla).
+  // Reads the user again: the one of the store may lack the CBU or the document just uploaded.
   useEffect(() => {
     if (!userUri) { setLoading(false); return; }
     let active = true;

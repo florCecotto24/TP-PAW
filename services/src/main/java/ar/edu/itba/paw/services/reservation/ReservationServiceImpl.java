@@ -7,7 +7,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,17 +14,13 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
-import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
-import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.dto.reservation.PaymentConfirmation;
 import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.reservation.ReservationCarStatsDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationDao;
@@ -33,11 +28,9 @@ import ar.edu.itba.paw.persistence.reservation.ReservationNotificationDao;
 import ar.edu.itba.paw.persistence.reservation.ReservationRefundProofDao;
 
 /**
- * Facade over the split reservation services. The implementation lives in five focused services:
+ * Facade over the split reservation services. The implementation lives in four focused services:
  *
  * <ul>
- *   <li>{@link ReservationQueryService} — reads, search criteria, blocking lookups,
- *       admin / refund overdue lists.</li>
  *   <li>{@link ReservationPricingService} — pricing, billable day math, timing-policy
  *       getters, rider input validations.</li>
  *   <li>{@link ReservationWorkflowService} — submit, edit, cancel, markCarReturned.</li>
@@ -68,7 +61,6 @@ public class ReservationServiceImpl implements ReservationService {
     private final ReservationCarStatsDao reservationCarStatsDao;
     private final ReservationNotificationDao reservationNotificationDao;
     private final ReservationRefundProofDao reservationRefundProofDao;
-    private final ReservationQueryService queryService;
     private final ReservationPricingService pricingService;
     private final ReservationWorkflowService workflowService;
     private final ReservationLifecycleSchedulerService schedulerService;
@@ -81,7 +73,6 @@ public class ReservationServiceImpl implements ReservationService {
             final ReservationCarStatsDao reservationCarStatsDao,
             final ReservationNotificationDao reservationNotificationDao,
             final ReservationRefundProofDao reservationRefundProofDao,
-            @Lazy final ReservationQueryService queryService,
             @Lazy final ReservationPricingService pricingService,
             @Lazy final ReservationWorkflowService workflowService,
             @Lazy final ReservationLifecycleSchedulerService schedulerService,
@@ -91,7 +82,6 @@ public class ReservationServiceImpl implements ReservationService {
         this.reservationCarStatsDao = reservationCarStatsDao;
         this.reservationNotificationDao = reservationNotificationDao;
         this.reservationRefundProofDao = reservationRefundProofDao;
-        this.queryService = queryService;
         this.pricingService = pricingService;
         this.workflowService = workflowService;
         this.schedulerService = schedulerService;
@@ -111,22 +101,6 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public int getConfiguredPaymentProofDeadlineHours() {
-        return pricingService.getConfiguredPaymentProofDeadlineHours();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public int getConfiguredReturnReminderHoursBeforeCheckout() {
-        return pricingService.getConfiguredReturnReminderHoursBeforeCheckout();
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // Read queries → query service
-    // ---------------------------------------------------------------------------------------
-
-    @Override
-    @Transactional(readOnly = true)
     public Optional<Reservation> getReservationById(final long id) {
         return reservationDao.getReservationById(id);
     }
@@ -134,7 +108,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public Optional<Reservation> getRiderReservationById(final long riderId, final long reservationId) {
-        // Rider-scope filter applied here (DAO has no rider-scoped variant); see queryService docs.
+        // Rider-scope filter applied here (DAO has no rider-scoped variant).
         return reservationDao.getReservationById(reservationId)
                 .filter(reservation -> reservation.getRiderId() == riderId);
     }
@@ -171,27 +145,6 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public ReservationSearchCriteria buildReservationSearchCriteria(
-            final Long ownerId, final Long riderId,
-            final List<Car.Type> category, final List<Car.Transmission> transmission,
-            final List<Car.Powertrain> powertrain,
-            final BigDecimal priceMin, final BigDecimal priceMax,
-            final List<MinimumRating> minimumRatings, final List<Reservation.Status> statusFilter,
-            final int page, final int pageSize, final String sort, final String textQuery, final Long carId) {
-        return queryService.buildReservationSearchCriteria(
-                ownerId, riderId, category, transmission, powertrain,
-                priceMin, priceMax, minimumRatings, statusFilter, page, pageSize, sort, textQuery, carId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<ReservationCard> getCarReservationCards(
-            final long ownerId, final long carId, final int page, final int pageSize, final String statusFilter) {
-        return reservationDao.getCarReservationCards(ownerId, carId, page, pageSize, statusFilter);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public List<BlockingReservationProjection> findBlockingReservationsByCarId(final long carId) {
         return reservationDao.findBlockingByCarId(carId);
     }
@@ -205,13 +158,6 @@ public class ReservationServiceImpl implements ReservationService {
         }
         final List<BlockingReservationProjection> rows = reservationDao.findBlockingByCarIds(carIds);
         return rows.stream().collect(Collectors.groupingBy(BlockingReservationProjection::getCarId));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<BlockingReservationProjection> findBlockingReservationsByCarIdExcluding(
-            final long carId, final long excludingReservationId) {
-        return reservationDao.findBlockingByCarIdExcluding(carId, excludingReservationId);
     }
 
     @Override
@@ -242,11 +188,9 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public List<Long> findOverdueRefundProofReservationIdsForOwner(final long ownerUserId) {
-        return reservationRefundProofDao.findOverdueRefundProofReservationsForOwner(
-                        ownerUserId, OffsetDateTime.now(clock))
-                .stream()
-                .map(Reservation::getId)
-                .toList();
+        return reservationRefundProofDao.findOverdueRefundProofReservationIdsByOwnerIds(
+                        List.of(ownerUserId), OffsetDateTime.now(clock))
+                .getOrDefault(ownerUserId, List.of());
     }
 
     @Override
@@ -260,47 +204,6 @@ public class ReservationServiceImpl implements ReservationService {
                 ownerUserIds, OffsetDateTime.now(clock));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Set<Long> findOwnerReservationIdsRequiringRefundProof(final long ownerUserId) {
-        return reservationRefundProofDao.findReservationsRequiringRefundProofForOwner(ownerUserId)
-                .stream()
-                .map(Reservation::getId)
-                .collect(Collectors.toUnmodifiableSet());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Set<Long> findOwnerCarIdsWithReservationRequiringRefundProof(final long ownerUserId) {
-        return reservationRefundProofDao.findReservationsRequiringRefundProofForOwner(ownerUserId)
-                .stream()
-                .map(r -> r.getCar().getId())
-                .collect(Collectors.toUnmodifiableSet());
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // Pricing → pricing service
-    // ---------------------------------------------------------------------------------------
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<String> normalizeClientReservationTotal(final String reservationTotal) {
-        return pricingService.normalizeClientReservationTotal(reservationTotal);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<String> reservationTotalDisplayByCar(
-            final Long carId, final String fromDateTime, final String untilDateTime) {
-        return pricingService.reservationTotalDisplayByCar(carId, fromDateTime, untilDateTime);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public long calculateBillableDays(final OffsetDateTime startDate, final OffsetDateTime endDate) {
-        return pricingService.calculateBillableDays(startDate, endDate);
-    }
-
     // ---------------------------------------------------------------------------------------
     // Lifecycle → workflow
     // ---------------------------------------------------------------------------------------
@@ -311,25 +214,6 @@ public class ReservationServiceImpl implements ReservationService {
             final long riderId, final long carId, final Long availabilityId,
             final String fromDateTime, final String untilDateTime) {
         return workflowService.submitRiderReservationByCar(riderId, carId, availabilityId, fromDateTime, untilDateTime);
-    }
-
-    @Override
-    @Transactional
-    public Optional<Reservation> cancelReservationAsParticipant(final long userId, final long reservationId) {
-        return workflowService.cancelReservationAsParticipant(userId, reservationId);
-    }
-
-    @Override
-    @Transactional
-    public Reservation cancelReservationAsParticipantScoped(
-            final long viewerUserId, final long reservationId, final ReservationParticipantRole viewerRole) {
-        return workflowService.cancelReservationAsParticipantScoped(viewerUserId, reservationId, viewerRole);
-    }
-
-    @Override
-    @Transactional
-    public void markCarReturnedByOwner(final long ownerUserId, final long reservationId) {
-        workflowService.markCarReturnedByOwner(ownerUserId, reservationId);
     }
 
     @Override
@@ -396,12 +280,6 @@ public class ReservationServiceImpl implements ReservationService {
             final long ownerUserId, final long reservationId,
             final String originalFilename, final String contentType, final byte[] data) {
         return paymentService.attachRefundReceiptByOwner(ownerUserId, reservationId, originalFilename, contentType, data);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<StoredFile> findRefundReceiptForParticipant(final long userId, final long reservationId) {
-        return paymentService.findRefundReceiptForParticipant(userId, reservationId);
     }
 
     @Override
@@ -484,39 +362,9 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationCarStatsDao.countCarReservationsByStatus(ownerId, carId);
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public BigDecimal getCarTotalEarnings(final long ownerId, final long carId) {
-        return schedulerService.getCarTotalEarnings(ownerId, carId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public BigDecimal getCarPendingEarnings(final long ownerId, final long carId) {
-        return schedulerService.getCarPendingEarnings(ownerId, carId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public long getCarTotalDaysRented(final long ownerId, final long carId) {
-        return schedulerService.getCarTotalDaysRented(ownerId, carId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public long getCarReservationsThisMonth(final long ownerId, final long carId) {
-        return schedulerService.getCarReservationsThisMonth(ownerId, carId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<OffsetDateTime> getCarNextReservationDate(final long ownerId, final long carId) {
-        return schedulerService.getCarNextReservationDate(ownerId, carId);
-    }
-
     // -----------------------------------------------------------------------------------------------------------
     // Sub-service-orchestrated operations on reservation rows (see contract Javadoc). Each method below is a thin
-    // transactional pass-through to {@code ReservationDao} so that {@link ReservationQueryService},
+    // transactional pass-through to {@code ReservationDao} so that
     // {@link ReservationWorkflowService}, {@link ReservationPaymentService}, and
     // {@link ReservationLifecycleSchedulerService} can mutate / read reservation rows without injecting the DAO.
     // -----------------------------------------------------------------------------------------------------------
@@ -767,19 +615,6 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Reservation> findOverdueRefundProofReservationsForOwner(
-            final long ownerUserId, final OffsetDateTime now) {
-        return reservationRefundProofDao.findOverdueRefundProofReservationsForOwner(ownerUserId, now);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<Reservation> findReservationsRequiringRefundProofForOwner(final long ownerUserId) {
-        return reservationRefundProofDao.findReservationsRequiringRefundProofForOwner(ownerUserId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public BigDecimal sumCarRevenueByStatuses(
             final long ownerId, final long carId, final Collection<Reservation.Status> statuses) {
         return reservationCarStatsDao.sumCarRevenueByStatuses(ownerId, carId, statuses);
@@ -798,12 +633,6 @@ public class ReservationServiceImpl implements ReservationService {
     public Optional<OffsetDateTime> findCarNextActiveReservationDate(
             final long ownerId, final long carId, final OffsetDateTime after) {
         return reservationCarStatsDao.findCarNextActiveReservationDate(ownerId, carId, after);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<OffsetDateTime[]> findCarFinishedReservationBounds(final long ownerId, final long carId) {
-        return reservationCarStatsDao.findCarFinishedReservationBounds(ownerId, carId);
     }
 
     @Override

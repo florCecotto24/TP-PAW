@@ -127,7 +127,7 @@ class CarAvailabilityPolicyTest {
     }
 
     @Test
-    void testValidateEndWithinHorizonAcceptsTheLastDayAndAnyPastOne() {
+    void testValidateEndWithinHorizonAcceptsFromTodayToTheLastDay() {
         // 1.Arrange
         Mockito.when(environment.getProperty(NEW_KEY, Integer.class)).thenReturn(30);
         final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
@@ -136,7 +136,21 @@ class CarAvailabilityPolicyTest {
         // 2.Act / 3.Assert
         Assertions.assertAll(
                 () -> policy.validateEndWithinHorizon(today, today.plusDays(30)),
+                () -> policy.validateEndWithinHorizon(today, today));
+    }
+
+    @Test
+    void testValidateEndWithinHorizonRejectsADayBeforeToday() {
+        // 1.Arrange
+        final CarAvailabilityPolicy policy = new CarAvailabilityPolicyImpl(environment);
+        final LocalDate today = LocalDate.of(2026, 5, 3);
+
+        // 2.Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
                 () -> policy.validateEndWithinHorizon(today, today.minusDays(1)));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_INCLUDES_PAST_DATES, ex.getMessageCode());
     }
 
     @Test

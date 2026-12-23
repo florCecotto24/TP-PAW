@@ -1,24 +1,12 @@
-// =============================================================================
-// Helpers para llevar la PÁGINA al estado de la URL (bookmarkeable).
-// -----------------------------------------------------------------------------
-// La cátedra exige que el estado navegable (filtros, tabs y PÁGINA) viva en la
-// URL. Espejamos la convención de SearchPage: el índice de página en la URL es
-// 0-based (`?page=0` = primera) y la capa de datos lo convierte al `page`
-// 1-based que espera la API (@QueryParam("page") @DefaultValue("1"), §1.6/§16).
-// Estos helpers leen/escriben `?page=N` de forma pura (testeable) y MERGEAN sin
-// pisar los filtros.
-// =============================================================================
+// The page number in the SPA URL, so it can be bookmarked and survives a refresh. It is 0-based (`?page=0` is the first);
+// the data layer turns it into the 1-based `page` of the API. The helpers are pure and keep the other params.
 
 import type { ApiResponse } from './client';
 import type { PageLinks } from './types';
 
 export const PAGE_PARAM = 'page';
 
-/**
- * Índice de página 0-based leído de la URL (espeja SearchPage). Tolerante:
- * ausente, no numérico, <0 o no entero -> 0 (primera). Así un deep-link roto
- * (?page=abc) no rompe la pantalla.
- */
+/** The 0-based page of the URL. A missing, negative or non-integer value is the first page. */
 export function pageIndexFromParams(params: URLSearchParams, paramName: string = PAGE_PARAM): number {
   const raw = params.get(paramName);
   if (raw == null || raw.trim() === '') return 0;
@@ -26,11 +14,7 @@ export function pageIndexFromParams(params: URLSearchParams, paramName: string =
   return Number.isInteger(n) && n >= 0 ? n : 0;
 }
 
-/**
- * Copia de los search params con `?<paramName>=N` seteado (o eliminado si es la
- * página 0, para no ensuciar la URL inicial). MERGEA: conserva los demás params
- * (filtros, tabs). No muta el original.
- */
+/** A copy of the params with `?<paramName>=N`, or without it on the first page. It keeps the other params. */
 export function withPageIndex(
   params: URLSearchParams,
   pageIndex: number,

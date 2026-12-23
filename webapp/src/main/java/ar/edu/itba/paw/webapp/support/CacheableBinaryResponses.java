@@ -5,6 +5,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 import javax.ws.rs.core.CacheControl;
+import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.EntityTag;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
@@ -83,7 +84,7 @@ public final class CacheableBinaryResponses {
         if (CarGalleryMediaContentTypes.isServableInline(contentType)) {
             return ok.type(contentType).build();
         }
-        return ok.type("application/octet-stream")
+        return ok.type(MediaType.APPLICATION_OCTET_STREAM)
                 .header("Content-Disposition", "attachment; filename=\"download\"")
                 .build();
     }
@@ -94,7 +95,7 @@ public final class CacheableBinaryResponses {
      */
     private static String mediaTypeWithoutCharset(final String contentType) {
         if (contentType == null || contentType.isBlank()) {
-            return "application/octet-stream";
+            return MediaType.APPLICATION_OCTET_STREAM;
         }
         final int semi = contentType.indexOf(';');
         return semi < 0 ? contentType.trim() : contentType.substring(0, semi).trim();

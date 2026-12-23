@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
@@ -57,13 +58,13 @@ public final class UserRepresentationSupport {
      */
     public Response getUserResponse(
             final long userId,
-            final javax.ws.rs.core.UriInfo uriInfo,
+            final UriInfo uriInfo,
             final RydenUserDetails viewer,
             final HttpHeaders headers) {
         return buildUserResponse(requireUser(userId), uriInfo, viewer, headers);
     }
 
-    public Response getContactResponse(final long userId, final javax.ws.rs.core.UriInfo uriInfo) {
+    public Response getContactResponse(final long userId, final UriInfo uriInfo) {
         return Response.ok(UserContactDto.from(requireUser(userId), uriInfo))
                 .type(VndMediaType.USER_CONTACT_V1_JSON)
                 .build();
@@ -83,7 +84,7 @@ public final class UserRepresentationSupport {
             final UserPrivateDto.Builder builder,
             final User user,
             final List<Long> overdueIds,
-            final javax.ws.rs.core.UriInfo uriInfo) {
+            final UriInfo uriInfo) {
         if (user.getBlockReason().filter(UserBlockReason.REFUND_OVERDUE::equals).isEmpty()
                 || overdueIds == null || overdueIds.isEmpty()) {
             return builder;
@@ -125,7 +126,7 @@ public final class UserRepresentationSupport {
 
     public Response buildUserResponse(
             final User user,
-            final javax.ws.rs.core.UriInfo uriInfo,
+            final UriInfo uriInfo,
             final RydenUserDetails viewer,
             final HttpHeaders headers) {
         if (acceptsPrivateRepresentation(headers)) {
@@ -142,7 +143,7 @@ public final class UserRepresentationSupport {
                 .build();
     }
 
-    public UserDto toPublicDto(final User user, final javax.ws.rs.core.UriInfo uriInfo) {
+    public UserDto toPublicDto(final User user, final UriInfo uriInfo) {
         return UserDto.fromPublic(
                 user,
                 uriInfo,
@@ -151,7 +152,7 @@ public final class UserRepresentationSupport {
     }
 
     public UserPrivateDto toPrivateDto(
-            final User user, final javax.ws.rs.core.UriInfo uriInfo) {
+            final User user, final UriInfo uriInfo) {
         final BigDecimal ratingAsOwner = reviewService.getAverageRatingForCounterparty(user.getId(), true);
         final BigDecimal ratingAsRider = reviewService.getAverageRatingForCounterparty(user.getId(), false);
         return withOverdueRefundProofs(
@@ -161,7 +162,7 @@ public final class UserRepresentationSupport {
     }
 
     public List<UserPrivateDto> toPrivateDtos(
-            final List<User> users, final javax.ws.rs.core.UriInfo uriInfo) {
+            final List<User> users, final UriInfo uriInfo) {
         if (users.isEmpty()) {
             return List.of();
         }

@@ -1,6 +1,4 @@
-// Tipos del área OWNER, derivados de openapi.yaml (schemas Car*, Availability*,
-// Picture, Brand*, Model*, Neighborhood). Solo el subconjunto que consumen las
-// páginas de esta feature. El core ya define `Links`/`PageLinks` en api/types.
+// Types of the owner feature, from openapi.yaml.
 
 import type { Links } from '../../api/types';
 
@@ -42,7 +40,7 @@ export const STATUS_BADGE: Record<CarStatus, string> = {
   deactivated: 'text-bg-secondary',
 };
 
-/** Teaser de auto para colecciones (mis autos, favoritos). */
+/** Car of a collection. */
 export interface CarSummaryDto {
   /** Null, like the model, once an admin rejected them. */
   brandName: string | null;
@@ -87,7 +85,7 @@ export interface CarDto {
   };
 }
 
-/** Cuerpo del POST /cars (parte `car` del multipart, o JSON puro). */
+/** Body of POST /cars, or its `car` part. */
 export interface CarCreateDto {
   plate: string;
   year?: number;
@@ -95,14 +93,14 @@ export interface CarCreateDto {
   transmission: Transmission;
   description?: string;
   minimumRentalDays?: number;
-  // Catálogo: por nombre (crea/reusa) o por URN de modelo existente.
+  // Either the names (created when missing) or the URN of a model.
   brandName?: string;
   modelName?: string;
   type?: CarType;
   modelUri?: string;
 }
 
-/** Cuerpo del PATCH /cars/{id}: transición de estado y/o edición parcial. */
+/** Body of PATCH /cars/{id}. */
 export interface CarPatchDto {
   /** Only for a car without a model. */
   modelUri?: string;
@@ -113,7 +111,7 @@ export interface CarPatchDto {
 
 export type AvailabilityKind = 'offered' | 'withdrawn';
 
-/** Período guardado, en la representación del dueño (`availability.private`). `links`: self, car, neighborhood. */
+/** Stored period, as its owner sees it (`availability.private`). links: self, car, neighborhood. */
 export interface AvailabilityDto {
   startDate: string;
   endDate: string;
@@ -127,8 +125,8 @@ export interface AvailabilityDto {
 }
 
 /**
- * Tramo ofrecido del calendario: días seguidos que decide un mismo período. Es un valor calculado, sin `self`;
- * `links.availability` es el período del que sale, que es el que se edita.
+ * Offered segment of the calendar: days in a row that one period decides. It is computed, so it has no `self`;
+ * `links.availability` is the period to edit.
  */
 export interface OfferedStretchDto {
   from: string;
@@ -140,14 +138,14 @@ export interface OfferedStretchDto {
   links: { availability?: string; car?: string; neighborhood?: string };
 }
 
-/** Cuerpo del POST availabilities que retira días. */
+/** Body that withdraws days. */
 export interface AvailabilityWithdrawDto {
   kind: 'withdrawn';
   startDate: string;
   endDate: string;
 }
 
-/** Cuerpo del POST/PATCH availabilities. */
+/** Body that creates or edits a period. */
 export interface AvailabilityCreateDto {
   startDate: string;
   endDate: string;
@@ -161,7 +159,7 @@ export interface AvailabilityCreateDto {
 
 export type PictureKind = 'image' | 'video';
 
-/** Item de galería. `links`: self (bytes), car. */
+/** Item of the gallery. links: self (the bytes), car. */
 export interface PictureDto {
   displayOrder: number;
   kind: PictureKind;
@@ -169,14 +167,14 @@ export interface PictureDto {
   links: Links;
 }
 
-/** Marca de catálogo. `links`: self, models. */
+/** Brand of the catalog. links: self, models. */
 export interface BrandDto {
   name: string;
   validated: boolean;
   links: Links;
 }
 
-/** Modelo de catálogo. `links`: self, brand, price-insight. */
+/** Model of the catalog. links: self, brand, price-insight. */
 export interface ModelDto {
   name: string;
   type: CarType;
@@ -205,7 +203,7 @@ export interface CarEarningsDto {
   links: Links & { car: string };
 }
 
-/** Barrio (select de ubicación en disponibilidad). `links`: self. */
+/** Neighborhood. links: self. */
 export interface NeighborhoodDto {
   name: string;
   links: Links;

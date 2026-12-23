@@ -1,66 +1,38 @@
 package ar.edu.itba.paw.services.car;
 
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
-import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
+import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
+import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
+import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.util.search.CarSearchRequest;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
-import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 
-/**
- * Search-criteria construction extracted from the {@link CarService} monolith so that the
- * lifecycle/mutations surface stays focused.
- *
- * The query/browse methods themselves (cheapest, most-recent, search, owner cards, similar)
- * live on {@link CarService} because they read the {@code car} table directly through {@code CarDao};
- * the architectural rule "each ServiceImpl can only call its own DAO" forbids this service from
- * touching {@code CarDao}. This contract therefore only builds criteria and exposes shared
- * timing helpers.
- */
+/** Public browse and search of the catalog, and the market figures of its prices. */
 public interface CarSearchService {
 
-    /** See {@link CarService#buildSearchCriteria}. */
-    CarSearchCriteria buildSearchCriteria(CarSearchRequest request);
-
-    /** See {@link CarService#buildOwnerCarSearchCriteria(long, List, List, List, BigDecimal, BigDecimal, List, List, String, int, int, String)}. */
-    OwnerCarSearchCriteria buildOwnerCarSearchCriteria(
-            long ownerId,
-            List<Car.Type> category,
-            List<Car.Transmission> transmission,
-            List<Car.Powertrain> powertrain,
-            BigDecimal priceMin,
-            BigDecimal priceMax,
-            List<Car.Status> carStatus,
-            List<MinimumRating> rating,
-            String textQuery,
-            int page,
-            int pageSize,
-            String sort);
-
-    /** See {@link CarService#buildOwnerCarSearchCriteria(long, List, List, List, BigDecimal, BigDecimal, List, List, String, int, int, String, Long)}. */
-    OwnerCarSearchCriteria buildOwnerCarSearchCriteria(
-            long ownerId,
-            List<Car.Type> category,
-            List<Car.Transmission> transmission,
-            List<Car.Powertrain> powertrain,
-            BigDecimal priceMin,
-            BigDecimal priceMax,
-            List<Car.Status> carStatus,
-            List<MinimumRating> rating,
-            String textQuery,
-            int page,
-            int pageSize,
-            String sort,
-            Long excludeCarId);
+    /**
+     * Public browse ({@code GET /cars} with no owner, favorites or similar-car filter). Without any filter and
+     * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the precomputed
+     * cheapest / most recent queries; otherwise the full search.
+     */
+    Page<CarCardWithMarket> browseCarCards(CarSearchRequest request);
 
     /**
-     * Wall-clock floor below which a freshly bookable car cannot appear in public catalog browses
-     * (cheapest, most-recent, or filtered search). Exposed so callers that build their own
-     * {@link CarSearchCriteria.Builder} can stay consistent with the public browse contract.
+     * Page of the cars of the same type as {@code carId}, without it, best rated first. Same rule as the public
+     * browse: active cars with some day still offered.
      */
-    LocalDate publicBrowseMinBookableWallDate();
+    Page<CarCardWithMarket> findSimilarCarCards(long carId, int page, int pageSize);
+
+    /**
+     * Market figures of the day prices of a brand and model.
+     */
+    Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
+            String brand, String model, Long excludeCarId);
+
+    /**
+     * Day prices of the cars of many brand and model pairs.
+     */
+    List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(List<String> brands, List<String> models);
 }

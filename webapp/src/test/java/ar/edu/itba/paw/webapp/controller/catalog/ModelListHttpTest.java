@@ -199,7 +199,7 @@ class ModelListHttpTest {
     private MockHttpServletResponse list(final String signedInAs, final String... params) throws Exception {
         return api.get(
                 "/models",
-                VndMediaType.MODEL_V1_JSON,
+                VndMediaType.MODEL_LIST_V1_JSON,
                 signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
                 request -> {
                     final StringBuilder query = new StringBuilder();

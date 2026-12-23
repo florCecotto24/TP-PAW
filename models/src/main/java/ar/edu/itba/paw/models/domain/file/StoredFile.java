@@ -16,6 +16,7 @@ import javax.persistence.Table;
 
 import ar.edu.itba.paw.models.domain.internal.EntityEquality;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.util.media.ContentTypes;
 
 /** User-uploaded binary blob with filename, MIME type, and creation timestamp. */
 @Entity
@@ -132,13 +133,8 @@ public class StoredFile {
     }
 
     public static boolean isAllowedPaymentReceiptContentType(final String contentType) {
-        if (contentType == null) {
-            return false;
-        }
-        final String t = contentType.trim().toLowerCase(java.util.Locale.ROOT);
-        final int semi = t.indexOf(';');
-        final String bare = semi < 0 ? t : t.substring(0, semi).trim();
-        return Image.isImageContentType(bare) || "application/pdf".equals(bare);
+        final String type = ContentTypes.bare(contentType);
+        return Image.isImageContentType(type) || ContentTypes.PDF.equals(type);
     }
 
     @Override

@@ -68,8 +68,6 @@ class ReservationWorkflowServiceImplTest {
     @Mock
     private ReservationAvailabilityService reservationAvailabilityService;
 
-    @Mock
-    private ReservationQueryService queryService;
 
     @Mock
     private ReservationPricingService pricingService;
@@ -94,7 +92,7 @@ class ReservationWorkflowServiceImplTest {
     @BeforeEach
     void setUp() {
         workflowService = new ReservationWorkflowServiceImpl(
-                reservationService, reservationAvailabilityService, queryService, pricingService, userService,
+                reservationService, reservationAvailabilityService, pricingService, userService,
                 userReadinessService, carService, mailComposer, reservationPaymentService, CLOCK);
     }
 
@@ -450,7 +448,7 @@ class ReservationWorkflowServiceImplTest {
                 .endDate(OffsetDateTime.parse("2000-01-02T18:00:00Z"))
                 .createdAt(now).updatedAt(now)
                 .build();
-        Mockito.when(queryService.getOwnerReservationById(ownerId, reservationId))
+        Mockito.when(reservationService.getOwnerReservationById(ownerId, reservationId))
                 .thenReturn(Optional.of(accepted));
         Mockito.when(reservationService.markCarReturned(reservationId, ownerId)).thenReturn(0);
 
@@ -545,7 +543,7 @@ class ReservationWorkflowServiceImplTest {
                 .endDate(pending.getEndDate())
                 .createdAt(now).updatedAt(now)
                 .build();
-        Mockito.when(queryService.getRiderReservationById(riderId, reservationId))
+        Mockito.when(reservationService.getRiderReservationById(riderId, reservationId))
                 .thenReturn(Optional.of(pending));
         Mockito.when(pricingService.getConfiguredRefundProofDeadlineHours()).thenReturn(24);
         Mockito.when(reservationService.updateParticipantCancellationWithRefundMeta(
@@ -691,7 +689,7 @@ class ReservationWorkflowServiceImplTest {
     void testEditPendingReservationByRiderRejectsAnExpiredHold() {
         // 1. Arrange — unpaid and past its payment deadline (the scheduler is about to cancel it)
         final Reservation expired = pendingReservation(77L, OffsetDateTime.now(CLOCK).minusMinutes(5));
-        Mockito.when(queryService.getRiderReservationById(20L, 77L)).thenReturn(Optional.of(expired));
+        Mockito.when(reservationService.getRiderReservationById(20L, 77L)).thenReturn(Optional.of(expired));
 
         // 2. Act
         final ReservationConflictException thrown = Assertions.assertThrows(
@@ -706,7 +704,7 @@ class ReservationWorkflowServiceImplTest {
     void testEditPendingReservationByRiderRejectsWhenTheOwnerIsBlocked() {
         // 1. Arrange — a valid edit, but the owner was blocked after the reservation was made
         final Reservation pending = pendingReservation(78L, OffsetDateTime.now(CLOCK).plusHours(6));
-        Mockito.when(queryService.getRiderReservationById(20L, 78L)).thenReturn(Optional.of(pending));
+        Mockito.when(reservationService.getRiderReservationById(20L, 78L)).thenReturn(Optional.of(pending));
         Mockito.when(carService.getCarById(1L)).thenReturn(Optional.of(pending.getCar()));
         Mockito.when(userService.isBlocked(10L)).thenReturn(true);
 
@@ -722,7 +720,7 @@ class ReservationWorkflowServiceImplTest {
     @Test
     void testEditPendingReservationByRiderForbidsTheOwnerOfTheReservation() {
         // 1. Arrange — reservation 79 is not one the caller rides: the caller is its owner
-        Mockito.when(queryService.getRiderReservationById(10L, 79L)).thenReturn(Optional.empty());
+        Mockito.when(reservationService.getRiderReservationById(10L, 79L)).thenReturn(Optional.empty());
 
         // 2. Act
         final ReservationAccessDeniedException thrown = Assertions.assertThrows(
@@ -736,7 +734,7 @@ class ReservationWorkflowServiceImplTest {
     @Test
     void testMarkCarReturnedByOwnerForbidsTheRiderOfTheReservation() {
         // 1. Arrange — reservation 104 is not of a car the caller owns: the caller is its rider
-        Mockito.when(queryService.getOwnerReservationById(20L, 104L)).thenReturn(Optional.empty());
+        Mockito.when(reservationService.getOwnerReservationById(20L, 104L)).thenReturn(Optional.empty());
 
         // 2. Act
         final ReservationAccessDeniedException thrown = Assertions.assertThrows(
@@ -778,7 +776,7 @@ class ReservationWorkflowServiceImplTest {
     void testEditPendingReservationByRiderRejectsACarWhoseModelIsPending() {
         // 1.Arrange — the model of the car went back to pending after the reservation was made
         final Reservation pending = pendingReservation(80L, OffsetDateTime.now(CLOCK).plusHours(6));
-        Mockito.when(queryService.getRiderReservationById(20L, 80L)).thenReturn(Optional.of(pending));
+        Mockito.when(reservationService.getRiderReservationById(20L, 80L)).thenReturn(Optional.of(pending));
         Mockito.when(carService.getCarById(1L))
                 .thenReturn(Optional.of(carWithPendingModel(1L, pending.getCar().getOwner())));
 

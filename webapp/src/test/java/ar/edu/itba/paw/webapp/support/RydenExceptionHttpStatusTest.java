@@ -117,7 +117,7 @@ class RydenExceptionHttpStatusTest {
     @Test
     void testAMissingPictureIsNotFound() {
         // 1.Arrange
-        final CarPictureNotFoundException missing = new CarPictureNotFoundException(1L);
+        final CarPictureNotFoundException missing = new CarPictureNotFoundException();
 
         // 2.Act / 3.Assert
         assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(missing));

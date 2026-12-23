@@ -10,7 +10,7 @@ import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
  * Mutating reservation lifecycle: rider submissions, rider-driven edits of unpaid pending
  * reservations, participant-driven and automatic cancellations, and owner confirmation that
  * the vehicle was returned. Pricing math, validations, and the timing-policy getters live in
- * {@link ReservationPricingService}; lookups in {@link ReservationQueryService}; receipt
+ * {@link ReservationPricingService}; receipt
  * uploads, refund tracking, and the payment-side scheduled jobs in
  * {@link ReservationPaymentService}.
  */

@@ -52,15 +52,15 @@ class AnonymousRoutesHttpTest {
     private static final Set<String> PUBLIC_ROUTES = Set.of(
             "GET / " + VndMediaType.API_V1_JSON,
             "GET /config " + VndMediaType.CLIENT_CONFIG_V1_JSON,
-            "GET /brands " + VndMediaType.BRAND_V1_JSON,
+            "GET /brands " + VndMediaType.BRAND_LIST_V1_JSON,
             "GET /brands/{id} " + VndMediaType.BRAND_V1_JSON,
-            "GET /cars " + VndMediaType.CAR_SUMMARY_V1_JSON,
+            "GET /cars " + VndMediaType.CAR_SUMMARY_LIST_V1_JSON,
             "GET /cars/{id} " + VndMediaType.CAR_SUMMARY_V1_JSON,
             "GET /cars/{id} " + VndMediaType.CAR_V1_JSON,
-            "GET /cars/{id}/availabilities " + VndMediaType.AVAILABILITY_V1_JSON,
+            "GET /cars/{id}/availabilities " + VndMediaType.AVAILABILITY_LIST_V1_JSON,
             "GET /cars/{id}/availabilities/{availabilityId} " + VndMediaType.AVAILABILITY_V1_JSON,
-            "GET /cars/{id}/bookable-segments " + VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
-            "GET /cars/{id}/pictures " + VndMediaType.PICTURE_V1_JSON,
+            "GET /cars/{id}/bookable-segments " + VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON,
+            "GET /cars/{id}/pictures " + VndMediaType.PICTURE_LIST_V1_JSON,
             "GET /cars/{id}/pictures/{pictureId} image/gif",
             "GET /cars/{id}/pictures/{pictureId} image/jpeg",
             "GET /cars/{id}/pictures/{pictureId} image/png",
@@ -69,12 +69,12 @@ class AnonymousRoutesHttpTest {
             "GET /cars/{id}/pictures/{pictureId} video/quicktime",
             "GET /cars/{id}/pictures/{pictureId} video/webm",
             "GET /cars/{id}/pictures/{pictureId} " + VndMediaType.PICTURE_V1_JSON,
-            "GET /models " + VndMediaType.MODEL_V1_JSON,
+            "GET /models " + VndMediaType.MODEL_LIST_V1_JSON,
             "GET /models/{modelId} " + VndMediaType.MODEL_V1_JSON,
             "GET /models/{modelId}/price-insight " + VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON,
-            "GET /neighborhoods " + VndMediaType.NEIGHBORHOOD_V1_JSON,
+            "GET /neighborhoods " + VndMediaType.NEIGHBORHOOD_LIST_V1_JSON,
             "GET /neighborhoods/{id} " + VndMediaType.NEIGHBORHOOD_V1_JSON,
-            "GET /reviews " + VndMediaType.REVIEW_V1_JSON,
+            "GET /reviews " + VndMediaType.REVIEW_LIST_V1_JSON,
             "GET /reviews/{reviewId} " + VndMediaType.REVIEW_V1_JSON,
             "GET /reviews/{reviewId}/image",
             "GET /users/{id} " + VndMediaType.USER_V1_JSON,
@@ -179,7 +179,7 @@ class AnonymousRoutesHttpTest {
         // 1.Arrange — the lookup is the admin roster's: it never tells a stranger whether an email has an account
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/users", VndMediaType.USER_PRIVATE_V1_JSON, null,
+        final MockHttpServletResponse response = api.get("/users", VndMediaType.USER_PRIVATE_LIST_V1_JSON, null,
                 request -> request.setQueryString("email=" + EMAIL));
 
         // 3.Assert
@@ -263,7 +263,7 @@ class AnonymousRoutesHttpTest {
         final String ownerUri = "http://localhost/api/users/" + userId();
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null, request -> {
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_LIST_V1_JSON, null, request -> {
             request.setQueryString("owner=" + ownerUri);
             request.setParameter("owner", ownerUri);
         });
@@ -280,7 +280,7 @@ class AnonymousRoutesHttpTest {
         final String[] pair = query.split("=", 2);
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null, request -> {
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_LIST_V1_JSON, null, request -> {
             request.setQueryString(query);
             request.setParameter(pair[0], pair[1]);
         });
@@ -295,7 +295,7 @@ class AnonymousRoutesHttpTest {
         final String carUri = "/cars/" + carId();
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_V1_JSON, null, request -> {
+        final MockHttpServletResponse response = api.get("/cars", VndMediaType.CAR_SUMMARY_LIST_V1_JSON, null, request -> {
             request.setQueryString("owner=" + carUri);
             request.setParameter("owner", carUri);
         });

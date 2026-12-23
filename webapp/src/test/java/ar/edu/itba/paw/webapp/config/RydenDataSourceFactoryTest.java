@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 
 import com.zaxxer.hikari.HikariConfig;
+import org.postgresql.Driver;
 
 class RydenDataSourceFactoryTest {
 
@@ -33,7 +34,7 @@ class RydenDataSourceFactoryTest {
         final HikariConfig config = RydenDataSourceFactory.poolConfig(url, "user", "secret");
 
         // 3.Assert
-        assertEquals(org.postgresql.Driver.class.getName(), config.getDriverClassName());
+        assertEquals(Driver.class.getName(), config.getDriverClassName());
         assertEquals(url, config.getJdbcUrl());
         assertEquals("user", config.getUsername());
         assertEquals("secret", config.getPassword());

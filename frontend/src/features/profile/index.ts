@@ -2,10 +2,8 @@ import { createElement, lazy } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { profileI18n } from './i18n';
 
-// Ninguna de estas páginas es la ruta index de la app -> code-splitting seguro.
-// No se re-exportan los componentes (no había consumidores externos reales): un
-// re-export estático del barrel forzaría a bundlear el chunk igual, anulando el
-// lazy() de las rutas de abajo.
+// None of these is the index route, so all of them are lazy. The pages are not exported here: a static export would put them
+// in the main bundle.
 const MyProfilePage = lazy(() => import('./MyProfilePage'));
 const PublicProfilePage = lazy(() => import('./PublicProfilePage'));
 const FavoritesPage = lazy(() => import('./FavoritesPage'));

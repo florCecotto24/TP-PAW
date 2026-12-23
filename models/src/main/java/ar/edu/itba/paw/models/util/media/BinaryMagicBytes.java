@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.models.util.media;
 
-import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -24,7 +23,7 @@ public final class BinaryMagicBytes {
                 && data[1] == 0x50
                 && data[2] == 0x44
                 && data[3] == 0x46) {
-            return Optional.of("application/pdf");
+            return Optional.of(ContentTypes.PDF);
         }
         if (data[0] == (byte) 0xff && data[1] == (byte) 0xd8) {
             return Optional.of("image/jpeg");
@@ -79,19 +78,6 @@ public final class BinaryMagicBytes {
      * match that type.
      */
     public static boolean matchesDeclared(final String declaredContentType, final byte[] data) {
-        final String declared = normalize(declaredContentType);
-        if (declared == null) {
-            return false;
-        }
-        return sniffMime(data).filter(declared::equals).isPresent();
-    }
-
-    private static String normalize(final String contentType) {
-        if (contentType == null) {
-            return null;
-        }
-        final String t = contentType.trim().toLowerCase(Locale.ROOT);
-        final int semi = t.indexOf(';');
-        return semi < 0 ? t : t.substring(0, semi).trim();
+        return sniffMime(data).filter(ContentTypes.bare(declaredContentType)::equals).isPresent();
     }
 }

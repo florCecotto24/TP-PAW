@@ -13,6 +13,4 @@ public interface UserReadinessService {
     boolean hasUploadedLicenseAndIdentity(User user);
 
     boolean meetsPublishingPrerequisites(User user);
-
-    boolean isValidCbuFormat(String cbuRaw);
 }

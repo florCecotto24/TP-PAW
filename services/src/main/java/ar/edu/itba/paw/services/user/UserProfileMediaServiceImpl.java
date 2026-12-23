@@ -17,6 +17,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
+import ar.edu.itba.paw.models.util.media.ContentTypes;
 import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicy;
 
 import ar.edu.itba.paw.services.file.ImageService;
@@ -64,7 +65,7 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
         final User user = userService.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final String safeName = originalFilename != null && !originalFilename.isBlank() ? originalFilename : "profile";
-        final String safeType = contentType != null && !contentType.isBlank() ? contentType : "application/octet-stream";
+        final String safeType = ContentTypes.orGeneric(contentType);
         final Image created = imageService.createImage(safeName, safeType, data);
         final Long previousId = user.getProfilePictureId().orElse(null);
         userService.updateProfilePictureFk(userId, created.getId());
@@ -147,14 +148,8 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
             case IDENTITY -> user.getIdentityFileId().orElse(null);
         };
         switch (documentType) {
-            case LICENSE:
-                userService.clearLicenseDocumentFk(userId);
-                break;
-            case IDENTITY:
-                userService.clearIdentityDocumentFk(userId);
-                break;
-            default:
-                throw new InvalidProfileDocumentException(MessageKeys.USER_PROFILE_DOCUMENT_INVALID);
+            case LICENSE -> userService.clearLicenseDocumentFk(userId);
+            case IDENTITY -> userService.clearIdentityDocumentFk(userId);
         }
         if (previousFileId != null && previousFileId > 0) {
             storedFileService.deleteById(previousFileId);

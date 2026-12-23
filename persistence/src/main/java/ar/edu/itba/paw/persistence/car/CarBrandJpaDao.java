@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.dto.Page;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -27,7 +28,6 @@ public class CarBrandJpaDao implements CarBrandDao {
     private EntityManager em;
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<CarBrand> findPage(final Boolean validated, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
         final int safePageSize = Math.max(1, pageSize);
@@ -49,7 +49,7 @@ public class CarBrandJpaDao implements CarBrandDao {
                 "SELECT b.id FROM car_brands b " + where + orderBy + " LIMIT :limit OFFSET :offset");
         idQuery.setParameter("limit", safePageSize);
         idQuery.setParameter("offset", safePage * safePageSize);
-        final List<Number> idRows = idQuery.getResultList();
+        final List<Number> idRows = NativeRows.numbers(idQuery);
         if (idRows.isEmpty()) {
             return new Page<>(List.of(), safePage, safePageSize, total);
         }

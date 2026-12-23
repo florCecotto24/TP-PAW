@@ -55,7 +55,7 @@ public class BrandController {
 
     // validated=false (pending brands) is admin-only: PendingCatalogRequestMatcher in WebAuthConfig.
     @GET
-    @Produces(VndMediaType.BRAND_V1_JSON)
+    @Produces(VndMediaType.BRAND_LIST_V1_JSON)
     public Response listBrands(
             @QueryParam("validated") final String validated,
             @QueryParam("page") @DefaultValue("1") final int page,

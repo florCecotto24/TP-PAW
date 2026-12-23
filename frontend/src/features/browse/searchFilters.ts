@@ -24,7 +24,7 @@ export interface SearchFilters {
   powertrain?: Powertrain[];
   priceMin?: number;
   priceMax?: number;
-  /** Posición vs mercado del mismo modelo (mismas bandas que el badge de la card). */
+  /** Price against the market of the same model, in the bands of the badge. */
   priceMarket?: PriceMarketFilter[];
   /** UI keys {@code 3}/{@code 4}/{@code 5} (= piso 3+/4+/5+), repetibles. */
   rating?: string[];
@@ -100,9 +100,8 @@ function toNeighborhoodIds(params: URLSearchParams): number[] {
 }
 
 /**
- * Lee filtros desde los search params de la URL. Tolerante: valores inválidos o
- * fuera de rango se descartan (no rompen la pantalla). Strings vacíos se omiten.
- * Params repetibles (`powertrain=…&powertrain=…`) se conservan todos.
+ * Reads the filters of the URL. An invalid value is left out instead of breaking the page, and repeated params
+ * (`powertrain=…&powertrain=…`) are all kept.
  */
 export function parseFilters(params: URLSearchParams): SearchFilters {
   const q =
@@ -146,7 +145,7 @@ export function parseFilters(params: URLSearchParams): SearchFilters {
     until: flexible ? undefined : toIsoDate(params.get('until')),
     sort,
   };
-  // Normalización: si min > max, descarto ambos (rango incoherente).
+  // A range whose minimum is above its maximum is left out.
   if (
     filters.priceMin !== undefined &&
     filters.priceMax !== undefined &&
@@ -202,9 +201,7 @@ export function filtersToApiParams(
   return out;
 }
 
-/**
- * Serializa filtros a la URL de la SPA (`query`, sort `date,desc`, params repetidos).
- */
+/** Writes the filters in the URL of the SPA. */
 export function filtersToSearchParams(filters: SearchFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.q) params.set('query', filters.q);
@@ -228,7 +225,7 @@ export function filtersToSearchParams(filters: SearchFilters): URLSearchParams {
   return params;
 }
 
-/** true si no hay ningún filtro activo (para mostrar estado inicial/empty). */
+/** Whether no filter is set. */
 export function isEmptyFilters(filters: SearchFilters): boolean {
   return Object.values(filters).every(
     (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0),

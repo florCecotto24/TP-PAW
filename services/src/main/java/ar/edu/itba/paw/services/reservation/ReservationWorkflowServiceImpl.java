@@ -45,7 +45,7 @@ import ar.edu.itba.paw.services.user.UserService;
  * Mutating reservation lifecycle: rider submissions, rider-driven period edits, participant
  * cancellations, the system-driven cancellation used by the payment-proof expiration job,
  * and the owner "car returned" toggle. All validation and pricing math is delegated to
- * {@link ReservationPricingService}; lookups to {@link ReservationQueryService}; emails to
+ * {@link ReservationPricingService}; emails to
  * {@link ReservationMailComposer}; the refund-obligation email that follows a confirmed
  * cancellation to {@link ReservationPaymentService}.
  *
@@ -59,7 +59,6 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
 
     private final ReservationService reservationService;
     private final ReservationAvailabilityService reservationAvailabilityService;
-    private final ReservationQueryService queryService;
     private final ReservationPricingService pricingService;
     private final UserService userService;
     private final UserReadinessService userReadinessService;
@@ -73,7 +72,6 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     public ReservationWorkflowServiceImpl(
             @Lazy final ReservationService reservationService,
             final ReservationAvailabilityService reservationAvailabilityService,
-            final ReservationQueryService queryService,
             final ReservationPricingService pricingService,
             final UserService userService,
             final UserReadinessService userReadinessService,
@@ -83,7 +81,6 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final Clock clock) {
         this.reservationService = reservationService;
         this.reservationAvailabilityService = reservationAvailabilityService;
-        this.queryService = queryService;
         this.pricingService = pricingService;
         this.userService = userService;
         this.userReadinessService = userReadinessService;
@@ -169,7 +166,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         // still-unpaid PENDING reservation can reach this endpoint, but we re-check here so
         // a programmatic caller cannot bypass the same invariants.
         // Only the rider changes the dates: the owner asking for it may not, whatever the state.
-        final Reservation reservation = queryService.getRiderReservationById(riderId, reservationId)
+        final Reservation reservation = reservationService.getRiderReservationById(riderId, reservationId)
                 .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
         if (reservation.getStatus() != Reservation.Status.PENDING
                 || reservation.getPaymentReceiptFileId().isPresent()) {
@@ -221,7 +218,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         reservationAvailabilityService.deleteCoveringAvailabilities(reservationId);
         reservationAvailabilityService.insertCoveringAvailabilities(reservationId, plan.coveringAvailabilityIds());
 
-        final Reservation refreshed = queryService.getRiderReservationById(riderId, reservationId).orElse(reservation);
+        final Reservation refreshed = reservationService.getRiderReservationById(riderId, reservationId).orElse(reservation);
         mailComposer.sendReservationEditedEmail(refreshed, plan.firstDayAvailability());
         LOGGER.atInfo()
                 .addArgument(reservationId).addArgument(riderId)
@@ -409,8 +406,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         final Optional<Reservation> reservationOpt = viewerRole == null
                 ? Optional.empty()
                 : switch (viewerRole) {
-                    case RIDER -> queryService.getRiderReservationById(viewerUserId, reservationId);
-                    case OWNER -> queryService.getOwnerReservationById(viewerUserId, reservationId);
+                    case RIDER -> reservationService.getRiderReservationById(viewerUserId, reservationId);
+                    case OWNER -> reservationService.getOwnerReservationById(viewerUserId, reservationId);
                 };
         if (reservationOpt.isEmpty()) {
             throw ReservationAccessDeniedException.denied();
@@ -432,7 +429,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             throw new ReservationNotFoundException(MessageKeys.RESERVATION_NOT_FOUND);
         }
         if (status == Reservation.Status.ACCEPTED) {
-            if (queryService.getRiderReservationById(viewerUserId, reservationId).isEmpty()) {
+            if (reservationService.getRiderReservationById(viewerUserId, reservationId).isEmpty()) {
                 throw ReservationAccessDeniedException.denied();
             }
             reservationPaymentService.acceptWithPaymentReceipt(viewerUserId, reservationId);
@@ -470,7 +467,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
     @Transactional
     public void markCarReturnedByOwner(final long ownerUserId, final long reservationId) {
         // Only the owner marks the return: the rider asking for it may not, whatever the state.
-        final Reservation r = queryService.getOwnerReservationById(ownerUserId, reservationId)
+        final Reservation r = reservationService.getOwnerReservationById(ownerUserId, reservationId)
                 .orElseThrow(() -> ReservationAccessDeniedException.withCode(
                         MessageKeys.RESERVATION_MARK_RETURNED_NOT_ALLOWED));
         if (!OffsetDateTime.now(clock).isAfter(r.getEndDate())) {
@@ -497,7 +494,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
 
     /** Sets {@link Reservation.Status#FINISHED} once the car is marked returned; a return is never unmarked. */
     private void syncFinishedStatusWithCarReturned(final long ownerUserId, final long reservationId) {
-        final Optional<Reservation> freshOpt = queryService.getOwnerReservationById(ownerUserId, reservationId);
+        final Optional<Reservation> freshOpt = reservationService.getOwnerReservationById(ownerUserId, reservationId);
         if (freshOpt.isEmpty()) {
             return;
         }

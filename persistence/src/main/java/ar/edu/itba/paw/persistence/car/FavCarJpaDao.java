@@ -4,13 +4,9 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Locale;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -27,6 +23,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.persistence.car.FavCarDao;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -200,8 +197,7 @@ public class FavCarJpaDao implements FavCarDao {
                 .setParameter("allowedStatuses", statusDbValues)
                 .setParameter("limit", limit)
                 .setParameter("offset", offset);
-        @SuppressWarnings("unchecked")
-        final List<Number> rawIds = q.getResultList();
+        final List<Number> rawIds = NativeRows.numbers(q);
         final List<Long> orderedIds = new ArrayList<>(rawIds.size());
         for (final Number n : rawIds) {
             orderedIds.add(n.longValue());
@@ -227,27 +223,8 @@ public class FavCarJpaDao implements FavCarDao {
                 orderedIds, carAvailabilityDao.findMinOfferedDayPriceByCarIds(orderedIds));
     }
 
-    @Override
-    public Set<Long> filterFavoritedCarIds(final long userId, final Collection<Long> carIds) {
-        if (carIds == null || carIds.isEmpty()) {
-            return Set.of();
-        }
-        @SuppressWarnings("unchecked")
-        final List<Number> rows = em.createQuery(
-                "SELECT fc.id.carId FROM FavCar fc "
-                + "WHERE fc.id.userId = :userId AND fc.id.carId IN :carIds")
-                .setParameter("userId", userId)
-                .setParameter("carIds", carIds)
-                .getResultList();
-        final Set<Long> result = new HashSet<>(rows.size());
-        for (final Number n : rows) {
-            result.add(n.longValue());
-        }
-        return result;
-    }
-
     private static List<String> toStatusDbValues(final Collection<Car.Status> statuses) {
         // Car.StatusConverter stores enum names as lowercase; the IN clause must match that format.
-        return statuses.stream().map(s -> s.name().toLowerCase(Locale.ROOT)).collect(Collectors.toList());
+        return statuses.stream().map(CarQueries::enumDbValue).toList();
     }
 }

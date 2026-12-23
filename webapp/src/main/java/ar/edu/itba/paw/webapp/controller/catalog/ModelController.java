@@ -57,7 +57,7 @@ public class ModelController {
 
     // validated=false (pending models) is admin-only: PendingCatalogRequestMatcher in WebAuthConfig.
     @GET
-    @Produces(VndMediaType.MODEL_V1_JSON)
+    @Produces(VndMediaType.MODEL_LIST_V1_JSON)
     public Response listModels(
             @QueryParam("brand") final String brand,
             @QueryParam("validated") final String validated,

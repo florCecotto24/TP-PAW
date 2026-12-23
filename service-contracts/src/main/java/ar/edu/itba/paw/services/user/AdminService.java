@@ -18,7 +18,11 @@ import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 
-/** Admin operations: user management, car moderation, catalog validation, and reservation inspection. */
+/**
+ * Admin operations: user management, car moderation, catalog validation, and reservation inspection. That the caller
+ * is an admin is checked before: by {@code @PreAuthorize} on the resource, or by the service that decides field by
+ * field who may patch a user or a car.
+ */
 public interface AdminService {
 
     void promoteUserToAdmin(long targetUserId, long assignedByUserId);
@@ -72,8 +76,6 @@ public interface AdminService {
      *
      * @return the approved brand
      * @throws ar.edu.itba.paw.exception.car.CarBrandNotFoundException when the brand does not exist
-     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
-     *         an admin
      */
     CarBrand validateCarBrand(long brandId, long actingAdminId);
 
@@ -83,8 +85,6 @@ public interface AdminService {
      *
      * @throws ar.edu.itba.paw.exception.car.CarBrandNotFoundException when the brand does not exist
      * @throws ar.edu.itba.paw.exception.car.CatalogEntryValidatedException when the brand is already approved
-     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
-     *         an admin
      */
     void rejectCarBrand(long brandId, long actingAdminId);
 
@@ -95,8 +95,6 @@ public interface AdminService {
      *
      * @return the approved model
      * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist
-     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
-     *         an admin
      */
     CarModel validateCatalogEntry(long modelId, long actingAdminId);
 
@@ -107,8 +105,6 @@ public interface AdminService {
      *
      * @throws ar.edu.itba.paw.exception.car.CarModelNotFoundException when the model does not exist
      * @throws ar.edu.itba.paw.exception.car.CatalogEntryValidatedException when the model is already approved
-     * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when {@code actingAdminId} is not
-     *         an admin
      */
     void rejectCatalogEntry(long modelId, long actingAdminId);
 

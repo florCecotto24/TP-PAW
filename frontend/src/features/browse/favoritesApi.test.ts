@@ -47,7 +47,7 @@ describe('favorites api', () => {
     await findFavorite(FAVORITES, CAR);
     // 3.Assert
     expect(requests).toEqual([
-      { method: 'GET', path: FAVORITES, opts: { accept: MediaTypes.favorite, query: { car: CAR } } },
+      { method: 'GET', path: FAVORITES, opts: { accept: MediaTypes.favoriteList, query: { car: CAR } } },
     ]);
   });
 

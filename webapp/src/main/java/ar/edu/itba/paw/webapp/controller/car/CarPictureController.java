@@ -65,7 +65,7 @@ public class CarPictureController {
     }
 
     @GET
-    @Produces(VndMediaType.PICTURE_V1_JSON)
+    @Produces(VndMediaType.PICTURE_LIST_V1_JSON)
     public Response listPictures(
             @PathParam("id") final long carId,
             @QueryParam("page") @DefaultValue("1") final int page,

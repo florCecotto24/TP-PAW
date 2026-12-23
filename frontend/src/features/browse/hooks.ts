@@ -1,10 +1,5 @@
-// Hooks de fetching de BROWSE (react-query sobre el sessionClient hypermedia).
-//
-// Convenciones del cliente (ver ../../api/client):
-//   - GET de colección: accept MediaTypes.carSummary -> res.data es el ARRAY; la
-//     paginación vive en res.page (NO en el body).
-//   - próxima página = navegar res.page.next (otra request a esa URL absoluta).
-//   - hipervínculos: se navega car.links.* (follow), no se arman URLs.
+// Queries of the browse feature. A collection answers an array in `res.data`, with its pages in `res.page`; the next page is
+// `res.page.next`, and everything else is reached through `car.links`.
 
 import {
   useInfiniteQuery,
@@ -48,9 +43,9 @@ function useCarCarousel(sort: string, pageIndex: number) {
     queryFn: async () => {
       const link = resolvePageLink(scopeKey, apiPage);
       const res = link
-        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummaryList })
         : await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
-            accept: MediaTypes.carSummary,
+            accept: MediaTypes.carSummaryList,
             query: { sort, page: apiPage, pageSize: HOME_CAROUSEL_PAGE_SIZE },
           });
       rememberPageLinks(scopeKey, apiPage, res.page);
@@ -82,9 +77,9 @@ export function useSearchCarsPage(filters: SearchFilters, page: number, pageSize
     queryFn: async () => {
       const link = resolvePageLink(scopeKey, page);
       const res = link
-        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummary })
+        ? await sessionClient.follow<CarSummaryDto[]>(link, { accept: MediaTypes.carSummaryList })
         : await sessionClient.get<CarSummaryDto[]>(CARS_PATH(), {
-            accept: MediaTypes.carSummary,
+            accept: MediaTypes.carSummaryList,
             query: { ...apiParams, page, ...(pageSize != null ? { pageSize } : {}) },
           });
       rememberPageLinks(scopeKey, page, res.page);
@@ -123,14 +118,14 @@ export function useCar(
   });
 }
 
-/** Galería: navega car.links.pictures y sigue res.page.next si hay más de una página. */
+/** Gallery of a car, every page of it. */
 export function useCarPictures(picturesLink: string | undefined) {
   return useQuery({
     queryKey: ['browse', 'pictures', picturesLink],
     enabled: !!picturesLink,
     queryFn: async () => {
       const res = await followAllPages<PictureDto>(sessionClient, picturesLink as string, {
-        accept: MediaTypes.picture,
+        accept: MediaTypes.pictureList,
       });
       return (res.data ?? []).sort((a, b) => a.displayOrder - b.displayOrder);
     },
@@ -157,7 +152,7 @@ export function useCarOwner(ownerLink: string | undefined, privateView = false) 
   });
 }
 
-/** Reseñas paginadas: navega car.links.reviews y luego res.page.next. */
+/** Reviews of a car, one page at a time. */
 export function useCarReviews(reviewsLink: string | undefined) {
   return useInfiniteQuery({
     queryKey: ['browse', 'reviews', reviewsLink],
@@ -165,7 +160,7 @@ export function useCarReviews(reviewsLink: string | undefined) {
     initialPageParam: reviewsLink ?? null,
     queryFn: async ({ pageParam }) => {
       const res = await sessionClient.follow<ReviewDto[]>(pageParam as string, {
-        accept: MediaTypes.review,
+        accept: MediaTypes.reviewList,
       });
       return { items: res.data ?? [], page: res.page };
     },
@@ -173,21 +168,21 @@ export function useCarReviews(reviewsLink: string | undefined) {
   });
 }
 
-/** Total de reseñas (X-Total-Count de la primera página de reviews, si vino). */
+/** How many reviews there are (X-Total-Count of the first page). */
 export function reviewsTotal(
   data: InfiniteData<{ page: { total?: number } }> | undefined,
 ): number | undefined {
   return data?.pages[0]?.page.total;
 }
 
-// --- Barrios para el filtro de búsqueda --------------------------------------
+// Neighborhoods of the search filter
 export function useNeighborhoods() {
   return useQuery({
     queryKey: ['browse', 'neighborhoods'],
-    staleTime: 60 * 60 * 1000, // catálogo casi estático
+    staleTime: 60 * 60 * 1000, // the catalog hardly changes
     queryFn: async () => {
-      const res = await sessionClient.get<NeighborhoodDto[]>(getCollectionPath('neighborhoods'), {
-        accept: MediaTypes.neighborhood,
+      const res = await followAllPages<NeighborhoodDto>(sessionClient, getCollectionPath('neighborhoods'), {
+        accept: MediaTypes.neighborhoodList,
       });
       return res.data ?? [];
     },
@@ -240,7 +235,7 @@ export function useIsFavorite(carSelf: string | undefined) {
   });
 }
 
-/** Estado del corazón en tarjetas de browse (home, búsqueda, similares, perfil público). */
+/** Heart of the browse cards. */
 export function useBrowseCarFavorite(car: CarSummaryDto) {
   const isLoggedIn = useSessionStore((s) => s.status === 'authenticated');
   const userSelf = useSessionStore((s) => s.currentUser?.links?.self);
@@ -287,10 +282,7 @@ export function useToggleFavorite() {
 /** Public reviews for car detail (one page, 1-based API page param). */
 export const CAR_REVIEWS_PAGE_SIZE = 6;
 
-/**
- * Página de reseñas del auto siguiendo {@code car.links.reviews} (canónico
- * {@code /reviews?carId=…}), no una URI armada a mano.
- */
+/** One page of the reviews of a car, following {@code car.links.reviews}; without {@code pageSize}, the server's. */
 export function useCarReviewsPage(
   reviewsLink: string | undefined,
   page: number,
@@ -300,13 +292,15 @@ export function useCarReviewsPage(
   return useQuery({
     queryKey: ['browse', 'reviews-page', reviewsLink, page, pageSize ?? 'default'],
     enabled: !!reviewsLink,
+    // The reviews of the same car stay on screen while its other view or page loads.
+    placeholderData: (shown, shownQuery) => (shownQuery?.queryKey[2] === reviewsLink ? shown : undefined),
     queryFn: () =>
       fetchPageKnowingTotal<ReviewDto>(async (p) => {
         const link = resolvePageLink(scopeKey, p);
         const res = link
-          ? await sessionClient.follow<ReviewDto[] | undefined>(link, { accept: MediaTypes.review })
+          ? await sessionClient.follow<ReviewDto[] | undefined>(link, { accept: MediaTypes.reviewList })
           : await sessionClient.follow<ReviewDto[] | undefined>(reviewsLink as string, {
-              accept: MediaTypes.review,
+              accept: MediaTypes.reviewList,
               query: { page: p, ...(pageSize != null ? { pageSize } : {}) },
             });
         rememberPageLinks(scopeKey, p, res.page);
@@ -324,7 +318,7 @@ export function useSimilarCars(car: CarDto | CarSummaryDto | undefined, limit = 
     enabled: !!similarLink,
     queryFn: async () => {
       const res = await sessionClient.follow<CarSummaryDto[]>(similarLink as string, {
-        accept: MediaTypes.carSummary,
+        accept: MediaTypes.carSummaryList,
         query: { pageSize: limit },
       });
       return res.data ?? [];
@@ -332,7 +326,7 @@ export function useSimilarCars(car: CarDto | CarSummaryDto | undefined, limit = 
   });
 }
 
-/** Admin: pausar/reactivar una publicación desde el detalle del auto (`PATCH /cars/{id}`). */
+/** Admin: pauses or resumes a car from its detail page. */
 export function useAdminSetCarStatus() {
   const qc = useQueryClient();
   return useMutation({
@@ -384,7 +378,7 @@ export function useCarBookableSegments(bookableSegmentsLink: string | undefined)
     enabled: !!bookableSegmentsLink,
     queryFn: async () => {
       const res = await sessionClient.get<BookableSegmentDto[]>(bookableSegmentsLink!, {
-        accept: MediaTypes.bookableSegment,
+        accept: MediaTypes.bookableSegmentList,
       });
       return res.data ?? [];
     },

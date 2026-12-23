@@ -34,7 +34,7 @@ export default function AdminCarsPage() {
   const [busyLink, setBusyLink] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingCarAction | null>(null);
 
-  // Filtros + página en la URL (?status=&page=N) — bookmarkeable, F5-safe, sanitizados (V-10).
+  // Filters and page live in the URL.
   const [searchParams, setSearchParams] = useSearchParams();
   const pageIndex = pageIndexFromParams(searchParams);
   const statusFilter = parseAdminCarStatus(searchParams);
@@ -43,7 +43,7 @@ export default function AdminCarsPage() {
     return collectionQueryPath('cars', { status: statusFilter || 'all' });
   }, [statusFilter]);
 
-  const list = usePagedList<CarDto>(listPath, MediaTypes.carPrivate, pageIndex + 1, undefined, [statusFilter]);
+  const list = usePagedList<CarDto>(listPath, MediaTypes.carPrivateList, pageIndex + 1, undefined, [statusFilter]);
   const effectivePageSize = pageSizeFromLinks(list.page, ADMIN_PAGE_SIZE);
   useClampedPage({
     pageIndex,

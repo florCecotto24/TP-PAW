@@ -1,6 +1,4 @@
-// i18n del área BROWSE. Prefijo `browse.`. El host mergea estos recursos en el
-// namespace `translation` (es/en). Las claves de enums (carType/transmission/
-// powertrain/sort) viven acá para que la UI de filtros sea 100% client-side.
+// Texts of the browse feature (`browse.`) and of the car enums, merged in src/i18n/index.ts.
 
 export const browseI18n = {
   es: {

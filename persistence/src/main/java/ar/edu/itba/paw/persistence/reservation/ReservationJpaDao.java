@@ -33,6 +33,7 @@ import ar.edu.itba.paw.models.dto.reservation.ReceiptAttachment;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.persistence.car.CarCoverPictures;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.bindParams;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.enumNames;
 import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
@@ -143,21 +144,6 @@ public class ReservationJpaDao implements ReservationDao {
                         BlockingReservationProjection.class)
                 .setParameter("carIds", carIds)
                 .setParameter("statuses", BLOCKING_STATUSES)
-                .getResultList();
-    }
-
-    @Override
-    public List<BlockingReservationProjection> findBlockingByCarIdExcluding(
-            final long carId, final long excludingReservationId) {
-        return em.createQuery(
-                        SELECT_BLOCKING_PROJECTION
-                                + "r.id, r.car.id, r.startDate, r.endDate, r.status) FROM Reservation r "
-                                + "WHERE r.car.id = :carId AND r.status IN :statuses AND r.id <> :excludeId "
-                                + "ORDER BY r.startDate ASC",
-                        BlockingReservationProjection.class)
-                .setParameter("carId", carId)
-                .setParameter("statuses", BLOCKING_STATUSES)
-                .setParameter("excludeId", excludingReservationId)
                 .getResultList();
     }
 
@@ -328,7 +314,7 @@ public class ReservationJpaDao implements ReservationDao {
                         "SELECT COUNT(r) FROM Reservation r "
                                 + "WHERE ((r.rider.id = :userId AND r.car.owner.id = :otherUserId) "
                                 + "OR (r.rider.id = :otherUserId AND r.car.owner.id = :userId)) "
-                                + "AND r.status IN :statuses")
+                                + "AND (r.status IN :statuses OR r.paymentRefundRequired = TRUE)")
                 .setParameter("userId", userId)
                 .setParameter("otherUserId", otherUserId)
                 .setParameter("statuses", EnumSet.of(
@@ -485,45 +471,6 @@ public class ReservationJpaDao implements ReservationDao {
         r.setTotalPrice(newTotalPrice);
         r.setUpdatedAt(now);
         return 1;
-    }
-
-    @Override
-    public Page<ReservationCard> getCarReservationCards(
-            final long ownerId,
-            final long carId,
-            final int page,
-            final int pageSize,
-            final String statusFilter) {
-        final Map<String, Object> countParams = new HashMap<>();
-        countParams.put("ownerId", ownerId);
-        countParams.put("carId", carId);
-        final StringBuilder countSql = new StringBuilder(
-                "SELECT COUNT(*) FROM reservations r "
-                        + "JOIN cars c ON c.id = r.car_id "
-                        + "WHERE c.owner_id = :ownerId AND r.car_id = :carId ");
-        if (statusFilter != null) {
-            countSql.append("AND LOWER(r.status) = :statusFilter ");
-            countParams.put("statusFilter", statusFilter);
-        }
-        final Number total = (Number) bindParams(em.createNativeQuery(countSql.toString()), countParams).getSingleResult();
-
-        final int offset = page * pageSize;
-        final Map<String, Object> listParams = new HashMap<>();
-        listParams.put("ownerId", ownerId);
-        listParams.put("carId", carId);
-        listParams.put("limit", pageSize);
-        listParams.put("offset", offset);
-        final StringBuilder idSql = new StringBuilder(
-                "SELECT r.id FROM reservations r "
-                + "JOIN cars c ON c.id = r.car_id "
-                + "WHERE c.owner_id = :ownerId AND r.car_id = :carId ");
-        if (statusFilter != null) {
-            idSql.append("AND LOWER(r.status) = :statusFilter ");
-            listParams.put("statusFilter", statusFilter);
-        }
-        idSql.append("ORDER BY r.created_at DESC, r.id DESC LIMIT :limit OFFSET :offset");
-        final List<ReservationCard> content = loadReservationCardsByIdNativeQuery(idSql.toString(), listParams);
-        return new Page<>(content, page, pageSize, total != null ? total.longValue() : 0L);
     }
 
     @Override
@@ -883,8 +830,7 @@ public class ReservationJpaDao implements ReservationDao {
      */
     private List<ReservationCard> loadReservationCardsByIdNativeQuery(
             final String idSql, final Map<String, Object> params) {
-        @SuppressWarnings("unchecked")
-        final List<Number> rawIds = bindParams(em.createNativeQuery(idSql), params).getResultList();
+        final List<Number> rawIds = NativeRows.numbers(bindParams(em.createNativeQuery(idSql), params));
         if (rawIds.isEmpty()) {
             return List.of();
         }

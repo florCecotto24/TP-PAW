@@ -1,10 +1,8 @@
 import { useSessionStore } from '../../session/sessionStore';
 
 /**
- * Estado de acceso al área admin. Las vistas se muestran SOLO si el usuario
- * logueado tiene `role === 'admin'` (UserDto). Mientras el store todavía no
- * resolvió el usuario (rehidratación de tokens), reportamos `loading` para no
- * mostrar un "no autorizado" prematuro.
+ * Whether the user may see the admin area. `loading` while the user of the stored tokens has not arrived, so the page does
+ * not say "not authorized" too soon.
  */
 export interface AdminGuard {
   isAdmin: boolean;
@@ -15,7 +13,7 @@ export function useAdminGuard(): AdminGuard {
   const currentUser = useSessionStore((s) => s.currentUser);
   const status = useSessionStore((s) => s.status);
 
-  // Tenemos tokens pero todavía no el UserDto: seguimos cargando.
+  // There are tokens but the user has not arrived.
   const loading = status === 'authenticating' || (status === 'authenticated' && currentUser == null);
 
   return {

@@ -9,6 +9,9 @@ import javax.ws.rs.core.UriInfo;
  */
 public final class PaginationLinks {
 
+    /** How many items the whole collection has, not only the page. */
+    public static final String TOTAL_COUNT_HEADER = "X-Total-Count";
+
     private PaginationLinks() {
     }
 

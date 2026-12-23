@@ -81,7 +81,7 @@ class ReservationListFilterHttpTest {
     void testAFilterOutsideTheContractIsABadRequest(final String filter) throws Exception {
         // 2.Act
         final MockHttpServletResponse response = api.get(
-                "/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
                 request -> request.setQueryString("rider=" + userUrn + "&" + filter));
 
         // 3.Assert
@@ -92,7 +92,7 @@ class ReservationListFilterHttpTest {
     void testARiderAndAnOwnerAtOnceIsABadRequest() throws Exception {
         // 2.Act
         final MockHttpServletResponse response = api.get(
-                "/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(USER, PASSWORD),
                 request -> request.setQueryString("rider=" + userUrn + "&owner=" + userUrn));
 
         // 3.Assert

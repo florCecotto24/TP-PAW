@@ -105,7 +105,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
             return;
         }
         emailVerificationCodeDao.deleteForUser(userId);
-        // The mail goes out after commit (TransactionalEmailServiceDecorator), so a delivery failure never reaches here.
+        // The mail goes out after commit (EmailServiceImpl), so a delivery failure never reaches here.
         insertAndSend(userId, user.getEmail(), locale);
     }
 

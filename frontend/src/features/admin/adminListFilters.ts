@@ -1,4 +1,4 @@
-// Sanitized admin list filters from URL search params (V-10).
+// Sanitized admin list filters from URL search params.
 // Invalid / unknown values are dropped so deep links and F5 cannot break the page
 // or push garbage into API query strings.
 

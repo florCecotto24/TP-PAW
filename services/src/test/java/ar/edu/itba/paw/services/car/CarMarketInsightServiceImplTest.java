@@ -19,7 +19,9 @@ import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
 import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarCard;
+import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
 import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
@@ -32,6 +34,9 @@ class CarMarketInsightServiceImplTest {
 
     @Mock
     private CarService carService;
+
+    @Mock
+    private CarSearchService carSearchService;
     @Mock
     private CarModelService carModelService;
 
@@ -39,7 +44,7 @@ class CarMarketInsightServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        insightService = new CarMarketInsightServiceImpl(carService, carModelService);
+        insightService = new CarMarketInsightServiceImpl(carService, carSearchService, carModelService);
     }
 
     private static CarModel model(final long id, final String name) {
@@ -69,7 +74,7 @@ class CarMarketInsightServiceImplTest {
         // 1. Arrange
         final CarPriceMarketInsight insight = insightOf(2L);
         Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(model(MODEL_ID, "Corolla")));
-        Mockito.when(carService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", null))
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", null))
                 .thenReturn(Optional.of(insight));
 
         // 2. Act
@@ -83,7 +88,7 @@ class CarMarketInsightServiceImplTest {
     void testAModelWithASingleCarHasNoInsight() {
         // 1. Arrange
         Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(model(MODEL_ID, "Corolla")));
-        Mockito.when(carService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", null))
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", null))
                 .thenReturn(Optional.of(insightOf(1L)));
 
         // 2. Act
@@ -100,7 +105,7 @@ class CarMarketInsightServiceImplTest {
         final CarPriceMarketInsight insight = insightOf(1L);
         Mockito.when(carModelService.findById(MODEL_ID)).thenReturn(Optional.of(corolla));
         Mockito.when(carService.getCarById(42L)).thenReturn(Optional.of(carOf(corolla)));
-        Mockito.when(carService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", 42L))
+        Mockito.when(carSearchService.findActiveDayPriceMarketInsightByBrandAndModel("Toyota", "Corolla", 42L))
                 .thenReturn(Optional.of(insight));
 
         // 2. Act
@@ -148,7 +153,7 @@ class CarMarketInsightServiceImplTest {
         final CarCard card = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
+        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00"))));
 
         // 2. Act
@@ -165,7 +170,7 @@ class CarMarketInsightServiceImplTest {
         final CarCard card = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
+        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(new CarModelPriceSample("Toyota", "Corolla", 5L, new BigDecimal("9000.00"))));
 
         // 2. Act
@@ -182,7 +187,7 @@ class CarMarketInsightServiceImplTest {
         final CarCard card = CarCard.builder()
                 .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
+        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(
                         new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00")),
                         new CarModelPriceSample("Toyota", "Corolla", 7L, new BigDecimal("12000.00"))));
@@ -205,7 +210,7 @@ class CarMarketInsightServiceImplTest {
         final CarCard cardB = CarCard.builder()
                 .carId(6L).brand("Toyota").model("Corolla").coverPictureId(1L)
                 .dayPrice(new BigDecimal("11000.00")).status(Car.Status.ACTIVE).build();
-        Mockito.when(carService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
+        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
                 .thenReturn(List.of(
                         new CarModelPriceSample("Toyota", "Corolla", 5L, new BigDecimal("9000.00")),
                         new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("11000.00")),
@@ -217,5 +222,26 @@ class CarMarketInsightServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(2, contexts.size());
+    }
+
+    @Test
+    void testTheCardsOfAPageKeepItsNumbersAndGetTheirBadge() {
+        // 1. Arrange
+        final CarCard card = CarCard.builder()
+                .carId(5L).brand("Toyota").model("Corolla").coverPictureId(1L)
+                .dayPrice(new BigDecimal("9000.00")).status(Car.Status.ACTIVE).build();
+        Mockito.when(carSearchService.findActiveDayPricesForBrandModelPairs(List.of("Toyota"), List.of("Corolla")))
+                .thenReturn(List.of(
+                        new CarModelPriceSample("Toyota", "Corolla", 6L, new BigDecimal("8000.00")),
+                        new CarModelPriceSample("Toyota", "Corolla", 7L, new BigDecimal("12000.00"))));
+
+        // 2. Act
+        final Page<CarCardWithMarket> page =
+                insightService.withMarketContext(new Page<>(List.of(card), 1, 12, 13));
+
+        // 3. Assert
+        Assertions.assertEquals(PriceMarketPosition.BELOW_MARKET, page.getContent().get(0).marketContext().getPosition());
+        Assertions.assertEquals(1, page.getCurrentPage());
+        Assertions.assertEquals(13, page.getTotalItems());
     }
 }

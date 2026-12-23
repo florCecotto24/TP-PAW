@@ -1,8 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
-import java.util.Collection;
 import java.util.Optional;
-import java.util.Set;
 
 import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.models.domain.car.FavCar;
@@ -48,10 +46,4 @@ public interface FavCarService {
      * (most recent first). Only cars in {@code ACTIVE} or {@code PAUSED} status are returned.
      */
     Page<CarCardWithMarket> findMyFavorites(long userId, int page, int pageSize);
-
-    /**
-     * Returns the subset of {@code carIds} already favorited by {@code userId}. Designed to be
-     * called once per page to annotate a card grid with the current heart state.
-     */
-    Set<Long> filterFavoritedCarIds(long userId, Collection<Long> carIds);
 }

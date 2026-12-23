@@ -165,7 +165,7 @@ public final class RydenAuthenticationProvider implements AuthenticationProvider
                 .surname(user.getSurname())
                 .encodedPassword(user.getPasswordHash().orElse(""))
                 .authorities(new ArrayList<>(authorities))
-                .roleAssignedBy(user.getRoleAssignedBy().orElse(null))
+                .roleAssignedBy(user.getRoleAssignedById().orElse(null))
                 .passwordVersion(user.getPasswordVersion())
                 .build();
     }

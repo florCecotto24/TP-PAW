@@ -140,7 +140,7 @@ class BrandListHttpTest {
     private MockHttpServletResponse list(final String validated, final String signedInAs) throws Exception {
         return api.get(
                 "/brands",
-                VndMediaType.BRAND_V1_JSON,
+                VndMediaType.BRAND_LIST_V1_JSON,
                 signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD),
                 request -> {
                     if (!validated.isEmpty()) {

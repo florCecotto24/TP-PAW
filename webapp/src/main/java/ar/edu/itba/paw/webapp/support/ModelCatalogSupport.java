@@ -77,7 +77,7 @@ public final class ModelCatalogSupport {
                     uriInfo, paging.getPage(), paging.getPageSize(), modelPage.getTotalItems());
         }
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<ModelDto>>(dtos) {})
-                .header("X-Total-Count", modelPage.getTotalItems());
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, modelPage.getTotalItems());
         PaginationLinks.add(
                 builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) modelPage.getTotalItems());
         return builder.build();

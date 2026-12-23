@@ -12,7 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.services.location.LocationService;
+import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.dto.rest.NeighborhoodDto;
 
 /**
@@ -28,16 +30,21 @@ public final class NeighborhoodCatalogSupport {
         this.locationService = locationService;
     }
 
-    public Response list(final UriInfo uriInfo) {
-        final List<NeighborhoodDto> dtos = locationService.findAllNeighborhoods().stream()
+    public Response list(final PaginationParams paging, final UriInfo uriInfo) {
+        final Page<Neighborhood> neighborhoodPage =
+                locationService.findPage(paging.getZeroBasedPage(), paging.getPageSize());
+        final List<NeighborhoodDto> dtos = neighborhoodPage.getContent().stream()
                 .map(neighborhood -> NeighborhoodDto.from(neighborhood, uriInfo))
                 .collect(Collectors.toList());
         if (dtos.isEmpty()) {
-            return Response.noContent().build();
+            return PaginationLinks.emptyPage(
+                    uriInfo, paging.getPage(), paging.getPageSize(), neighborhoodPage.getTotalItems());
         }
-        return Response.ok(new GenericEntity<List<NeighborhoodDto>>(dtos) {})
-                .header("X-Total-Count", dtos.size())
-                .build();
+        final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<NeighborhoodDto>>(dtos) {})
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, neighborhoodPage.getTotalItems());
+        PaginationLinks.add(
+                builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) neighborhoodPage.getTotalItems());
+        return builder.build();
     }
 
     public Response get(final long id, final UriInfo uriInfo) {

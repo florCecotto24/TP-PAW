@@ -110,7 +110,7 @@ export default function OwnerCarDetailPage() {
         const pictures = res.data ?? [];
         setCoverMedia(pictures.find((p) => p.kind === 'image') ?? pictures[0] ?? null);
       })
-      .catch(() => { /* la cabecera cae al ícono placeholder si falla */ });
+      .catch(() => { /* the header falls back to the placeholder icon */ });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car?.links.self, ownerId]);
@@ -134,8 +134,7 @@ export default function OwnerCarDetailPage() {
     }
   }
 
-  // Reanudar (paused -> active) es directo; pausar (active -> paused) pide
-  // confirmación.
+  // Pausing asks for a confirmation; resuming does not.
   function onTogglePauseClick() {
     if (!car) return;
     if (car.status === 'paused') {
@@ -272,15 +271,11 @@ export default function OwnerCarDetailPage() {
     needsModel && t(currentUser?.blocked ? 'owner.detail.noModel.blocked' : 'owner.detail.noModel.choose'),
   ].filter(Boolean).join(' ');
   const isPaused = car.status === 'paused';
-  // El bloqueo de cuenta (comprobante de devolución
-  // vencido) pisa el estado ACTIVE/PAUSED/LACK_DOC en el sidebar, salvo que el
-  // auto ya esté desactivado o pausado por un admin (esos estados mandan).
+  // A blocked account shows over the status of the car, unless the car is deactivated or paused by an admin.
   const ownerBlocked = !!currentUser?.blocked && car.status !== 'deactivated' && car.status !== 'admin_paused';
-  // Solo el owner puede pausar/despausar; admin_paused no es revertible por el owner.
+  // The owner cannot undo the pause of an admin.
   const canTogglePause = !ownerBlocked && TOGGLEABLE_STATUSES.includes(car.status);
-  // admin_paused y deactivated no tienen ninguna acción disponible para el owner
-  // (el admin_paused solo se revierte por soporte); antes se mostraba "Desactivar"
-  // también en admin_paused, que no corresponde.
+  // The owner can do nothing on a car paused by an admin or deactivated.
   const canDeactivate = car.status !== 'deactivated' && car.status !== 'admin_paused';
   const missingCbu = car.status === 'lack_doc' && !hasCbu(currentUser);
   const missingIdentity = car.status === 'lack_doc' && !currentUser?.identityUploaded;
@@ -309,7 +304,6 @@ export default function OwnerCarDetailPage() {
       <div className="row g-4 align-items-start">
         {/* Columna principal */}
         <div className="col-lg-8">
-          {/* Cabecera del auto */}
           <article className="card ry-glass-flat rounded-4 mb-4">
             <div className="card-body p-4">
               <div className="d-flex flex-column flex-md-row gap-3 align-items-start">
@@ -361,8 +355,7 @@ export default function OwnerCarDetailPage() {
             </div>
           </article>
 
-          {/* Mientras la marca/modelo está pendiente de aprobación se ocultan
-              edición, galería y disponibilidad, y queda solo un aviso. */}
+          {/* While the brand or the model waits for approval there is only a notice. */}
           {modelPending ? (
             <CarNoticeCard title={t('owner.detail.modelPending')} hint={t('owner.detail.modelPendingHint')} />
           ) : (
@@ -386,8 +379,7 @@ export default function OwnerCarDetailPage() {
                 <span className="text-secondary small text-uppercase fw-semibold d-block mb-2" style={{ letterSpacing: '.04em' }}>
                   {t('owner.detail.statusLabel')}
                 </span>
-                {/* El bloqueo de cuenta pisa el badge de estado normal, igual que
-                    (owner.blocked overrides ACTIVE/PAUSED/LACK_DOC). */}
+                {/* A blocked account shows over the status of the car. */}
                 {ownerBlocked ? (
                   <span className="badge text-bg-danger w-100 py-2" style={{ whiteSpace: 'normal' }}>
                     {t('owner.detail.ownerBlockedBadge')}

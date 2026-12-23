@@ -410,6 +410,43 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
+    public void testShorteningAPeriodBelowTheMinimumOfTheCarIsRejected() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(10), aug(20), OLDER);
+        final Car car = period.getCar();
+        Mockito.when(car.getMinimumRentalDays()).thenReturn(5);
+        givenOwnerNotBlocked();
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 1L)).thenReturn(Optional.of(period));
+
+        // 2. Act
+        final CarValidationException ex = Assertions.assertThrows(CarValidationException.class,
+                () -> carAvailabilityService.editAvailability(
+                        5L, CAR_ID, 1L, AvailabilityPatchCommand.builder().endDate(aug(13)).build()));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_MIN_RENTAL_DAYS_EXCEEDS_PERIOD, ex.getMessageCode());
+    }
+
+    @Test
+    public void testThePriceOfAPeriodShorterThanTheMinimumCanStillChange() {
+        // 1. Arrange - lenient: the owner raised the minimum after publishing it, and only the dates must check it
+        final CarAvailability period = row(1L, aug(10), aug(12), OLDER);
+        final Car car = period.getCar();
+        Mockito.lenient().when(car.getMinimumRentalDays()).thenReturn(5);
+        givenCarRows(period);
+        givenLockedPeriod(period, false);
+        givenOwnerNotBlocked();
+        final CarAvailability updated = givenUpdate(period, aug(10), aug(12));
+
+        // 2. Act
+        final CarAvailability result = carAvailabilityService.editAvailability(
+                5L, CAR_ID, 1L, AvailabilityPatchCommand.builder().dayPrice(NEW_PRICE).build());
+
+        // 3. Assert
+        Assertions.assertSame(updated, result);
+    }
+
+    @Test
     public void testEditingTheCheckOutIsValidatedAgainstTheCheckInThePeriodKeeps() {
         // 1. Arrange
         final LocalTime tooEarly = LocalTime.of(9, 0);

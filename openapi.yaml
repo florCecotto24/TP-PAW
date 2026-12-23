@@ -14,6 +14,8 @@ openapi: 3.0.3
 # en cada una para no inflar el spec):
 #   - Versionado y formato por MIME type propio (Accept / Content-Type):
 #       application/vnd.paw.<entidad>.v1+json
+#     y, para una colección (un array de esas entidades), su propio tipo:
+#       application/vnd.paw.<entidad>.list.v1+json
 #     NUNCA application/json genérico.
 #   - Autenticación stateless por header Authorization (Basic para "loguear",
 #     Bearer para el resto). NO hay /login, /register, /refresh. Ver
@@ -239,7 +241,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.user.private.v1+json:
+            application/vnd.paw.user.private.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/UserPrivateDto" }
@@ -333,8 +335,8 @@ paths:
         - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
           autorizado).
         - `application/vnd.paw.user.contact.v1+json` — nombre, email, teléfono y CBU, para quien tiene una
-          reserva no cancelada con ese usuario (uno es el rider y el otro el dueño del auto), el
-          propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
+          reserva con ese usuario (uno es el rider y el otro el dueño del auto; una cancelada cuenta
+          solo si hay que devolver el pago), el propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
       parameters:
@@ -544,7 +546,7 @@ paths:
       - $ref: "#/components/parameters/idPath"
     get:
       tags: [users]
-      summary: Favoritos del usuario (self) — colección paginada
+      summary: Favoritos del usuario (self o admin) — colección paginada
       description: >
         Cada favorito es un recurso propio (`FavoriteDto`) con su URN canónica
         `/users/{id}/favorites/{carId}` en `links.self` y la URN del auto en
@@ -566,7 +568,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.favorite.v1+json:
+            application/vnd.paw.favorite.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/FavoriteDto" }
@@ -624,7 +626,7 @@ paths:
         schema: { type: integer, format: int64 }
     get:
       tags: [users]
-      summary: Un favorito (self)
+      summary: Un favorito (self o admin)
       description: >
         URN canónica del favorito, la que devuelve el `Location` del `POST` y
         `links.self` en la colección. `404` si el auto no está en favoritos.
@@ -687,7 +689,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.review.v1+json:
+            application/vnd.paw.review.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReviewDto" }
@@ -735,7 +737,10 @@ paths:
             application/vnd.paw.review.v1+json:
               schema: { $ref: "#/components/schemas/ReviewDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Quien reseña no es ni el conductor ni el dueño de la reserva.
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Ya existe reseña de ese lado, o la reserva no se puede reseñar (todavía no, o ya venció el plazo).
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
@@ -826,10 +831,10 @@ paths:
           in: header
           schema:
             type: string
-            example: application/vnd.paw.car.summary.v1+json
+            example: application/vnd.paw.car.summary.list.v1+json
           description: >
-            Selecciona `car.summary.v1+json` (teaser, default) o
-            `car.private.v1+json` (con patente, solo en el catálogo admin); no
+            Selecciona `car.summary.list.v1+json` (teaser, default) o
+            `car.private.list.v1+json` (con patente, solo en el catálogo admin); no
             cambia filtros ni membresía. El catálogo admin se solicita con `status=all`.
         - name: q
           in: query
@@ -979,11 +984,11 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.car.summary.v1+json:
+            application/vnd.paw.car.summary.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarSummaryDto" }
-            application/vnd.paw.car.private.v1+json:
+            application/vnd.paw.car.private.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/CarPrivateDto" }
@@ -1097,7 +1102,8 @@ paths:
         Cambia el estado o los campos editables del auto según los atributos del body:
         - Owner pausa/despausa → { "status": "paused" | "active" }. Se pausa un auto `active`,
           `lack_doc` o `unavailable`, y sólo el owner lo despausa: completar los documentos no
-          lo reactiva. Despausar pide CBU, identidad, seguro, modelo y al menos una foto.
+          lo reactiva. Despausar pide CBU, identidad, seguro, modelo y al menos una foto; si no le quedan
+          días reservables ni reservas por pagar, el auto vuelve como `unavailable`.
         - `unavailable` lo pone el server, no un PATCH: cada noche, un auto `active` sin días
           reservables ni reservas por pagar pasa a ese estado. Vuelve a `active` (o a `lack_doc`)
           al crear o editar un período con algún día reservable, al levantar un admin su pausa si tiene
@@ -1207,7 +1213,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.availability.v1+json:
+            application/vnd.paw.availability.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AvailabilityDto" }
@@ -1226,7 +1232,8 @@ paths:
         más corto que el mínimo de días del auto (`car.minRentalDays.exceedsPeriod`). Con
         `kind: withdrawn`, un retiro: solo lleva las fechas y deja sin ofrecer esos días, sin
         importar de qué período sea cada uno. Puede empezar en el pasado, pero no terminar
-        después del horizonte de publicación (`carAvailability.beyondPublishHorizon`).
+        antes de hoy (`carAvailability.includesPastDates`) ni después del horizonte de publicación
+        (`carAvailability.beyondPublishHorizon`).
       requestBody:
         required: true
         content:
@@ -1305,7 +1312,8 @@ paths:
       summary: Editar un período (owner)
       description: >
         Edición parcial: los campos que no vienen en el body conservan su valor
-        actual, y tiene que venir al menos uno. Solo cambia los días que decide
+        actual, y tiene que venir al menos uno. Si cambian las fechas, el período no puede quedar
+        más corto que el mínimo de días del auto (`car.minRentalDays.exceedsPeriod`). Solo cambia los días que decide
         este período: los días que decide un período más nuevo (por createdAt)
         siguen con ese período. Los que el período suelta quedan sin ofrecer,
         también si los cubre uno más viejo. Se actualiza en el lugar y conserva
@@ -1400,7 +1408,7 @@ paths:
           headers:
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.bookablesegment.v1+json:
+            application/vnd.paw.bookablesegment.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/BookableSegmentDto" }
@@ -1433,7 +1441,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.picture.v1+json:
+            application/vnd.paw.picture.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/PictureDto" }
@@ -1680,7 +1688,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.reservation.summary.v1+json:
+            application/vnd.paw.reservation.summary.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ReservationSummaryDto" }
@@ -1953,7 +1961,7 @@ paths:
                 Total de mensajes del historial. Emitido solo cuando `after` está ausente.
               schema: { type: integer, format: int64 }
           content:
-            application/vnd.paw.message.v1+json:
+            application/vnd.paw.message.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/MessageDto" }
@@ -2088,7 +2096,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.brand.v1+json:
+            application/vnd.paw.brand.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/BrandDto" }
@@ -2211,7 +2219,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.model.v1+json:
+            application/vnd.paw.model.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ModelDto" }
@@ -2349,20 +2357,26 @@ paths:
       summary: Listar barrios (catálogo para selects de ubicación)
       description: >
         **Representación embebida (patrón B):** catálogo de referencia para
-        filtros y formularios; lista completa sin paginación; cada ítem con
-        `links.self`.
+        filtros y formularios; cada ítem con `links.self`.
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSizeCatalog"
       security: []
       responses:
         "200":
           description: Barrios.
           headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
             X-Total-Count: { $ref: "#/components/headers/X-Total-Count" }
           content:
-            application/vnd.paw.neighborhood.v1+json:
+            application/vnd.paw.neighborhood.list.v1+json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/NeighborhoodDto" }
-        "204": { description: Catálogo vacío. }
+        "204":
+          description: Sin ítems en esta página; pasada del final, con los links de paginación.
+          headers:
+            Link: { $ref: "#/components/headers/Link-Pagination" }
 
   /neighborhoods/{id}:
     parameters:
@@ -2457,7 +2471,7 @@ components:
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
       description: >
-        Default 100 — marcas y modelos: un selector recorre el catálogo entero
+        Default 100 — marcas, modelos y barrios: un selector recorre el catálogo entero
         por `Link: rel=next`.
     pageSizeBrowse:
       name: pageSize
@@ -3076,7 +3090,8 @@ components:
       type: object
       description: >
         Datos de contacto (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
-        reserva no cancelada con el usuario, el propio usuario o un admin.
+        reserva con el usuario (una cancelada cuenta solo si hay que devolver el pago), el propio usuario o
+        un admin.
       properties:
         forename: { type: string }
         surname: { type: string }
@@ -3212,7 +3227,7 @@ components:
     CarSummaryDto:
       type: object
       description: >
-        Teaser para colecciones (`Accept: application/vnd.paw.car.summary.v1+json`).
+        Teaser de las colecciones (`car.summary.list.v1`) y del ítem (`Accept: application/vnd.paw.car.summary.v1+json`).
         Browse, similares, favoritos, "mis autos", el catálogo del admin y `GET /cars/{id}` dan el mismo teaser de un
         auto, con los mismos campos y links; el detalle completo es `CarDto`.
       properties:
@@ -3408,7 +3423,7 @@ components:
     ReservationSummaryDto:
       type: object
       description: >
-        Teaser para colecciones (`Accept: application/vnd.paw.reservation.summary.v1+json`).
+        Teaser de las colecciones (`reservation.summary.list.v1`) y del ítem (`Accept: application/vnd.paw.reservation.summary.v1+json`).
       properties:
         startDate: { type: string, format: date-time, description: UTC. }
         endDate: { type: string, format: date-time, description: UTC. }

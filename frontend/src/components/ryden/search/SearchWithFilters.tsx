@@ -42,10 +42,7 @@ export interface SearchWithFiltersProps {
   onFlexibleChange?: (enabled: boolean) => void;
 }
 
-/**
- * Espejo estructural de {@code ryden-search:searchWithFilters}.
- * Los date pickers y controles flexibles se inyectan vía slots para reutilizar Flatpickr.
- */
+/** Search bar with its filters. The date pickers and the flexible controls come in as slots. */
 export default function SearchWithFilters({
   formId = 'exploreSearchForm',
   formClass = 'search-menu w-100',

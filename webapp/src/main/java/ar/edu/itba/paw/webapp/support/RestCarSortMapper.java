@@ -2,7 +2,9 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.util.Locale;
 
-import ar.edu.itba.paw.models.util.search.MyHubSortSanitizer;
+import javax.ws.rs.BadRequestException;
+
+import ar.edu.itba.paw.exception.MessageKeys;
 
 /** Maps REST {@code sort} query tokens to internal {@code field,direction} keys. */
 public final class RestCarSortMapper {
@@ -22,7 +24,7 @@ public final class RestCarSortMapper {
             case "rating_desc" -> "rating,desc";
             case "recent" -> "date,desc";
             case "name" -> "name,asc";
-            default -> MyHubSortSanitizer.sanitize(restSort, DEFAULT_SORT);
+            default -> throw new BadRequestException(MessageKeys.ERROR_UNKNOWN_SORT);
         };
     }
 

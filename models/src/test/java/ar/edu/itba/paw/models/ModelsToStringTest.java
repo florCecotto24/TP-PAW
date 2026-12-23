@@ -18,8 +18,8 @@ import org.mockito.Mockito;
 class ModelsToStringTest {
 
     @Test
-    void testCarToStringIncludesAllFields() {
-        // Arrange: no carModel set → brand/model/type all delegate to null
+    void testCarToStringLeavesThePlateOut() {
+        // 1.Arrange: no carModel set → brand/model/type all delegate to null
         final Car car = Car.builder()
                 .id(1L)
                 .owner(User.identities(2L, "o@test.com", "O", "O"))
@@ -31,27 +31,27 @@ class ModelsToStringTest {
                 .createdAt(OffsetDateTime.parse("2026-04-05T10:00:00Z"))
                 .updatedAt(OffsetDateTime.parse("2026-04-05T11:00:00Z"))
                 .build();
-        // Act
+        // 2.Act
         final String result = car.toString();
-        // Assert
-        final String expected = "Car{id=1, ownerId=2, plate='AA123BB', status=ACTIVE, "
+        // 3.Assert
+        final String expected = "Car{id=1, ownerId=2, status=ACTIVE, "
                 + "createdAt=2026-04-05T10:00Z, updatedAt=2026-04-05T11:00Z, ratingAvg=null}";
         Assertions.assertEquals(expected, result);
     }
 
     @Test
     void testUserToStringIncludesIdOnly() {
-        // Arrange
+        // 1.Arrange
         final User user = User.identities(1L, "user@example.com", "Ada", "Lovelace");
-        // Act
+        // 2.Act
         final String result = user.toString();
-        // Assert
+        // 3.Assert
         Assertions.assertEquals("User{id=1}", result);
     }
 
     @Test
     void testReservationToStringIncludesAllFields() {
-        // Arrange
+        // 1.Arrange
         final Car carRef = Mockito.mock(Car.class);
         Mockito.when(carRef.getId()).thenReturn(3L);
         final Reservation reservation = Reservation.builder()
@@ -65,9 +65,9 @@ class ModelsToStringTest {
                 .updatedAt(OffsetDateTime.parse("2026-04-01T10:00:00Z"))
                 .totalPrice(new BigDecimal("300.00"))
                 .build();
-        // Act
+        // 2.Act
         final String result = reservation.toString();
-        // Assert
+        // 3.Assert
         final String expected = "Reservation{id=5, riderId=7, carId=3, startDate=2026-04-10T08:00Z, endDate=2026-04-12T08:00Z, "
                 + "status=ACCEPTED, createdAt=2026-04-01T09:00Z, updatedAt=2026-04-01T10:00Z, totalPrice=300.00, carReturned=false, carReturnedAt=null}";
         Assertions.assertEquals(expected, result);
@@ -75,7 +75,7 @@ class ModelsToStringTest {
 
     @Test
     void testCarAvailabilityToStringIncludesAllFields() {
-        // Arrange
+        // 1.Arrange
         final Car laCarRef = Mockito.mock(Car.class);
         Mockito.when(laCarRef.getId()).thenReturn(11L);
         final CarAvailability availability = CarAvailability.builder()
@@ -86,9 +86,9 @@ class ModelsToStringTest {
                 .createdAt(OffsetDateTime.parse("2026-04-05T09:00:00Z"))
                 .updatedAt(OffsetDateTime.parse("2026-04-05T09:30:00Z"))
                 .build();
-        // Act
+        // 2.Act
         final String result = availability.toString();
-        // Assert
+        // 3.Assert
         final String expected = "CarAvailability{id=8, carId=11, startInclusive=2026-04-20, endInclusive=2026-04-25, "
                 + "dayPrice=null, kind=OFFERED, createdAt=2026-04-05T09:00Z, updatedAt=2026-04-05T09:30Z}";
         Assertions.assertEquals(expected, result);
@@ -96,7 +96,7 @@ class ModelsToStringTest {
 
     @Test
     void testCarPictureToStringIncludesAllFields() {
-        // Arrange
+        // 1.Arrange
         final Car cpCarRef = Mockito.mock(Car.class);
         Mockito.when(cpCarRef.getId()).thenReturn(2L);
         final CarPicture picture = CarPicture.identifiedForImage(
@@ -106,9 +106,9 @@ class ModelsToStringTest {
                 0,
                 OffsetDateTime.parse("2026-04-05T10:00:00Z"),
                 OffsetDateTime.parse("2026-04-05T10:05:00Z"));
-        // Act
+        // 2.Act
         final String result = picture.toString();
-        // Assert
+        // 3.Assert
         final String expected = "CarPicture{id=1, carId=2, imageId=3, storedFileId=null, displayOrder=0, createdAt=2026-04-05T10:00Z, "
                 + "updatedAt=2026-04-05T10:05Z}";
         Assertions.assertEquals(expected, result);
@@ -116,11 +116,11 @@ class ModelsToStringTest {
 
     @Test
     void testImageToStringIncludesDataLengthNotBytes() {
-        // Arrange
+        // 1.Arrange
         final Image image = Image.identified(1L, "cover.jpg", "image/jpeg", new byte[] {1, 2, -1});
-        // Act
+        // 2.Act
         final String result = image.toString();
-        // Assert
+        // 3.Assert
         final String expected = "Image{id=1, name='cover.jpg', contentType='image/jpeg', dataLength=3}";
         Assertions.assertEquals(expected, result);
     }

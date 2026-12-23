@@ -238,7 +238,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
                 .page(0)
                 .pageSize(10)
-                .carStatusFilters(List.of("active"))
+                .carStatusFilters(List.of(Car.Status.ACTIVE))
                 .sortBy("date")
                 .sortDirection("desc")
                 .build();
@@ -348,7 +348,7 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         insertCar(ownerId, "KA0001", kaId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
         final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
                 .page(0).pageSize(10)
-                .carStatusFilters(List.of("active"))
+                .carStatusFilters(List.of(Car.Status.ACTIVE))
                 .textQuery("corolla")
                 .carTypes(List.of(Car.Type.SEDAN))
                 .transmissions(List.of(Car.Transmission.MANUAL))

@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.integration;
 
+import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -205,7 +207,7 @@ class CarFlexibleSearchPostgresIT {
                         + "day_price, start_point_street, check_in_time, check_out_time, kind) "
                         + "VALUES (?, ?, ?, CURRENT_TIMESTAMP + (? * INTERVAL '1 second'), CURRENT_TIMESTAMP, 100, "
                         + "'Main St', '10:00', '10:00', ?)",
-                carId, java.sql.Date.valueOf(start), java.sql.Date.valueOf(end), layer, kind);
+                carId, Date.valueOf(start), Date.valueOf(end), layer, kind);
     }
 
     private void seedActiveReservation(
@@ -216,6 +218,6 @@ class CarFlexibleSearchPostgresIT {
                 "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, total_price, "
                         + "created_at, updated_at) "
                         + "VALUES (?, ?, ?, ?, 'accepted', 100, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-                riderId, carId, java.sql.Timestamp.from(start), java.sql.Timestamp.from(end));
+                riderId, carId, Timestamp.from(start), Timestamp.from(end));
     }
 }

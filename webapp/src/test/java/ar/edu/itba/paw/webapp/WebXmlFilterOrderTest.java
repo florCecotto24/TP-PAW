@@ -12,6 +12,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 /** {@code ApiHttpClient} builds the filter chain by hand; this pins that {@code web.xml} chains the same way. */
@@ -56,7 +57,7 @@ class WebXmlFilterOrderTest {
         final List<String> names = new ArrayList<>();
         final NodeList mappings = webXml.getElementsByTagName("filter-mapping");
         for (int i = 0; i < mappings.getLength(); i++) {
-            names.add(((org.w3c.dom.Element) mappings.item(i))
+            names.add(((Element) mappings.item(i))
                     .getElementsByTagName("filter-name").item(0).getTextContent().trim());
         }
         return names;
@@ -66,13 +67,13 @@ class WebXmlFilterOrderTest {
         final List<String> values = new ArrayList<>();
         final NodeList filters = webXml.getElementsByTagName("filter");
         for (int i = 0; i < filters.getLength(); i++) {
-            final org.w3c.dom.Element filter = (org.w3c.dom.Element) filters.item(i);
+            final Element filter = (Element) filters.item(i);
             if (!filterName.equals(filter.getElementsByTagName("filter-name").item(0).getTextContent().trim())) {
                 continue;
             }
             final NodeList params = filter.getElementsByTagName("init-param");
             for (int j = 0; j < params.getLength(); j++) {
-                final org.w3c.dom.Element param = (org.w3c.dom.Element) params.item(j);
+                final Element param = (Element) params.item(j);
                 if (paramName.equals(param.getElementsByTagName("param-name").item(0).getTextContent().trim())) {
                     values.add(param.getElementsByTagName("param-value").item(0).getTextContent().trim());
                 }

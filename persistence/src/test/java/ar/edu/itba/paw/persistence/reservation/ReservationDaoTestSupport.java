@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence.reservation;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -120,8 +121,8 @@ abstract class ReservationDaoTestSupport extends DaoIntegrationTestSupport {
                 reservationId, madeByRider, carId, OffsetDateTime.now(ZoneOffset.UTC), 5);
     }
 
-    static java.sql.Timestamp toTimestamp(final OffsetDateTime value) {
-        return java.sql.Timestamp.from(value.toInstant());
+    static Timestamp toTimestamp(final OffsetDateTime value) {
+        return Timestamp.from(value.toInstant());
     }
 
     String statusOf(final long reservationId) {

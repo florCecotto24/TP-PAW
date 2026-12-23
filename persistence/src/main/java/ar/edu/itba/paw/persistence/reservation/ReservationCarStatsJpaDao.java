@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.util.time.BillableDays;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -89,8 +90,7 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
          * - Step 2 (JPQL):   hydrate only the {@code startDate} scalar field of the chosen
          *   reservation. No JOIN FETCH needed because the consumer reads a single scalar value.
          */
-        @SuppressWarnings("unchecked")
-        final List<Number> ids = em.createNativeQuery(
+        final List<Number> ids = NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id FROM reservations r "
                                 + "JOIN cars c ON c.id = r.car_id "
                                 + "WHERE c.owner_id = :ownerId AND r.car_id = :carId "
@@ -102,8 +102,7 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
                 .setParameter("statuses", Arrays.asList(
                         Reservation.Status.ACCEPTED.dbValue(),
                         Reservation.Status.STARTED.dbValue()))
-                .setParameter("after", after)
-                .getResultList();
+                .setParameter("after", after));
         if (ids.isEmpty()) {
             return Optional.empty();
         }

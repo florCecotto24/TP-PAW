@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.reservation;
 
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -15,10 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -109,27 +104,6 @@ class ReservationPricingServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(0L, billableDays);
-    }
-
-    @ParameterizedTest
-    @CsvSource({ "1234, 1234", "' 1234.56 ', 1234.56" })
-    void testNormalizeClientReservationTotalAcceptsAPlainAmount(final String input, final String expected) {
-        // 2.Act
-        final Optional<String> normalized = pricingService.normalizeClientReservationTotal(input);
-
-        // 3.Assert
-        Assertions.assertEquals(Optional.of(expected), normalized);
-    }
-
-    @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = { "12a", "   " })
-    void testNormalizeClientReservationTotalRejectsWhatIsNotAnAmount(final String input) {
-        // 2.Act
-        final Optional<String> normalized = pricingService.normalizeClientReservationTotal(input);
-
-        // 3.Assert
-        Assertions.assertTrue(normalized.isEmpty());
     }
 
     @Test
@@ -308,8 +282,8 @@ class ReservationPricingServiceImplTest {
                 .endInclusive(LocalDate.of(2099, 6, 30))
                 .dayPrice(new BigDecimal("100.00"))
                 .kind(CarAvailability.Kind.OFFERED)
-                .checkInTime(java.time.LocalTime.of(10, 0))
-                .checkOutTime(java.time.LocalTime.of(18, 0))
+                .checkInTime(LocalTime.of(10, 0))
+                .checkOutTime(LocalTime.of(18, 0))
                 .build();
         final OffsetDateTime start = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2099-06-08T10:00");
         final OffsetDateTime end = AvailabilityPeriod.parseWallLocalDateTimeToUtc("2099-06-12T18:00");

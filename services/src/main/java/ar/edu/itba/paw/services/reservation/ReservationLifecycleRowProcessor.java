@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services.reservation;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,13 +59,13 @@ public class ReservationLifecycleRowProcessor {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public int transitionAcceptedToStartedIfDue(final long reservationId, final java.time.OffsetDateTime now) {
+    public int transitionAcceptedToStartedIfDue(final long reservationId, final OffsetDateTime now) {
         return reservationService.transitionAcceptedToStartedIfDue(reservationId, now);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int finishStartedIfOverdue(
-            final long reservationId, final java.time.OffsetDateTime cutoff, final java.time.OffsetDateTime now) {
+            final long reservationId, final OffsetDateTime cutoff, final OffsetDateTime now) {
         return reservationService.finishStartedIfOverdue(reservationId, cutoff, now);
     }
 

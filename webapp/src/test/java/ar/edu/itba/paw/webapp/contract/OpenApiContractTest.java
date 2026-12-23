@@ -10,13 +10,22 @@ import java.beans.Introspector;
 import java.beans.PropertyDescriptor;
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import javax.ws.rs.core.UriBuilder;
+import javax.ws.rs.core.UriInfo;
+
+import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.mockito.Mockito;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -111,9 +120,9 @@ class OpenApiContractTest {
                 .acceptedReservations(1L)
                 .finishedReservations(1L)
                 .build();
-        final javax.ws.rs.core.UriInfo uriInfo = org.mockito.Mockito.mock(javax.ws.rs.core.UriInfo.class);
-        org.mockito.Mockito.when(uriInfo.getBaseUriBuilder())
-                .thenAnswer(inv -> javax.ws.rs.core.UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+        Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(inv -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
         final CarEarningsDto dto = CarEarningsDto.from(summary, 42L, uriInfo);
         final Set<String> expected = OpenApiContractSupport.schemaProperties(openapiYaml, "CarEarningsDto");
 
@@ -228,7 +237,7 @@ class OpenApiContractTest {
         final ValidationErrorDto.FieldError field = new ValidationErrorDto.FieldError();
         field.setField("email");
         field.setMessage("invalid");
-        dto.setErrors(java.util.List.of(field));
+        dto.setErrors(List.of(field));
         final Set<String> expected = OpenApiContractSupport.schemaProperties(openapiYaml, "ValidationErrorDto");
 
         // 2.Act
@@ -459,8 +468,8 @@ class OpenApiContractTest {
     @Test
     void testCredentialEndpointsAreNotDocumented() {
         // 1.Arrange — the OTP requests are POST /users bodies, not resources of their own.
-        final java.util.regex.Pattern credentialPath = java.util.regex.Pattern.compile(
-                "^  /(users/\\{id\\}/)?credentials:", java.util.regex.Pattern.MULTILINE);
+        final Pattern credentialPath = Pattern.compile(
+                "^  /(users/\\{id\\}/)?credentials:", Pattern.MULTILINE);
 
         // 2.Act
         final boolean documented = credentialPath.matcher(openapiYaml).find();
@@ -475,11 +484,11 @@ class OpenApiContractTest {
         final String block = usersGetBlock();
 
         // 2.Act
-        final boolean privateList = block.contains(VndMediaType.USER_PRIVATE_V1_JSON)
+        final boolean privateList = block.contains(VndMediaType.USER_PRIVATE_LIST_V1_JSON)
                 && block.contains("items: { $ref: \"#/components/schemas/UserPrivateDto\" }");
 
         // 3.Assert
-        assertTrue(privateList, "GET /users must list UserPrivateDto items as " + VndMediaType.USER_PRIVATE_V1_JSON);
+        assertTrue(privateList, "GET /users must list UserPrivateDto items as " + VndMediaType.USER_PRIVATE_LIST_V1_JSON);
     }
 
     @Test
@@ -495,16 +504,16 @@ class OpenApiContractTest {
     }
 
     private static String usersPostBlock() {
-        final java.util.regex.Matcher post = java.util.regex.Pattern.compile(
-                "^  /users:\\R[\\s\\S]*?^    post:\\R([\\s\\S]*?)^    delete:", java.util.regex.Pattern.MULTILINE)
+        final Matcher post = Pattern.compile(
+                "^  /users:\\R[\\s\\S]*?^    post:\\R([\\s\\S]*?)^    delete:", Pattern.MULTILINE)
                 .matcher(openapiYaml);
         assertTrue(post.find(), "POST /users must be documented in openapi.yaml");
         return post.group(1);
     }
 
     private static String usersGetBlock() {
-        final java.util.regex.Matcher get = java.util.regex.Pattern.compile(
-                "^  /users:\\R    get:\\R([\\s\\S]*?)^    post:", java.util.regex.Pattern.MULTILINE)
+        final Matcher get = Pattern.compile(
+                "^  /users:\\R    get:\\R([\\s\\S]*?)^    post:", Pattern.MULTILINE)
                 .matcher(openapiYaml);
         assertTrue(get.find(), "GET /users must be documented in openapi.yaml");
         return get.group(1);
@@ -518,25 +527,37 @@ class OpenApiContractTest {
                 VndMediaType.API_V1_JSON,
                 VndMediaType.USER_V1_JSON,
                 VndMediaType.FAVORITE_V1_JSON,
+                VndMediaType.FAVORITE_LIST_V1_JSON,
                 VndMediaType.USER_PRIVATE_V1_JSON,
+                VndMediaType.USER_PRIVATE_LIST_V1_JSON,
                 VndMediaType.USER_CONTACT_V1_JSON,
                 VndMediaType.CAR_SUMMARY_V1_JSON,
+                VndMediaType.CAR_SUMMARY_LIST_V1_JSON,
                 VndMediaType.CAR_V1_JSON,
                 VndMediaType.CAR_PRIVATE_V1_JSON,
+                VndMediaType.CAR_PRIVATE_LIST_V1_JSON,
                 VndMediaType.CAR_EARNINGS_V1_JSON,
                 VndMediaType.AVAILABILITY_V1_JSON,
+                VndMediaType.AVAILABILITY_LIST_V1_JSON,
                 VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
                 VndMediaType.BRAND_V1_JSON,
+                VndMediaType.BRAND_LIST_V1_JSON,
                 VndMediaType.MODEL_V1_JSON,
+                VndMediaType.MODEL_LIST_V1_JSON,
                 VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON,
                 VndMediaType.NEIGHBORHOOD_V1_JSON,
+                VndMediaType.NEIGHBORHOOD_LIST_V1_JSON,
                 VndMediaType.RESERVATION_SUMMARY_V1_JSON,
+                VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON,
                 VndMediaType.RESERVATION_V1_JSON,
                 VndMediaType.RESERVATION_CREATE_V1_JSON,
                 VndMediaType.MESSAGE_V1_JSON,
+                VndMediaType.MESSAGE_LIST_V1_JSON,
                 VndMediaType.REVIEW_V1_JSON,
+                VndMediaType.REVIEW_LIST_V1_JSON,
                 VndMediaType.PICTURE_V1_JSON,
-                VndMediaType.BOOKABLE_SEGMENT_V1_JSON,
+                VndMediaType.PICTURE_LIST_V1_JSON,
+                VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON,
                 VndMediaType.ERROR_V1_JSON,
                 VndMediaType.VALIDATION_ERROR_V1_JSON);
 
@@ -659,27 +680,27 @@ class OpenApiContractTest {
     @Test
     void testEveryLinksClassAnnouncesTheRelationsOfItsSchema() {
         // 1.Arrange — each typed links class and the openapi.yaml schema that documents it
-        final java.util.Map<Class<?>, String> schemaOf = java.util.Map.ofEntries(
-                java.util.Map.entry(SelfLinksDto.class, "SelfLinks"),
-                java.util.Map.entry(ApiIndexLinksDto.class, "ApiIndexLinks"),
-                java.util.Map.entry(CarLinksDto.class, "CarLinks"),
-                java.util.Map.entry(CarEarningsLinksDto.class, "CarEarningsLinks"),
-                java.util.Map.entry(ReservationLinksDto.class, "ReservationLinks"),
-                java.util.Map.entry(UserLinksDto.class, "UserLinks"),
-                java.util.Map.entry(AvailabilityLinksDto.class, "AvailabilityLinks"),
-                java.util.Map.entry(BrandLinksDto.class, "BrandLinks"),
-                java.util.Map.entry(ModelLinksDto.class, "ModelLinks"),
-                java.util.Map.entry(MessageLinksDto.class, "MessageLinks"),
-                java.util.Map.entry(FavoriteLinksDto.class, "FavoriteLinks"),
-                java.util.Map.entry(ReviewLinksDto.class, "ReviewLinks"),
-                java.util.Map.entry(PictureLinksDto.class, "PictureLinks"));
+        final Map<Class<?>, String> schemaOf = Map.ofEntries(
+                Map.entry(SelfLinksDto.class, "SelfLinks"),
+                Map.entry(ApiIndexLinksDto.class, "ApiIndexLinks"),
+                Map.entry(CarLinksDto.class, "CarLinks"),
+                Map.entry(CarEarningsLinksDto.class, "CarEarningsLinks"),
+                Map.entry(ReservationLinksDto.class, "ReservationLinks"),
+                Map.entry(UserLinksDto.class, "UserLinks"),
+                Map.entry(AvailabilityLinksDto.class, "AvailabilityLinks"),
+                Map.entry(BrandLinksDto.class, "BrandLinks"),
+                Map.entry(ModelLinksDto.class, "ModelLinks"),
+                Map.entry(MessageLinksDto.class, "MessageLinks"),
+                Map.entry(FavoriteLinksDto.class, "FavoriteLinks"),
+                Map.entry(ReviewLinksDto.class, "ReviewLinks"),
+                Map.entry(PictureLinksDto.class, "PictureLinks"));
 
         // 2.Act / 3.Assert — the JSON names Jackson writes are exactly the schema's properties
-        for (final java.util.Map.Entry<Class<?>, String> entry : schemaOf.entrySet()) {
+        for (final Map.Entry<Class<?>, String> entry : schemaOf.entrySet()) {
             final Set<String> wire = objectMapper.getSerializationConfig()
                     .introspect(objectMapper.constructType(entry.getKey()))
                     .findProperties().stream()
-                    .map(com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition::getName)
+                    .map(BeanPropertyDefinition::getName)
                     .collect(Collectors.toSet());
             assertEquals(Set.copyOf(OpenApiContractSupport.schemaProperties(openapiYaml, entry.getValue())), wire,
                     entry.getValue());
@@ -695,7 +716,7 @@ class OpenApiContractTest {
                 .withOwner("/users/2");
 
         // 2.Act
-        final String json = objectMapper.writeValueAsString(java.util.Map.of("links", links));
+        final String json = objectMapper.writeValueAsString(Map.of("links", links));
 
         // 3.Assert
         assertTrue(!json.contains(":null"), () -> "links must not serialize null values: " + json);
@@ -757,7 +778,7 @@ class OpenApiContractTest {
         assertTrue(bookable.contains("204"));
         assertTrue(priceInsight.contains("200"));
         assertTrue(priceInsight.contains("204"));
-        assertTrue(openapiYaml.contains(VndMediaType.BOOKABLE_SEGMENT_V1_JSON));
+        assertTrue(openapiYaml.contains(VndMediaType.BOOKABLE_SEGMENT_LIST_V1_JSON));
         assertTrue(openapiYaml.contains(VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON));
     }
 
@@ -780,9 +801,9 @@ class OpenApiContractTest {
     }
 
     private static ApiIndexDto sampleApiIndexDto() {
-        final javax.ws.rs.core.UriInfo uriInfo = org.mockito.Mockito.mock(javax.ws.rs.core.UriInfo.class);
-        org.mockito.Mockito.when(uriInfo.getBaseUriBuilder())
-                .thenAnswer(invocation -> javax.ws.rs.core.UriBuilder.fromUri("http://localhost/webapp/api/"));
+        final UriInfo uriInfo = Mockito.mock(UriInfo.class);
+        Mockito.when(uriInfo.getBaseUriBuilder())
+                .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/webapp/api/"));
         return ApiIndexDto.from(uriInfo);
     }
 

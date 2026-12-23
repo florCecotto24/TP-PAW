@@ -194,7 +194,7 @@ class UnknownRouteHttpTest {
         // 1.Arrange — no session
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON,
+        final MockHttpServletResponse response = api.get("/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON,
                 null, request -> request.addHeader("Accept-Language", language));
 
         // 3.Assert

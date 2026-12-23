@@ -124,7 +124,7 @@ class ReservationItemAccessHttpTest {
     void testTheRiderListsTheirReservations() throws Exception {
         // 2.Act
         final MockHttpServletResponse response = api.get(
-                "/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD),
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD),
                 request -> request.setQueryString("rider=/users/" + idOf(RIDER)));
 
         // 3.Assert
@@ -135,7 +135,7 @@ class ReservationItemAccessHttpTest {
     void testListingTheReservationsOfAnotherUserIsForbidden() throws Exception {
         // 2.Act
         final MockHttpServletResponse response = api.get(
-                "/reservations", VndMediaType.RESERVATION_SUMMARY_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD),
+                "/reservations", VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD),
                 request -> request.setQueryString("rider=/users/" + idOf(RIDER)));
 
         // 3.Assert

@@ -3,38 +3,51 @@ package ar.edu.itba.paw.models.security;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class UserRoleTest {
 
-    @Test
-    void testFromPersistenceNameAcceptsTrimAndCase() {
-        Assertions.assertEquals(Optional.of(UserRole.USER), UserRole.fromPersistenceName("user"));
-        Assertions.assertEquals(Optional.of(UserRole.USER), UserRole.fromPersistenceName(" USER "));
+    @ParameterizedTest
+    @CsvSource({"user, USER", "' USER ', USER", "ADMIN, ADMIN", "admin, ADMIN"})
+    void testFromPersistenceNameIgnoresCaseAndSpaces(final String stored, final UserRole expected) {
+        // 2.Act
+        final Optional<UserRole> role = UserRole.fromPersistenceName(stored);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(expected), role);
     }
 
-    @Test
-    void testFromPersistenceNameRejectsUnknown() {
-        Assertions.assertEquals(Optional.empty(), UserRole.fromPersistenceName("SUPERUSER"));
-        Assertions.assertEquals(Optional.empty(), UserRole.fromPersistenceName(""));
-        Assertions.assertEquals(Optional.empty(), UserRole.fromPersistenceName(null));
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "SUPERUSER")
+    void testFromPersistenceNameRejectsAnUnknownRole(final String stored) {
+        // 2.Act
+        final Optional<UserRole> role = UserRole.fromPersistenceName(stored);
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.empty(), role);
     }
 
-    @Test
-    void testFromPersistenceNameAcceptsAdmin() {
-        Assertions.assertEquals(Optional.of(UserRole.ADMIN), UserRole.fromPersistenceName("ADMIN"));
-        Assertions.assertEquals(Optional.of(UserRole.ADMIN), UserRole.fromPersistenceName("admin"));
+    @ParameterizedTest
+    @CsvSource({"USER, ROLE_USER", "ADMIN, ROLE_ADMIN"})
+    void testSpringAuthorityNameUsesTheRolePrefix(final UserRole role, final String expected) {
+        // 2.Act
+        final String authority = role.springAuthorityName();
+
+        // 3.Assert
+        Assertions.assertEquals(expected, authority);
     }
 
-    @Test
-    void testSpringAuthorityNameUsesRolePrefix() {
-        Assertions.assertEquals("ROLE_USER", UserRole.USER.springAuthorityName());
-        Assertions.assertEquals("ROLE_ADMIN", UserRole.ADMIN.springAuthorityName());
-    }
+    @ParameterizedTest
+    @CsvSource({"USER, USER", "ADMIN, ADMIN"})
+    void testPersistenceNameIsTheOneTheColumnStores(final UserRole role, final String expected) {
+        // 2.Act
+        final String stored = role.persistenceName();
 
-    @Test
-    void testPersistenceNameMatchesEnumName() {
-        Assertions.assertEquals("USER", UserRole.USER.persistenceName());
-        Assertions.assertEquals("ADMIN", UserRole.ADMIN.persistenceName());
+        // 3.Assert
+        Assertions.assertEquals(expected, stored);
     }
 }

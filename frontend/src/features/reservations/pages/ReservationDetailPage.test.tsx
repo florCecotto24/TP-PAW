@@ -197,6 +197,21 @@ describe('ReservationDetailPage contact panel', () => {
     expect(document.querySelector('a[href^="mailto:"], a[href^="tel:"]')).toBeNull();
   });
 
+  it.each([
+    { stored: 'a CBU', cbu: '1234567890123456789012', shown: '1234567890123456789012' },
+    { stored: 'no CBU', cbu: null, shown: 'res.detail.refund.noCbu' },
+  ])('testTheOwnerWhoOwesARefundSeesWhereToSendItWith $stored', async ({ cbu, shown }) => {
+    // 1.Arrange
+    serveReservation({ ...RESERVATION, status: 'cancelled_by_owner', paymentRefundRequired: true });
+    serveContacts({ ...CONTACTS, [RIDER_URI]: { ...CONTACTS[RIDER_URI], cbu } });
+
+    // 2.Act
+    renderAs(OWNER_URI);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t(shown), { exact: false })).toBeInTheDocument();
+  });
+
   it('testARejectedContactLeavesTheRestOfTheDetail', async () => {
     // 1.Arrange
     vi.mocked(getUserContact).mockImplementation(async (uri) => {

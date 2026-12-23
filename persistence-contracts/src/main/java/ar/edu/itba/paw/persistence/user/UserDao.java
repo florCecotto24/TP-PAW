@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -87,10 +88,10 @@ public interface UserDao {
     void updateLatestLocale(long userId, String localeTag);
 
     /** Persists the user's average rating as rider; {@code null} clears the value. The caller locked the user. */
-    void updateRatingAsRider(long userId, java.math.BigDecimal average);
+    void updateRatingAsRider(long userId, BigDecimal average);
 
     /** Persists the user's average rating as owner; {@code null} clears the value. The caller locked the user. */
-    void updateRatingAsOwner(long userId, java.math.BigDecimal average);
+    void updateRatingAsOwner(long userId, BigDecimal average);
 
     /**
      * Roles assigned to {@code userId}, decoded as the typed enum so callers don't have to
@@ -119,8 +120,6 @@ public interface UserDao {
      * is left as is. Returns whether it unblocked.
      */
     boolean unblockUserIfBlockedFor(long userId, UserBlockReason reason);
-
-    Page<User> findAllUsersPaginated(int page, int pageSize);
 
     /**
      * Admin user listing with optional filters. {@code role} and {@code query} may be {@code null}

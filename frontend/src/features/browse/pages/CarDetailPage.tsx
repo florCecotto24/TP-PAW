@@ -17,7 +17,7 @@ import CarUnavailable from '../components/detail/CarUnavailable';
 import DetailGallery from '../components/detail/DetailGallery';
 import DetailSpecs from '../components/detail/DetailSpecs';
 import DetailAvailabilityList from '../components/detail/DetailAvailabilityList';
-import DetailReviews from '../components/detail/DetailReviews';
+import DetailReviews, { DETAIL_REVIEWS_PREVIEW } from '../components/detail/DetailReviews';
 import OwnerCard from '../components/detail/OwnerCard';
 import DetailAdminActions from '../components/detail/DetailAdminActions';
 import MobileBookingBar from '../components/detail/MobileBookingBar';
@@ -74,7 +74,11 @@ export default function CarDetailPage() {
   const reviewPage = pageIndexFromParams(searchParams, REVIEW_PAGE_PARAM);
   const reviewsIsListView = searchParams.get('reviewsView') === 'list';
 
-  const reviewsQuery = useCarReviewsPage(car?.links?.reviews, reviewPage);
+  const reviewsQuery = useCarReviewsPage(
+    car?.links?.reviews,
+    reviewsIsListView ? reviewPage : 0,
+    reviewsIsListView ? undefined : DETAIL_REVIEWS_PREVIEW,
+  );
   const reviewItems = reviewsQuery.data?.items ?? EMPTY_REVIEW_ITEMS;
   const reviewTotal = reviewsQuery.data?.page.total ?? 0;
   const reviewPageCount = totalPagesFromLinks(reviewsQuery.data?.page, CAR_REVIEWS_PAGE_SIZE);

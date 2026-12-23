@@ -1,7 +1,6 @@
 /**
- * Context path del WAR sin barra final (`/paw-2026a-08` en package y en Pampero).
- * Vite inyecta {@link import.meta.env.BASE_URL} según el {@code base} del build
- * ({@code npm run build} / {@code mvn package}). En {@code npm run dev} suele ser {@code ''}.
+ * Context path of the WAR without the trailing slash: `/paw-2026a-08` in a build, usually empty in `npm run dev`. Vite sets
+ * {@link import.meta.env.BASE_URL} from the `base` of the build.
  */
 export function appBasePath(): string {
   const base = import.meta.env.BASE_URL;

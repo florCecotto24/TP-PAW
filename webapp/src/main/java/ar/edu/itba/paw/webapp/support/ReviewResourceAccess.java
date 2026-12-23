@@ -36,6 +36,15 @@ public final class ReviewResourceAccess {
     }
 
     /**
+     * {@code POST /reviews} ({@code @PreAuthorize}): only the rider or the owner of the reservation. Without a
+     * {@code reservationUri} it passes, and the form answers the {@code 400}.
+     */
+    public boolean canReview(final String reservationUri, final RydenUserDetails author) {
+        final Long reservationId = RestUriPaths.optionalId(reservationUri, "reservations");
+        return reservationId == null || reservationResourceAccess.takesPart(reservationId, author);
+    }
+
+    /**
      * Rated reviews are public (car page, user profile). Omitted reviews (no rating) are visible
      * only to reservation participants and admins.
      */

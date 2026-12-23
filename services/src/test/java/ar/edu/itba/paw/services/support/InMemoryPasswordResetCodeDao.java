@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.user.PasswordResetCode;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.persistence.user.PasswordResetCodeDao;
 
 /**
@@ -21,7 +22,7 @@ public class InMemoryPasswordResetCodeDao implements PasswordResetCodeDao {
 
     /** Seeds a persisted row, as if a previous issuance had stored it. */
     public void seedCode(final long userId, final String salt, final String code, final Instant expiresAt) {
-        rowsByUserId.put(userId, new PasswordResetCode(userId, salt, code, expiresAt, Instant.now()));
+        rowsByUserId.put(userId, new PasswordResetCode(userOf(userId), salt, code, expiresAt, Instant.now()));
     }
 
     public Optional<PasswordResetCode> storedRowFor(final long userId) {
@@ -48,7 +49,7 @@ public class InMemoryPasswordResetCodeDao implements PasswordResetCodeDao {
         if (rowsByUserId.containsKey(userId)) {
             throw new IllegalStateException("password_reset_codes_user_id_unique violated for user " + userId);
         }
-        rowsByUserId.put(userId, new PasswordResetCode(userId, salt, code, expiresAt, createdAt));
+        rowsByUserId.put(userId, new PasswordResetCode(userOf(userId), salt, code, expiresAt, createdAt));
     }
 
     @Override
@@ -77,5 +78,9 @@ public class InMemoryPasswordResetCodeDao implements PasswordResetCodeDao {
         final int before = rowsByUserId.size();
         rowsByUserId.values().removeIf(row -> row.getExpiresAt().isBefore(now));
         return before - rowsByUserId.size();
+    }
+
+    private static User userOf(final long userId) {
+        return User.identities(userId, "user@test.com", "Test", "User");
     }
 }

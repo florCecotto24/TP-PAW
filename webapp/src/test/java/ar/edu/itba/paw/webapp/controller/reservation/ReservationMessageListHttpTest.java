@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -28,7 +30,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** {@code GET /reservations/{id}/messages} of a participant: pages of the chat history and the {@code after} poll. */
+/** The chat of a reservation: its pages, the {@code after} poll, and nothing for who does not take part. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -41,6 +43,7 @@ class ReservationMessageListHttpTest {
 
     private static final String OWNER = "list-owner@example.com";
     private static final String RIDER = "list-rider@example.com";
+    private static final String STRANGER = "list-stranger@example.com";
     private static final String PASSWORD = "secret-pass-12";
 
     @Autowired
@@ -66,6 +69,7 @@ class ReservationMessageListHttpTest {
         jdbcTemplate = new JdbcTemplate(dataSource);
         insertAccount(OWNER);
         insertAccount(RIDER);
+        insertAccount(STRANGER);
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Lister', TRUE)");
         jdbcTemplate.update(
                 "INSERT INTO car_models (brand_id, name, validated, type)"
@@ -143,8 +147,48 @@ class ReservationMessageListHttpTest {
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
     }
 
+    @Test
+    void testAStrangerCannotReadTheChat() throws Exception {
+        // 1.Arrange — an account that neither rents the car nor owns it
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reservations/" + reservationId + "/messages",
+                VndMediaType.MESSAGE_LIST_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testAStrangerCannotReadOneMessage() throws Exception {
+        // 1.Arrange — an account that neither rents the car nor owns it
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + reservationId + "/messages/" + messageIds.get(0),
+                VndMediaType.MESSAGE_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    @Test
+    void testAStrangerCannotWriteInTheChat() throws Exception {
+        // 1.Arrange
+        final String body = "--chat\r\nContent-Disposition: form-data; name=\"body\"\r\n\r\nLet me in\r\n--chat--\r\n";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.post("/reservations/" + reservationId + "/messages",
+                "multipart/form-data; boundary=chat", body,
+                VndMediaType.MESSAGE_V1_JSON, ApiHttpClient.basic(STRANGER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(messageIds.size(), JdbcTestUtils.countRowsInTable(jdbcTemplate, "reservation_messages"));
+    }
+
     private MockHttpServletResponse list(final String query) throws Exception {
-        return api.get("/reservations/" + reservationId + "/messages", VndMediaType.MESSAGE_V1_JSON,
+        return api.get("/reservations/" + reservationId + "/messages", VndMediaType.MESSAGE_LIST_V1_JSON,
                 ApiHttpClient.basic(RIDER, PASSWORD), request -> request.setQueryString(query));
     }
 
@@ -157,9 +201,9 @@ class ReservationMessageListHttpTest {
         for (final String header : response.getHeaders("Link")) {
             for (final String link : header.split(",\\s*(?=<)")) {
                 if (link.contains("rel=\"" + rel + "\"")) {
-                    return java.net.URLDecoder.decode(
+                    return URLDecoder.decode(
                             link.substring(link.indexOf('<') + 1, link.indexOf('>')),
-                            java.nio.charset.StandardCharsets.UTF_8);
+                            StandardCharsets.UTF_8);
                 }
             }
         }

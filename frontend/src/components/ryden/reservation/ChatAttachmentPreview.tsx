@@ -15,7 +15,11 @@ function isVideoType(contentType: string): boolean {
   return contentType.startsWith('video/');
 }
 
-/** Adjunto inline en burbuja de chat (imagen/video visible; resto como tarjeta descargable). */
+function isVisualType(contentType: string): boolean {
+  return isImageType(contentType) || isVideoType(contentType);
+}
+
+/** An attachment inside a chat bubble: images and videos show, anything else is a card that downloads it. */
 export default function ChatAttachmentPreview({
   attachmentUri,
   attachmentMeta,
@@ -32,8 +36,14 @@ export default function ChatAttachmentPreview({
 
   const displayName = attachmentMeta?.fileName?.trim() || t('res.chat.attachment');
   const metaLine = attachmentMeta ? chatAttachmentMetaLine(attachmentMeta, t) : null;
+  const declaredType = attachmentMeta?.contentType;
 
   useEffect(() => {
+    // The card of a document needs nothing but what the message already says: its bytes wait for the click.
+    if (declaredType && !isVisualType(declaredType)) {
+      onVisualKind?.(false);
+      return undefined;
+    }
     let active = true;
     let localUrl: string | null = null;
     void sessionClient
@@ -43,9 +53,9 @@ export default function ChatAttachmentPreview({
           setFailed(true);
           return;
         }
-        const type = blob.type || attachmentMeta?.contentType || 'application/octet-stream';
+        const type = blob.type || declaredType || 'application/octet-stream';
         setContentType(type);
-        const visual = isImageType(type) || isVideoType(type);
+        const visual = isVisualType(type);
         onVisualKind?.(visual);
         if (visual) {
           localUrl = URL.createObjectURL(blob);
@@ -62,7 +72,7 @@ export default function ChatAttachmentPreview({
       active = false;
       if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [attachmentUri, attachmentMeta?.contentType, onVisualKind]);
+  }, [attachmentUri, declaredType, onVisualKind]);
 
   if (objectUrl && isImageType(contentType)) {
     return (

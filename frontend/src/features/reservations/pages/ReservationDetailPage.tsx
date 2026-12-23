@@ -439,6 +439,14 @@ export default function ReservationDetailPage() {
               <div className="card-body p-4">
                 <h2 className="h5 fw-semibold mb-3">{t('res.detail.refund.ownerTitle')}</h2>
                 <p className="text-secondary mb-3">{t('res.detail.refund.ownerIntro')}</p>
+                {counterpartyQuery.data?.cbu ? (
+                  <p className="mb-3">
+                    <span className="fw-semibold">{t('res.detail.refund.cbu')}</span> {counterpartyQuery.data.cbu}
+                  </p>
+                ) : null}
+                {counterpartyQuery.data?.email && !counterpartyQuery.data.cbu ? (
+                  <p className="mb-3">{t('res.detail.refund.noCbu')}</p>
+                ) : null}
                 {reservation.refundProofDeadlineAt ? (
                   <p className="mb-3">
                     <span className="fw-semibold">{t('res.detail.refund.deadline')}</span>{' '}

@@ -4,7 +4,7 @@ export interface FieldViewProps {
   multiline?: boolean;
 }
 
-/** Campo de solo lectura (label + valor), mismo markup que el perfil editable. */
+/** Read-only field (label and value) with the markup of the editable profile. */
 export default function FieldView({ label, value, multiline }: FieldViewProps) {
   return (
     <div className="profile-field-view">

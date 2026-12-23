@@ -206,7 +206,7 @@ public final class ReservationMessageHttpSupport {
                 .map(message -> MessageDto.fromDto(message, uriInfo))
                 .collect(Collectors.toList());
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<MessageDto>>(dtos) {})
-                .header("X-Total-Count", total);
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, total);
         PaginationLinks.add(builder, uriInfo, page, pageSize, total);
         return builder.build();
     }

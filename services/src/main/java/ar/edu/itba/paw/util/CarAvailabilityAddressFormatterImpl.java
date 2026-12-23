@@ -92,11 +92,6 @@ public final class CarAvailabilityAddressFormatterImpl implements CarAvailabilit
     }
 
     @Override
-    public String formatPublicDeliveryLocation(final CarAvailability availability) {
-        return formatPublicPickupLocation(availability);
-    }
-
-    @Override
     public String formatPickupForReservationView(
             final CarAvailability availability,
             final Reservation reservation,

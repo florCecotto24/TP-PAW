@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,6 +26,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.review.ReviewDao;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -53,7 +55,6 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Optional<Review> findById(final long reviewId) {
         return em.createQuery(
                         "SELECT r FROM Review r "
@@ -70,7 +71,6 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<Review> findReviewsForReservation(final long reservationId) {
         return em.createQuery(
                         "SELECT r FROM Review r "
@@ -86,7 +86,6 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<Review> findReviewsForReservation(
             final long reservationId, final int page, final int pageSize) {
         final Long total = em.createQuery(
@@ -95,7 +94,7 @@ public class ReviewJpaDao implements ReviewDao {
                 .setParameter("reservationId", reservationId)
                 .getSingleResult();
 
-        final List<Number> idRows = em.createNativeQuery(
+        final List<Number> idRows = NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id "
                                 + "FROM reviews r "
                                 + "WHERE r.reservation_id = :reservationId "
@@ -103,8 +102,7 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("reservationId", reservationId)
                 .setParameter("limit", pageSize)
-                .setParameter("offset", page * pageSize)
-                .getResultList();
+                .setParameter("offset", page * pageSize));
 
         if (idRows.isEmpty()) {
             return new Page<>(Collections.emptyList(), page, pageSize, total != null ? total : 0L);
@@ -156,20 +154,18 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<Review> findPublicReviews(final int page, final int pageSize) {
         final Long total = em.createQuery(
                         "SELECT COUNT(r) FROM Review r WHERE r.rating IS NOT NULL", Long.class)
                 .getSingleResult();
 
-        final List<Number> idRows = em.createNativeQuery(
+        final List<Number> idRows = NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id FROM reviews r "
                                 + "WHERE r.rating IS NOT NULL "
                                 + "ORDER BY r.created_at DESC, r.id DESC "
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("limit", pageSize)
-                .setParameter("offset", page * pageSize)
-                .getResultList();
+                .setParameter("offset", page * pageSize));
 
         if (idRows.isEmpty()) {
             return new Page<>(Collections.emptyList(), page, pageSize, total != null ? total : 0L);
@@ -191,7 +187,6 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<Review> findPublicReviewsForCar(final long carId, final int page, final int pageSize) {
         final Long total = em.createQuery(
                         "SELECT COUNT(r) FROM Review r "
@@ -201,7 +196,7 @@ public class ReviewJpaDao implements ReviewDao {
                 .setParameter("carId", carId)
                 .getSingleResult();
 
-        final List<Number> idRows = em.createNativeQuery(
+        final List<Number> idRows = NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id "
                                 + "FROM reviews r "
                                 + "JOIN reservations res ON res.id = r.reservation_id "
@@ -211,8 +206,7 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("carId", carId)
                 .setParameter("limit", pageSize)
-                .setParameter("offset", page * pageSize)
-                .getResultList();
+                .setParameter("offset", page * pageSize));
 
         if (idRows.isEmpty()) {
             return new Page<>(Collections.emptyList(), page, pageSize, total != null ? total : 0L);
@@ -292,7 +286,7 @@ public class ReviewJpaDao implements ReviewDao {
         final List<Object[]> rows = em.createQuery(jpql, Object[].class)
                 .setParameter("userIds", userIds)
                 .getResultList();
-        final Map<Long, BigDecimal> averages = new java.util.HashMap<>();
+        final Map<Long, BigDecimal> averages = new HashMap<>();
         for (final Object[] row : rows) {
             averages.put((Long) row[0], round2((Double) row[1]));
         }
@@ -300,7 +294,6 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Page<Review> findReviewsReceivedByUser(final long userId, final int page, final int pageSize) {
         final long total = countReviewsReceivedByUser(userId);
         if (total == 0L) {
@@ -328,10 +321,9 @@ public class ReviewJpaDao implements ReviewDao {
         return total != null ? total : 0L;
     }
 
-    @SuppressWarnings("unchecked")
     private List<Long> findReviewsReceivedByUserIds(
             final long userId, final int page, final int pageSize) {
-        final List<Number> idRows = em.createNativeQuery(
+        final List<Number> idRows = NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id "
                                 + "FROM reviews r "
                                 + "JOIN reservations res ON res.id = r.reservation_id "
@@ -344,12 +336,10 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("userId", userId)
                 .setParameter("limit", pageSize)
-                .setParameter("offset", page * pageSize)
-                .getResultList();
+                .setParameter("offset", page * pageSize));
         return idRows.stream().map(Number::longValue).collect(Collectors.toList());
     }
 
-    @SuppressWarnings("unchecked")
     private List<Review> hydrateReviewsReceivedByUserIds(final List<Long> ids) {
         final List<Review> hydrated = em.createQuery(
                         "FROM Review r "

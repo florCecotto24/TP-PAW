@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
+import java.util.Set;
+
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
@@ -95,10 +97,10 @@ class CarLinksTest {
         final Car car = carWithModel(true);
 
         // 2.Act
-        final java.util.Set<String> relations = LinkRelations.of(CarLinks.forCar(car, 9L, uriInfo));
+        final Set<String> relations = LinkRelations.of(CarLinks.forCar(car, 9L, uriInfo));
 
         // 3.Assert — hyphenated names as in openapi.yaml, never the Java field names
-        Assertions.assertEquals(java.util.Set.of("self", "owner", "model", "brand", "price-insight", "pictures",
+        Assertions.assertEquals(Set.of("self", "owner", "model", "brand", "price-insight", "pictures",
                 "availabilities", "bookable-segments", "insurance", "earnings", "reviews", "similar", "cover"),
                 relations);
     }
@@ -135,10 +137,10 @@ class CarLinksTest {
         car.setCarModel(null);
 
         // 2.Act
-        final java.util.Set<String> relations = LinkRelations.of(CarLinks.forCar(car, null, uriInfo));
+        final Set<String> relations = LinkRelations.of(CarLinks.forCar(car, null, uriInfo));
 
         // 3.Assert
-        Assertions.assertEquals(java.util.Set.of("self", "owner", "pictures", "availabilities", "bookable-segments",
+        Assertions.assertEquals(Set.of("self", "owner", "pictures", "availabilities", "bookable-segments",
                 "insurance", "earnings", "reviews", "similar"), relations);
     }
 
@@ -147,10 +149,10 @@ class CarLinksTest {
         // 1.Arrange
         final CarCard card = CarCard.builder()
                 .carId(42L).ownerId(10L).modelId(7L).brandId(3L).coverPictureId(9L).build();
-        final java.util.Set<String> carRelations = LinkRelations.of(CarLinks.forCar(carWithModel(true), 9L, uriInfo));
+        final Set<String> carRelations = LinkRelations.of(CarLinks.forCar(carWithModel(true), 9L, uriInfo));
 
         // 2.Act
-        final java.util.Set<String> relations = LinkRelations.of(CarLinks.forCarCard(card, uriInfo));
+        final Set<String> relations = LinkRelations.of(CarLinks.forCarCard(card, uriInfo));
 
         // 3.Assert
         Assertions.assertEquals(carRelations, relations);

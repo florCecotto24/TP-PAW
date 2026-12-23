@@ -40,20 +40,15 @@ function ensureApiPath(pathname: string, ctx: string): string {
 }
 
 /**
- * Último segmento "limpio" de una URN (p.ej. "/users/42?x=1/" -> "42").
- * Descarta query string y barras finales. Devuelve "" si no hay segmento.
- * Usar cuando el caller asume que SIEMPRE hay un self (no admite ausencia).
+ * Last segment of a URN, without query string or trailing slashes ("/users/42?x=1/" is "42"). Empty when there is none;
+ * for callers that always have a `self`.
  */
 export function lastPathSegment(uri: string): string {
   const clean = uri.split('?')[0].replace(/\/+$/, '');
   return clean.substring(clean.lastIndexOf('/') + 1);
 }
 
-/**
- * Igual que {@link lastPathSegment} pero tolerante a la ausencia de URN:
- * devuelve `null` si la URN es nula/vacía o no tiene segmento. Usar cuando el
- * link es opcional (links.* que no toda vista trae).
- */
+/** Like {@link lastPathSegment}, but `null` when the URN is missing or has no segment. For optional links. */
 export function idFromUri(uri: string | undefined | null): string | null {
   if (!uri) return null;
   return lastPathSegment(uri) || null;
@@ -78,9 +73,8 @@ export function joinBaseAndPath(base: string, path: string): string {
 }
 
 /**
- * Resuelve una URN de la API (relativa o absoluta) a URL usable en fetch / `<img src>`.
- * Jersey suele emitir links absolutos; hay que usarlos tal cual (no volver a prefijar el context path).
- * Si el link absoluto omite el context path del WAR (`/webapp` o `/paw-2026a-08`), se corrige cuando el origen coincide.
+ * Turns a URN of the API, relative or absolute, into a URL for fetch or `<img src>`. An absolute link is used as it is,
+ * except when it has our origin but lacks the context path of the WAR.
  */
 export function resolveApiUrl(uri: string): string {
   if (!uri) {
@@ -155,7 +149,7 @@ export function hrefToRelativeApiPath(href: string): string {
   return normalizeCanonicalPath(relative);
 }
 
-/** Resuelve una URN relativa de la API (p.ej. `/cars/3/pictures/7`) a URL absoluta para `<img src>`. */
+/** The absolute URL of a relative URN of the API (`/cars/3/pictures/7`), for `<img src>`. */
 export function apiAssetUrl(uri: string): string {
   return resolveApiUrl(uri);
 }

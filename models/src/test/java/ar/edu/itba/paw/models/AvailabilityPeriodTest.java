@@ -11,44 +11,44 @@ class AvailabilityPeriodTest {
 
     @Test
     void testConstructorRejectsNullStart() {
-        // Arrange
+        // 1.Arrange
         final LocalDate end = LocalDate.of(2026, 4, 10);
-        // Act & Assert
+        // 2.Act / 3.Assert
         Assertions.assertThrows(NullPointerException.class, () -> new AvailabilityPeriod(null, end));
     }
 
     @Test
     void testConstructorRejectsNullEnd() {
-        // Arrange
+        // 1.Arrange
         final LocalDate start = LocalDate.of(2026, 4, 1);
-        // Act & Assert
+        // 2.Act / 3.Assert
         Assertions.assertThrows(NullPointerException.class, () -> new AvailabilityPeriod(start, null));
     }
 
     @Test
     void testIsValidOrderIsTrueWhenDatesAreEqual() {
-        // Arrange
+        // 1.Arrange
         final LocalDate same = LocalDate.of(2026, 4, 1);
         final AvailabilityPeriod period = new AvailabilityPeriod(same, same);
-        
-        // Act
-        boolean result = period.isValidOrder();
 
-        // Assert
+        // 2.Act
+        final boolean result = period.isValidOrder();
+
+        // 3.Assert
         Assertions.assertTrue(result);
     }
 
     @Test
     void testIsValidOrderIsFalseWhenEndIsBeforeStart() {
-        // Arrange
+        // 1.Arrange
         final AvailabilityPeriod period = new AvailabilityPeriod(
                 LocalDate.of(2026, 4, 2),
                 LocalDate.of(2026, 4, 1));
 
-        // Act
-        boolean result = period.isValidOrder();
+        // 2.Act
+        final boolean result = period.isValidOrder();
 
-        // Assert
+        // 3.Assert
         Assertions.assertFalse(result);
     }
 }

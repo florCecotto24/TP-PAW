@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -172,7 +173,7 @@ public final class CarAvailabilityCalendarMath {
     public static void validateMinimumRentalDaysAgainstPeriods(
             final int minDays, final List<AvailabilityPeriod> periods) {
         for (final AvailabilityPeriod period : periods) {
-            final long periodLength = java.time.temporal.ChronoUnit.DAYS.between(
+            final long periodLength = ChronoUnit.DAYS.between(
                     period.getStartInclusive(), period.getEndInclusive()) + 1;
             if (minDays > periodLength) {
                 throw new CarValidationException(

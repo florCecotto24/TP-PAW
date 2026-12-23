@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.i18n;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 import javax.servlet.Filter;
@@ -89,7 +90,8 @@ class LocaleHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "email_verification_codes", "users");
+        JdbcTestUtils.deleteFromTables(
+                jdbcTemplate, "otp_attempt_windows", "email_verification_codes", "users");
     }
 
     @Test
@@ -263,7 +265,7 @@ class LocaleHttpTest {
 
     private static boolean varies(final MockHttpServletResponse response, final String header) {
         return response.getHeaders("Vary").stream()
-                .flatMap(value -> java.util.Arrays.stream(value.split(",")))
+                .flatMap(value -> Arrays.stream(value.split(",")))
                 .anyMatch(token -> token.trim().equalsIgnoreCase(header));
     }
 

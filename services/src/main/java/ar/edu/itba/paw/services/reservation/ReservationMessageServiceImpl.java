@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services.reservation;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,7 @@ import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestMessag
 import ar.edu.itba.paw.models.util.media.BinaryMagicBytes;
 import ar.edu.itba.paw.models.util.media.ChatAttachmentContentTypes;
 import ar.edu.itba.paw.models.util.media.ChatAttachmentKindResolver;
+import ar.edu.itba.paw.models.util.media.ContentTypes;
 import ar.edu.itba.paw.models.util.time.WallDateTimeDisplayFormat;
 import ar.edu.itba.paw.persistence.reservation.ReservationMessageDao;
 import ar.edu.itba.paw.mail.MailPublicUrls;
@@ -106,28 +108,8 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional(readOnly = true)
-    public int getMessageBodyMaxLength() {
-        return messageValidationPolicy.getBodyMaxLength();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public int getHistoryPageSize() {
         return chatPolicy.getHistoryPageSize();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public int getMaxChatAttachmentMegabytes() {
-        return chatAttachmentUploadPolicy.getMaxMegabytesRoundedUp();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean canParticipantAccessReservationChat(final long viewerUserId, final long reservationId) {
-        return findParticipantReservation(viewerUserId, reservationId)
-                .filter(this::isChatAvailable)
-                .isPresent();
     }
 
     @Override
@@ -337,7 +319,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
 
     @Override
     @Transactional
-    public int markEmailNotified(final java.util.Collection<Long> messageIds) {
+    public int markEmailNotified(final Collection<Long> messageIds) {
         return reservationMessageDao.markEmailNotified(messageIds);
     }
 
@@ -482,17 +464,12 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     }
 
     private static boolean isDeclaredVideo(final String contentType) {
-        return contentType != null && contentType.trim().toLowerCase(java.util.Locale.ROOT).startsWith("video/");
+        return ContentTypes.bare(contentType).startsWith("video/");
     }
 
     private static boolean requiresMagicBytes(final String contentType) {
-        if (contentType == null || contentType.isBlank()) {
-            return false;
-        }
-        final String t = contentType.trim().toLowerCase(java.util.Locale.ROOT);
-        final int semi = t.indexOf(';');
-        final String normalized = semi < 0 ? t : t.substring(0, semi).trim();
-        return normalized.startsWith("image/") || "application/pdf".equals(normalized);
+        final String type = ContentTypes.bare(contentType);
+        return type.startsWith("image/") || ContentTypes.PDF.equals(type);
     }
 
     private Reservation requireChatOpenForParticipant(final long senderUserId, final long reservationId) {
@@ -632,10 +609,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     }
 
     private static String normalizeContentType(final String contentType) {
-        if (contentType == null || contentType.isBlank()) {
-            return "application/octet-stream";
-        }
-        final String t = contentType.trim();
+        final String t = ContentTypes.orGeneric(contentType).trim();
         return t.length() > TextTruncationLimits.CONTENT_TYPE_HEADER_MAX
                 ? t.substring(0, TextTruncationLimits.CONTENT_TYPE_HEADER_MAX)
                 : t;

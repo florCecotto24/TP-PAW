@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import ar.edu.itba.paw.models.domain.review.Review;
 import ar.edu.itba.paw.models.dto.Page;
@@ -238,20 +239,31 @@ class ReviewJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testReviewsOnTheSameReservationGetDistinctSurrogateIds() {
-        // 1. Arrange — owner and rider both review the same finished reservation.
+    void testInsertReviewRejectsASecondReviewOfTheSameSide() {
+        // 1. Arrange — another request stored the rider's review after this one checked there was none
         final long carId = insertCar("REV110");
         final long reservationId = insertFinishedReservation(carId, riderId);
         insertRiderReview(reservationId, carId, 4, "Rider side", OffsetDateTime.now(ZoneOffset.UTC));
-        insertOwnerReview(reservationId, carId, 5, "Owner side", OffsetDateTime.now(ZoneOffset.UTC));
+
+        // 2. Act / 3. Assert
+        Assertions.assertThrows(DataIntegrityViolationException.class,
+                () -> dao.insertReview(reservationId, true, 5, "Again", null));
+    }
+
+    @Test
+    void testInsertReviewStoresBothSidesOfAReservation() {
+        // 1. Arrange
+        final long carId = insertCar("REV111");
+        final long reservationId = insertFinishedReservation(carId, riderId);
+        insertRiderReview(reservationId, carId, 4, "Rider side", OffsetDateTime.now(ZoneOffset.UTC));
 
         // 2. Act
-        final long riderReviewId = reviewIdFor(reservationId, true);
-        final long ownerReviewId = reviewIdFor(reservationId, false);
+        dao.insertReview(reservationId, false, 5, "Owner side", null);
+        em.flush();
 
-        // 3. Assert — each side of the same reservation has its own unique URN-backing id.
-        Assertions.assertNotEquals(riderReviewId, ownerReviewId,
-                "Reviews on the same reservation must not share a surrogate id");
+        // 3. Assert
+        Assertions.assertEquals(List.of("Owner side", "Rider side"), jdbcTemplate.queryForList(
+                "SELECT comment FROM reviews WHERE reservation_id = ? ORDER BY comment", String.class, reservationId));
     }
 
     @Test

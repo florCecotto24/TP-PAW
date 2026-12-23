@@ -26,6 +26,7 @@ import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.reservation.ReservationMessage;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageProjection;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -80,16 +81,14 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
             final long reservationId, final int page, final int pageSize) {
         final int limit = Math.max(1, pageSize);
         final long offset = (long) Math.max(0, page) * limit;
-        @SuppressWarnings("unchecked")
-        final List<Object[]> rows = em.createNativeQuery(
+        final List<Object[]> rows = NativeRows.of(em.createNativeQuery(
                         MESSAGE_PROJECTION_SELECT
                                 + "WHERE m.reservation_id = :reservationId "
                                 + "ORDER BY m.created_at ASC, m.id ASC "
                                 + "LIMIT :limit OFFSET :offset")
                 .setParameter("reservationId", reservationId)
                 .setParameter("limit", limit)
-                .setParameter("offset", offset)
-                .getResultList();
+                .setParameter("offset", offset));
         return rows.stream()
                 .map(ReservationMessageJpaDao::toProjection)
                 .collect(Collectors.toList());
@@ -98,16 +97,14 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
     @Override
     public List<ReservationMessageProjection> findProjectedByReservationIdAfterIdOrderByCreatedAtAsc(
             final long reservationId, final long afterMessageId, final int limit) {
-        @SuppressWarnings("unchecked")
-        final List<Object[]> rows = em.createNativeQuery(
+        final List<Object[]> rows = NativeRows.of(em.createNativeQuery(
                         MESSAGE_PROJECTION_SELECT
                                 + "WHERE m.reservation_id = :reservationId AND m.id > :afterMessageId "
                                 + "ORDER BY m.created_at ASC, m.id ASC "
                                 + "LIMIT :limit")
                 .setParameter("reservationId", reservationId)
                 .setParameter("afterMessageId", Math.max(0L, afterMessageId))
-                .setParameter("limit", Math.max(1, limit))
-                .getResultList();
+                .setParameter("limit", Math.max(1, limit)));
         return rows.stream()
                 .map(ReservationMessageJpaDao::toProjection)
                 .collect(Collectors.toList());
@@ -138,31 +135,27 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
     @Override
     public Optional<ReservationMessageProjection> findProjectedByIdAndReservationId(
             final long messageId, final long reservationId) {
-        @SuppressWarnings("unchecked")
-        final List<Object[]> rows = em.createNativeQuery(
+        final List<Object[]> rows = NativeRows.of(em.createNativeQuery(
                         MESSAGE_PROJECTION_SELECT
                                 + "WHERE m.id = :messageId AND m.reservation_id = :reservationId "
                                 + "LIMIT 1")
                 .setParameter("messageId", messageId)
-                .setParameter("reservationId", reservationId)
-                .getResultList();
+                .setParameter("reservationId", reservationId));
         return rows.isEmpty() ? Optional.empty() : Optional.of(toProjection(rows.get(0)));
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<ReservationMessage> findPendingEmailNotificationAfter(final Long afterId, final int limit) {
         final long minExclusive = afterId == null ? 0L : afterId;
         // No JOIN FETCH of attachment: StoredFile.data is effectively eager without bytecode
         // enhancement; digest only needs reservation/sender (+ optional filename via FK id).
-        final List<Number> idRows = em.createNativeQuery(
+        final List<Number> idRows = NativeRows.numbers(em.createNativeQuery(
                         "SELECT m.id FROM reservation_messages m "
                                 + "WHERE m.email_notified = FALSE AND m.seen = FALSE AND m.id > :afterId "
                                 + "ORDER BY m.id ASC "
                                 + "LIMIT :limit")
                 .setParameter("afterId", minExclusive)
-                .setParameter("limit", limit)
-                .getResultList();
+                .setParameter("limit", limit));
         if (idRows.isEmpty()) {
             return List.of();
         }

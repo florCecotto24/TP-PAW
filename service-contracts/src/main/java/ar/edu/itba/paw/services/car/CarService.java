@@ -10,16 +10,10 @@ import java.util.Optional;
 import ar.edu.itba.paw.dto.GalleryMediaUpload;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.dto.Page;
-import ar.edu.itba.paw.models.dto.car.CarCard;
 import ar.edu.itba.paw.models.dto.car.CarCardWithMarket;
-import ar.edu.itba.paw.models.dto.car.CarModelPriceSample;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
-import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
-import ar.edu.itba.paw.models.util.search.CarSearchCriteria;
-import ar.edu.itba.paw.models.util.search.CarSearchRequest;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
 
 /**
@@ -27,21 +21,6 @@ import ar.edu.itba.paw.models.util.search.OwnerCarSearchCriteria;
  * counterparty profile grid, owner detail page).
  */
 public interface CarService {
-
-    /**
-     * Sort argument for {@link #buildOwnerCarSearchCriteria} when loading the counterparty profile
-     * "other active cars" grid (initial page and load-more): higher average rating first, then newer car.
-     */
-    String COUNTERPARTY_OTHER_ACTIVE_CARS_SORT = "rating,desc";
-
-    /** Persists a car for {@code ownerId} linked to the given catalog model. {@code year} is optional. */
-    Car createCar(
-            long ownerId,
-            String plate,
-            long carModelId,
-            Integer year,
-            Car.Powertrain powertrain,
-            Car.Transmission transmission);
 
     /**
      * Creates a car (linked to the given catalog model), saves its pictures, and optionally stores an
@@ -107,7 +86,8 @@ public interface CarService {
 
     /**
      * The owner's pause: a {@link Car.Status#PAUSED} car goes back to {@link Car.Status#ACTIVE} if it has every
-     * {@link CarActivationRequirement}; an {@link Car.Status#ACTIVE}, {@link Car.Status#LACK_DOC} or
+     * {@link CarActivationRequirement}, or to {@link Car.Status#UNAVAILABLE} if it also has no bookable day nor a
+     * reservation waiting for its payment; an {@link Car.Status#ACTIVE}, {@link Car.Status#LACK_DOC} or
      * {@link Car.Status#UNAVAILABLE} one is paused, and stays so until its owner resumes it.
      *
      * @return the new {@link Car.Status} after the toggle
@@ -144,106 +124,6 @@ public interface CarService {
      * Each car is locked and re-read first, so a reservation being created on it finishes before.
      */
     void deactivateAllCarsOfOwner(long ownerId);
-
-    /**
-     * Page of the cars of the same type as {@code carId}, without it, best rated first. Same rule as the public
-     * browse: active cars with some day still offered.
-     */
-    Page<CarCardWithMarket> findSimilarCarCards(long carId, int page, int pageSize);
-
-    /**
-     * Public browse: active cars with at least one bookable wall day, ordered by ascending minimum
-     * effective day price, paginated. Includes the viewer's own cars (owners can see how their
-     * listings show up on the home page).
-     */
-    Page<CarCard> getCheapestCarCards(int page, int pageSize);
-
-    /**
-     * Public browse: active cars with at least one bookable wall day, ordered by most recently
-     * published (latest listing creation), paginated. Includes the viewer's own cars (owners can
-     * see how their listings show up on the home page).
-     */
-    Page<CarCard> getMostRecentCarCards(int page, int pageSize);
-
-    /**
-     * Public search: paginated car cards for the search results page. {@code criteria} carries
-     * filters (text, body type, transmission, powertrain, price range, rating bands), the
-     * requested availability window, and pagination/sort options.
-     */
-    Page<CarCard> searchCarCards(CarSearchCriteria criteria);
-
-    /**
-     * Public browse ({@code GET /cars} with no owner, favorites or similar-car filter). Without any filter and
-     * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the precomputed
-     * cheapest / most recent queries; otherwise the full search.
-     */
-    Page<CarCardWithMarket> browseCarCards(CarSearchRequest request);
-
-    /**
-     * Builds {@link CarSearchCriteria} from raw home/search form parameters
-     * (text, filters, wall dates or flexible month/days, pagination, sort) bundled into a
-     * {@link CarSearchRequest} so the contract does not grow positional arguments.
-     */
-    CarSearchCriteria buildSearchCriteria(CarSearchRequest request);
-
-    /**
-     * Moves every {@link Car.Status#ACTIVE} car without a bookable day from {@code now} on to
-     * {@link Car.Status#UNAVAILABLE}, unless a reservation of it waits for its payment, and applies
-     * {@link #republishIfBookable} to every unavailable one. The owner's {@link Car.Status#PAUSED} cars are left alone.
-     * A car or a batch that fails is logged and skipped.
-     *
-     * @return how many cars changed status
-     */
-    int refreshExhaustedCars(Instant now);
-
-    /**
-     * Builds {@link OwnerCarSearchCriteria} from raw owner-hub form parameters
-     * (filters, sort, pagination defaults).
-     */
-    OwnerCarSearchCriteria buildOwnerCarSearchCriteria(
-            long ownerId,
-            List<Car.Type> category,
-            List<Car.Transmission> transmission,
-            List<Car.Powertrain> powertrain,
-            BigDecimal priceMin,
-            BigDecimal priceMax,
-            List<Car.Status> carStatus,
-            List<MinimumRating> rating,
-            String textQuery,
-            int page,
-            int pageSize,
-            String sort);
-
-    /**
-     * Same as {@link #buildOwnerCarSearchCriteria(long, List, List, List, BigDecimal, BigDecimal, List, List, String, int, int, String)}
-     * but allows excluding a specific car id from the result.
-     * Used by the counterparty profile "other active cars" grid.
-     */
-    OwnerCarSearchCriteria buildOwnerCarSearchCriteria(
-            long ownerId,
-            List<Car.Type> category,
-            List<Car.Transmission> transmission,
-            List<Car.Powertrain> powertrain,
-            BigDecimal priceMin,
-            BigDecimal priceMax,
-            List<Car.Status> carStatus,
-            List<MinimumRating> rating,
-            String textQuery,
-            int page,
-            int pageSize,
-            String sort,
-            Long excludeCarId);
-
-    /**
-     * Narrow DAO read for {@link CarMarketInsightService}: market stats for one brand/model pair.
-     */
-    Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
-            String brand, String model, Long excludeCarId);
-
-    /**
-     * Narrow DAO read for {@link CarMarketInsightService}: day prices for many brand/model pairs.
-     */
-    List<CarModelPriceSample> findActiveDayPricesForBrandModelPairs(List<String> brands, List<String> models);
 
     /**
      * For each car of the owner whose status is {@link Car.Status#ACTIVE},

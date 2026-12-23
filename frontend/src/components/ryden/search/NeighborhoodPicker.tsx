@@ -46,10 +46,7 @@ function nameMatchesQuery(q: string, nameLower: string): boolean {
   return levenshtein(q, nameLower) <= 2;
 }
 
-/**
- * Espejo de {@code ryden-search:neighborhoodPicker} (modo GET con lista filtrable).
- * El modo Spring/form:select se delega al caller con un select nativo.
- */
+/** Neighborhood filter with a searchable list. */
 export default function NeighborhoodPicker({
   pickerId,
   neighborhoodList,

@@ -19,6 +19,7 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.OneToOne;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
@@ -150,12 +151,11 @@ public class User {
     }
 
     /**
-     * Admin user id that last assigned {@link #userRole}, stored as a scalar FK.
-     * Kept as {@link Long} (not {@code @ManyToOne}) so role history survives if the assigner
-     * account is deleted and callers never navigate the association.
+     * Admin who last assigned {@link #userRole}. Null for a user who was never promoted and for the first admin.
      */
-    @Column(name = "role_assigned_by")
-    private Long roleAssignedBy;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "role_assigned_by")
+    private User roleAssignedBy;
 
     @Column(nullable = false)
     private boolean blocked;
@@ -227,7 +227,7 @@ public class User {
         private StoredFile identityFile;
         private boolean identityValidated;
         private UserRole userRole = UserRole.USER;
-        private Long roleAssignedBy = null;
+        private User roleAssignedBy = null;
         private UserBlockReason blockReason = null;
 
         public Builder id(final long id) {
@@ -325,7 +325,7 @@ public class User {
             return this;
         }
 
-        public Builder roleAssignedBy(final Long roleAssignedBy) {
+        public Builder roleAssignedBy(final User roleAssignedBy) {
             this.roleAssignedBy = roleAssignedBy;
             return this;
         }
@@ -435,8 +435,8 @@ public class User {
         return userRole;
     }
 
-    public Optional<Long> getRoleAssignedBy() {
-        return Optional.ofNullable(roleAssignedBy);
+    public Optional<Long> getRoleAssignedById() {
+        return Optional.ofNullable(roleAssignedBy).map(User::getId);
     }
 
     public boolean isBlocked() {
@@ -493,7 +493,7 @@ public class User {
         this.userRole = userRole;
     }
 
-    public void setRoleAssignedBy(final Long roleAssignedBy) {
+    public void setRoleAssignedBy(final User roleAssignedBy) {
         this.roleAssignedBy = roleAssignedBy;
     }
 
@@ -519,10 +519,6 @@ public class User {
 
     public void setPasswordHash(final String passwordHash) {
         this.passwordHash = passwordHash;
-    }
-
-    public void setPasswordVersion(final int passwordVersion) {
-        this.passwordVersion = passwordVersion;
     }
 
     public void bumpPasswordVersion() {

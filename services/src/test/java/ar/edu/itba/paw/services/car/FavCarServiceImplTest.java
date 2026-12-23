@@ -6,9 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -152,8 +150,8 @@ class FavCarServiceImplTest {
         Mockito.when(favCarDao.findFavoriteCarCards(
                 OTHER_USER_ID, EnumSet.of(Car.Status.ACTIVE, Car.Status.PAUSED, Car.Status.UNAVAILABLE), 0, 10))
                 .thenReturn(daoPage);
-        Mockito.when(carMarketInsightService.resolveConsumerPriceMarketContexts(List.of(card)))
-                .thenReturn(Map.of(CAR_ID, context));
+        Mockito.when(carMarketInsightService.withMarketContext(daoPage))
+                .thenReturn(daoPage.withContent(List.of(new CarCardWithMarket(card, context))));
 
         // 2. Act
         final Page<CarCardWithMarket> page = service.findMyFavorites(OTHER_USER_ID, 0, 10);
@@ -221,20 +219,5 @@ class FavCarServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(MessageKeys.FAV_CAR_NOT_FOUND, ex.getMessageCode());
-    }
-
-    @Test
-    void testFilterFavoritedCarIdsReturnsDaoResult() {
-        // 1. Arrange
-        final List<Long> requestedIds = List.of(1L, 2L, 3L);
-        final Set<Long> favoritedIds = Set.of(1L, 3L);
-        Mockito.when(favCarDao.filterFavoritedCarIds(OTHER_USER_ID, requestedIds))
-                .thenReturn(favoritedIds);
-
-        // 2. Act
-        final Set<Long> result = service.filterFavoritedCarIds(OTHER_USER_ID, requestedIds);
-
-        // 3. Assert
-        Assertions.assertEquals(favoritedIds, result);
     }
 }

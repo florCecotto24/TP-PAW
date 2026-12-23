@@ -1,4 +1,3 @@
-// Helpers compartidos por las páginas OWNER.
 
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -19,13 +18,13 @@ import type { UserDto } from '../../api/types';
 // Owner screens change cars through plain API calls that invalidate no query: refetch on every mount.
 const OWNER_STALE_TIME_MS = 0;
 
-/** id numérico del usuario logueado, derivado de su URN (currentUserUri). */
+/** Id of the signed-in user, for the SPA routes. */
 export function useCurrentUserId(): string | null {
   const uri = useSessionStore((s) => s.currentUserUri);
   return idFromUri(uri);
 }
 
-/** Un CBU cargado en el perfil (no vacío). */
+/** Whether the profile has a CBU. */
 export function hasCbu(user: UserDto | null | undefined): boolean {
   return !!user?.cbu && user.cbu.trim().length > 0;
 }
@@ -39,7 +38,7 @@ export function useApiErrorMessage(): (err: unknown, fallbackKey?: string) => st
   );
 }
 
-/** Página de "Mis autos" con filtros avanzados + paginación numerada. */
+/** A page of the cars of the owner. */
 export function useMyCarsPage(
   filters: MyCarsFilters,
   pageIndex: number,
@@ -84,7 +83,7 @@ export function useCarEarnings(earningsLink: string | null | undefined) {
   });
 }
 
-/** Vista previa de reservas activas del auto (en curso o próximas) para el detalle owner. */
+/** Active reservations of the car, for its detail page. */
 export function useCarReservationPreview(carUri: string | null | undefined) {
   const ownedReservationsLink = useSessionStore(
     (s) => s.currentUser?.links?.['owned-reservations'],
@@ -104,7 +103,7 @@ export function useCarReservationPreview(carUri: string | null | undefined) {
       );
       const rest = res.page.next
         ? await followAllPages<ReservationSummaryDto>(sessionClient, res.page.next, {
-            accept: MediaTypes.reservationSummary,
+            accept: MediaTypes.reservationSummaryList,
           })
         : null;
       const items = [...(res.data ?? []), ...(rest?.data ?? [])];

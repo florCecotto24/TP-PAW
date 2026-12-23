@@ -33,16 +33,15 @@ public final class ReservationResourceAccess {
      * theirs.
      */
     public boolean canViewReservation(final long reservationId, final RydenUserDetails viewer) {
-        if (isAdmin()) {
-            return true;
-        }
-        if (viewer == null) {
-            return false;
-        }
-        final long userId = viewer.getUserId();
-        return reservationService.getRiderReservationById(userId, reservationId).isPresent()
-                || reservationService.getOwnerReservationById(userId, reservationId).isPresent()
-                || reservationService.getReservationById(reservationId).isEmpty();
+        return isAdmin() || takesPart(reservationId, viewer);
+    }
+
+    /** As {@link #canViewReservation}, but without the admin: only its rider or its owner act on a reservation. */
+    public boolean takesPart(final long reservationId, final RydenUserDetails viewer) {
+        return viewer != null
+                && (isRider(reservationId, viewer)
+                        || isOwner(reservationId, viewer)
+                        || reservationService.getReservationById(reservationId).isEmpty());
     }
 
     public boolean isRider(final long reservationId, final RydenUserDetails viewer) {

@@ -19,9 +19,6 @@ public interface CarAvailabilityAddressFormatter {
     /** Return leg mirrors {@link #formatFullPickupLocation(CarAvailability)} when pickup and return share one place. */
     String formatFullDeliveryLocation(CarAvailability availability);
 
-    /** Return leg mirrors {@link #formatPublicPickupLocation(CarAvailability)}. */
-    String formatPublicDeliveryLocation(CarAvailability availability);
-
     /** Pickup line for the reservation view; honours owner/rider visibility rules. */
     String formatPickupForReservationView(
             CarAvailability availability, Reservation reservation, boolean viewerIsOwner);

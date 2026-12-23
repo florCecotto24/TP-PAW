@@ -116,7 +116,7 @@ public final class FormValidationSupport {
 
         @Override
         public Class<Object> getRootBeanClass() {
-            @SuppressWarnings("unchecked")
+            @SuppressWarnings("unchecked") // getClass() of an Object is a Class<?>, and the interface asks for Class<Object>
             final Class<Object> type = (Class<Object>) rootBean.getClass();
             return type;
         }

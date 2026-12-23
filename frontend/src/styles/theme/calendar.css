@@ -14,8 +14,7 @@
     color: var(--color-primary) !important;
 }
 
-/* Hoy + extremo/selección: el fondo ya es primary; el color de .today
-   (mismo azul) dejaría el número invisible. */
+/* Today as an end of the selection: the background is already primary, and the color of .today would hide the number. */
 .flatpickr-day.today.selected,
 .flatpickr-day.today.startRange,
 .flatpickr-day.today.endRange {

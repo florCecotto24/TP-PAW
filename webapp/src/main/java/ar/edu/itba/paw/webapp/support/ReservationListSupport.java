@@ -1,8 +1,5 @@
 package ar.edu.itba.paw.webapp.support;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -15,17 +12,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
-import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.AdminService;
 import ar.edu.itba.paw.webapp.api.common.PaginationLinks;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.ReservationSummaryDto;
+import ar.edu.itba.paw.webapp.form.reservation.ReservationListQueryForm;
 
 /**
  * Query parsing / Accept negotiation for reservation collections and item teasers.
@@ -46,71 +41,43 @@ public final class ReservationListSupport {
     }
 
     public Response listForViewer(
-            final PaginationParams paging,
-            final Long riderId,
-            final Long ownerId,
-            final Long carId,
-            final List<String> status,
-            final List<String> category,
-            final List<String> transmission,
-            final List<String> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<String> rating,
-            final String q,
-            final String sort,
-            final UriInfo uriInfo) {
-        if (riderId != null && ownerId != null) {
+            final ReservationListQueryForm query, final PaginationParams paging, final UriInfo uriInfo) {
+        final ReservationSearchCriteria criteria = criteriaOf(query, paging);
+        if (criteria.getRiderId() != null && criteria.getOwnerId() != null) {
             throw new BadRequestException(MessageKeys.RESERVATION_LIST_RIDER_AND_OWNER);
         }
         final Page<ReservationCard> resultPage;
         // Who may ask for each branch is checked by @PreAuthorize (ReservationResourceAccess#canListReservations).
-        if (riderId != null) {
-            resultPage = reservationService.getRiderReservationCards(buildListCriteria(
-                    null, riderId, carId, status, category, transmission, powertrain,
-                    priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
-        } else if (ownerId != null) {
-            resultPage = reservationService.getOwnerReservationCards(buildListCriteria(
-                    ownerId, null, carId, status, category, transmission, powertrain,
-                    priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
+        if (criteria.getRiderId() != null) {
+            resultPage = reservationService.getRiderReservationCards(criteria);
+        } else if (criteria.getOwnerId() != null) {
+            resultPage = reservationService.getOwnerReservationCards(criteria);
         } else {
-            resultPage = adminService.listAllReservations(buildListCriteria(
-                    null, null, carId, status, category, transmission, powertrain,
-                    priceMin, priceMax, rating, q, paging.getZeroBasedPage(), paging.getPageSize(), sort));
+            resultPage = adminService.listAllReservations(criteria);
         }
         return pagedReservations(resultPage, paging, uriInfo);
     }
 
-    public ReservationSearchCriteria buildListCriteria(
-            final Long ownerId,
-            final Long riderId,
-            final Long carId,
-            final List<String> status,
-            final List<String> category,
-            final List<String> transmission,
-            final List<String> powertrain,
-            final BigDecimal priceMin,
-            final BigDecimal priceMax,
-            final List<String> rating,
-            final String q,
-            final int page,
-            final int pageSize,
-            final String sort) {
-        return reservationService.buildReservationSearchCriteria(
-                ownerId,
-                riderId,
-                toCarTypes(category),
-                toTransmissions(transmission),
-                toPowertrains(powertrain),
-                priceMin,
-                priceMax,
-                toMinimumRatings(rating),
-                parseStatuses(status),
-                page,
-                pageSize,
-                toHubSort(sort),
-                q,
-                carId);
+    private static ReservationSearchCriteria criteriaOf(
+            final ReservationListQueryForm query, final PaginationParams paging) {
+        final String[] order = toHubSort(query.getSort()).split(",");
+        return ReservationSearchCriteria.builder()
+                .riderId(query.getRiderId())
+                .ownerId(query.getOwnerId())
+                .carId(query.getCarId())
+                .statusFilters(query.getStatuses())
+                .carTypes(query.getCategories())
+                .transmissions(query.getTransmissions())
+                .powertrains(query.getPowertrains())
+                .minPrice(query.getPriceMin())
+                .maxPrice(query.getPriceMax())
+                .minimumRatings(query.getMinimumRatings())
+                .textQuery(query.getQ())
+                .page(paging.getZeroBasedPage())
+                .pageSize(paging.getPageSize())
+                .sortBy(order[0])
+                .sortDirection(order[1])
+                .build();
     }
 
     public Response pagedReservations(
@@ -123,8 +90,8 @@ public final class ReservationListSupport {
                 .collect(Collectors.toList());
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<ReservationSummaryDto>>(summaries) {})
-                .type(VndMediaType.RESERVATION_SUMMARY_V1_JSON)
-                .header("X-Total-Count", page.getTotalItems());
+                .type(VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON)
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, page.getTotalItems());
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) page.getTotalItems());
         return builder.build();
     }
@@ -144,56 +111,5 @@ public final class ReservationListSupport {
             return "price,desc";
         }
         throw new BadRequestException(MessageKeys.ERROR_UNKNOWN_SORT);
-    }
-
-    private static List<Car.Type> toCarTypes(final List<String> raw) {
-        return toDistinctCarEnums(raw, CarRestEnums::parseType);
-    }
-
-    private static List<Car.Transmission> toTransmissions(final List<String> raw) {
-        return toDistinctCarEnums(raw, CarRestEnums::parseTransmission);
-    }
-
-    private static List<Car.Powertrain> toPowertrains(final List<String> raw) {
-        return toDistinctCarEnums(raw, CarRestEnums::parsePowertrain);
-    }
-
-    private static List<MinimumRating> toMinimumRatings(final List<String> raw) {
-        return toDistinctCarEnums(raw, CarRestEnums::parseMinimumRating);
-    }
-
-    private static <E> List<E> toDistinctCarEnums(
-            final List<String> raw,
-            final java.util.function.Function<String, E> parser) {
-        if (raw == null || raw.isEmpty()) {
-            return List.of();
-        }
-        final LinkedHashSet<E> out = new LinkedHashSet<>();
-        for (final String token : raw) {
-            if (token != null && !token.isBlank()) {
-                out.add(parser.apply(token));
-            }
-        }
-        return new ArrayList<>(out);
-    }
-
-    private static List<Reservation.Status> parseStatuses(final List<String> status) {
-        final LinkedHashSet<Reservation.Status> out = new LinkedHashSet<>();
-        addStatusTokens(out, status);
-        return new ArrayList<>(out);
-    }
-
-    private static void addStatusTokens(
-            final LinkedHashSet<Reservation.Status> out,
-            final List<String> tokens) {
-        if (tokens == null) {
-            return;
-        }
-        for (final String token : tokens) {
-            if (token == null || token.isBlank()) {
-                continue;
-            }
-            out.add(ReservationRestEnums.parseStatus(token));
-        }
     }
 }

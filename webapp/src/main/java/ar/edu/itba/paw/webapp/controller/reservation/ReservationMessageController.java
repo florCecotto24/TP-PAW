@@ -56,7 +56,7 @@ public class ReservationMessageController {
     }
 
     @GET
-    @Produces(VndMediaType.MESSAGE_V1_JSON)
+    @Produces(VndMediaType.MESSAGE_LIST_V1_JSON)
     @PreAuthorize(
             "@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response listMessages(

@@ -2,7 +2,7 @@ package ar.edu.itba.paw.scheduling;
 
 import java.time.Clock;
 
-import ar.edu.itba.paw.services.car.CarService;
+import ar.edu.itba.paw.services.car.CarExhaustionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -18,12 +18,12 @@ import ar.edu.itba.paw.models.util.time.AppTimezone;
 @Component
 public final class CarExhaustionSweepScheduler {
 
-    private final CarService carService;
+    private final CarExhaustionService carExhaustionService;
     private final Clock clock;
 
     @Autowired
-    public CarExhaustionSweepScheduler(final CarService carService, final Clock clock) {
-        this.carService = carService;
+    public CarExhaustionSweepScheduler(final CarExhaustionService carExhaustionService, final Clock clock) {
+        this.carExhaustionService = carExhaustionService;
         this.clock = clock;
     }
 
@@ -31,6 +31,6 @@ public final class CarExhaustionSweepScheduler {
             cron = "${app.scheduler.listing-exhaustion.cron:0 0 4 * * ?}",
             zone = "${app.scheduler.listing-exhaustion.zone:${app.scheduler.default-zone}}")
     public void sweepExhaustedListings() {
-        carService.refreshExhaustedCars(clock.instant());
+        carExhaustionService.refreshExhaustedCars(clock.instant());
     }
 }

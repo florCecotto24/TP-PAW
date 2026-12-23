@@ -1,9 +1,7 @@
 import { vi } from 'vitest';
 
 /**
- * Origen del backend local en tests (Jetty/Tomcat en :8080, igual que vite.config proxy).
- * Solo fixtures de unit tests: en producción {@link resolveApiUrl} usa
- * {@code window.location.origin} del navegador (dominio/IP real del deploy).
+ * Origin of the local backend in the tests. In the browser {@link resolveApiUrl} uses {@code window.location.origin}.
  */
 export const DEV_ORIGIN = 'http://localhost:8080';
 
@@ -12,7 +10,7 @@ export function devOriginUrl(path: string): string {
   return `${DEV_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-/** Stub mínimo de `window` alineado con {@link DEV_ORIGIN}. */
+/** Smallest `window` that agrees with {@link DEV_ORIGIN}. */
 export function stubDevWindow(): void {
   vi.stubGlobal('window', { location: { origin: DEV_ORIGIN } });
 }

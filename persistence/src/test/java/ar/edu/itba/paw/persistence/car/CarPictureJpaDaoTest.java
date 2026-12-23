@@ -45,8 +45,8 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
                 "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES (?, ?, ?, ?)",
                 ownerId,
                 "GAL01",
-                "manual",
-                "gasoline");
+                "MANUAL",
+                "GASOLINE");
         carId = jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = ?", Long.class, "GAL01");
 
         jdbcTemplate.update(

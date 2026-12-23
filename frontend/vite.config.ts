@@ -5,10 +5,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { bootstrapIconsSubset } from './build/bootstrapIconsSubset';
 
-/**
- * Context path del WAR (Pampero + Jetty/Tomcat local). Igual que MenuMate:
- * un solo {@code mvn package} hornea este path; no hay build distinto para deploy.
- */
+/** Context path of the WAR, the same on Pampero and on the local server: one build serves both. */
 const WAR_CONTEXT = '/paw-2026a-08';
 
 function normalizeBase(path: string): string {
@@ -19,13 +16,7 @@ function normalizeBase(path: string): string {
   return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
 }
 
-/**
- * base del bundler (estilo MenuMate):
- * - test → `/` (Vitest)
- * - {@code VITE_BASE} → override explícito
- * - production / {@code npm run build} → `/paw-2026a-08/`
- * - development sin override → `/` (`npm run dev` ya pasa {@code --base=/}; {@code dev:war} usa WAR_CONTEXT)
- */
+/** Base of the bundle: `/` in tests and in development, `/paw-2026a-08/` in a build, or `VITE_BASE` when it is set. */
 function resolveBase(mode: string): string {
   if (mode === 'test') {
     return '/';
@@ -61,7 +52,7 @@ function bypassLocalDevProxy(req: IncomingMessage): string | undefined {
   return undefined;
 }
 
-// Build estático (Pampero = Tomcat sin Node). outDir dist + war-plugin → raíz del WAR.
+// Static build: the WAR plugin copies `dist` to the root of the WAR.
 export default defineConfig(({ mode }) => ({
   plugins: [react(), bootstrapIconsSubset(fileURLToPath(new URL('./src', import.meta.url)))],
   base: resolveBase(mode),

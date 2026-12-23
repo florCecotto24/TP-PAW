@@ -5,7 +5,7 @@ import { useBrowseCarFavorite } from '../browse/hooks';
 import { carDetailHref, carDtoToConsumerCard } from '../browse/carCardAdapter';
 import type { CarSummaryDto } from '../browse/types';
 
-/** Tarjeta de auto en favoritos/perfil público — delega en tag {@code carCard}. */
+/** Car card of the favorites and the public profile. */
 export default function CarCard({
   car,
   action,

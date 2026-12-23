@@ -1,17 +1,12 @@
-// MIME types propios de la API (LINEAMIENTOS §1.7).
-// NUNCA usar `application/json` genérico: cada recurso negocia su vendor type
-// versionado `application/vnd.paw.<entidad>.vN+json`.
-//
-// Se usan en `Accept` (lecturas) y `Content-Type` (escrituras). Los binarios
-// (imágenes, documentos, comprobantes) NO se versionan: se piden/suben como
-// image/* u application/octet-stream (decisión D8), por eso no están acá.
+// Vendor MIME types of the API, for `Accept` and `Content-Type`: `application/vnd.paw.<entity>.vN+json`, never a bare
+// `application/json`. Binaries keep their own type (image/*, application/pdf, application/octet-stream).
 
 export const MediaTypes = {
   api: 'application/vnd.paw.api.v1+json',
   config: 'application/vnd.paw.config.v1+json',
   user: 'application/vnd.paw.user.v1+json',
-  // Vista privada del usuario (email, cbu, teléfono, rol, blocked, KYC). El server la devuelve solo a
-  // self/admin y tira 403 si se pide sin permiso. Se usa para "mi perfil", el publisher y el admin.
+  // Private view of a user (email, CBU, phone, role, block, documents). The API gives it to that user and to an admin,
+  // and answers 403 to anyone else.
   userPrivate: 'application/vnd.paw.user.private.v1+json',
   // Name, email and phone of a user, for whoever shares a reservation with them. Same URN as `user`.
   userContact: 'application/vnd.paw.user.contact.v1+json',
@@ -39,7 +34,20 @@ export const MediaTypes = {
   model: 'application/vnd.paw.model.v1+json',
   priceMarketInsight: 'application/vnd.paw.pricemarketinsight.v1+json',
   neighborhood: 'application/vnd.paw.neighborhood.v1+json',
-  bookableSegment: 'application/vnd.paw.bookablesegment.v1+json',
+  // An array has its own type: the one of its items plus `.list`.
+  userPrivateList: 'application/vnd.paw.user.private.list.v1+json',
+  favoriteList: 'application/vnd.paw.favorite.list.v1+json',
+  reviewList: 'application/vnd.paw.review.list.v1+json',
+  carSummaryList: 'application/vnd.paw.car.summary.list.v1+json',
+  carPrivateList: 'application/vnd.paw.car.private.list.v1+json',
+  availabilityList: 'application/vnd.paw.availability.list.v1+json',
+  bookableSegmentList: 'application/vnd.paw.bookablesegment.list.v1+json',
+  pictureList: 'application/vnd.paw.picture.list.v1+json',
+  reservationSummaryList: 'application/vnd.paw.reservation.summary.list.v1+json',
+  messageList: 'application/vnd.paw.message.list.v1+json',
+  brandList: 'application/vnd.paw.brand.list.v1+json',
+  modelList: 'application/vnd.paw.model.list.v1+json',
+  neighborhoodList: 'application/vnd.paw.neighborhood.list.v1+json',
   error: 'application/vnd.paw.error.v1+json',
   validationError: 'application/vnd.paw.validation-error.v1+json',
 } as const;

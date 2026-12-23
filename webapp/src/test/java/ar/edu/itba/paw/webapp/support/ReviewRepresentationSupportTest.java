@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import javax.validation.ConstraintViolationException;
 import javax.validation.Validation;
+import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriBuilder;
@@ -73,7 +74,7 @@ class ReviewRepresentationSupportTest {
         final Response response = support.listReviews(null, null, null, 1, null, uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(MediaType.valueOf(VndMediaType.REVIEW_V1_JSON), response.getMediaType());
+        Assertions.assertEquals(MediaType.valueOf(VndMediaType.REVIEW_LIST_V1_JSON), response.getMediaType());
     }
 
     @Test
@@ -132,6 +133,6 @@ class ReviewRepresentationSupportTest {
         Mockito.when(reviewService.getReviewById(3L)).thenReturn(Optional.of(review));
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(javax.ws.rs.NotFoundException.class, () -> support.getReviewImage(3L, null, null, null));
+        Assertions.assertThrows(NotFoundException.class, () -> support.getReviewImage(3L, null, null, null));
     }
 }

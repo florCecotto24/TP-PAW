@@ -47,7 +47,7 @@ public class CarAvailabilityController {
     }
 
     @GET
-    @Produces(VndMediaType.AVAILABILITY_V1_JSON)
+    @Produces(VndMediaType.AVAILABILITY_LIST_V1_JSON)
     public Response listAvailabilities(
             @PathParam("id") final long carId,
             @QueryParam("from") @ValidIsoLocalDate(message = "{validation.isoDate.invalid}") final String from,

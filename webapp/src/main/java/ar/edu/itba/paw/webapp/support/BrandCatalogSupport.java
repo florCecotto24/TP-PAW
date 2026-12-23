@@ -52,7 +52,7 @@ public final class BrandCatalogSupport {
                     uriInfo, paging.getPage(), paging.getPageSize(), brandPage.getTotalItems());
         }
         final Response.ResponseBuilder builder = Response.ok(new GenericEntity<List<BrandDto>>(dtos) {})
-                .header("X-Total-Count", brandPage.getTotalItems());
+                .header(PaginationLinks.TOTAL_COUNT_HEADER, brandPage.getTotalItems());
         PaginationLinks.add(
                 builder, uriInfo, paging.getPage(), paging.getPageSize(), (int) brandPage.getTotalItems());
         return builder.build();

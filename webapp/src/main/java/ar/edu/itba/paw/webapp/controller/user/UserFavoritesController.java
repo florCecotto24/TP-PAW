@@ -49,11 +49,12 @@ public class UserFavoritesController {
 
     /**
      * The user's favorites ({@code favorite.v1+json}), newest first. {@code car=<car URN>} narrows it
-     * to that car's favorite (0 or 1 items).
+     * to that car's favorite (0 or 1 items). An admin may read them, as the cars of
+     * {@code favoriteOf}, but never change them.
      */
     @GET
-    @Produces(VndMediaType.FAVORITE_V1_JSON)
-    @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
+    @Produces(VndMediaType.FAVORITE_LIST_V1_JSON)
+    @PreAuthorize("@userResourceAccess.isSelfOrAdmin(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response listFavorites(
             @P("id") @PathParam("id") final long id,
             @QueryParam("car") final String car,
@@ -75,7 +76,7 @@ public class UserFavoritesController {
     @GET
     @Path("/{carId}")
     @Produces(VndMediaType.FAVORITE_V1_JSON)
-    @PreAuthorize("@userResourceAccess.isSelf(#id, @currentUserResolver.currentPrincipalOrNull())")
+    @PreAuthorize("@userResourceAccess.isSelfOrAdmin(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response getFavorite(
             @P("id") @PathParam("id") final long id, @PathParam("carId") final long carId) {
         return userFavoritesHttpSupport.get(id, carId, uriInfo);

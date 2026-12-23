@@ -83,7 +83,7 @@ public final class CarPictureHttpSupport {
         }
         final Response.ResponseBuilder builder =
                 Response.ok(new GenericEntity<List<PictureDto>>(dtos) {})
-                        .header("X-Total-Count", totalItems);
+                        .header(PaginationLinks.TOTAL_COUNT_HEADER, totalItems);
         PaginationLinks.add(builder, uriInfo, paging.getPage(), paging.getPageSize(), totalItems);
         return builder.build();
     }
@@ -122,7 +122,7 @@ public final class CarPictureHttpSupport {
             final UriInfo uriInfo) {
         carResourceAccess.requireViewableCar(carId, viewer);
         final CarPictureSummary summary = carPictureService.findSummaryByCarAndId(carId, pictureId)
-                .orElseThrow(() -> new CarPictureNotFoundException(pictureId));
+                .orElseThrow(CarPictureNotFoundException::new);
         return Response.ok(PictureDto.from(summary, uriInfo)).build();
     }
 
@@ -136,7 +136,7 @@ public final class CarPictureHttpSupport {
         carResourceAccess.requireViewableCar(carId, viewer);
         final CarPicture picture = carPictureService.getCarPictureById(pictureId)
                 .filter(p -> p.getCarId() == carId)
-                .orElseThrow(() -> new CarPictureNotFoundException(pictureId));
+                .orElseThrow(CarPictureNotFoundException::new);
         return Response.fromResponse(pictureBytesResponse(picture, size, request))
                 .header(HttpHeaders.VARY, HttpHeaders.ACCEPT)
                 .build();
