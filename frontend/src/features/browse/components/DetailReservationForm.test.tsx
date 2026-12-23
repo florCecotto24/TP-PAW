@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,6 +52,17 @@ function hiddenValue(container: HTMLElement, name: string): string | undefined {
   return container.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value;
 }
 
+function calendarDays(container: HTMLElement): (string | null | undefined)[] {
+  return ['startRange', 'endRange'].map(
+    (day) => container.querySelector(`.flatpickr-day.${day}`)?.firstChild?.textContent,
+  );
+}
+
+async function pickDays(first: RegExp, last: RegExp) {
+  fireEvent.click(await screen.findByRole('button', { name: first }));
+  fireEvent.click(screen.getByRole('button', { name: last }));
+}
+
 const NOTICE = 'Las fechas que buscaste no están disponibles para este auto. Elegí otras en el calendario.';
 
 describe('DetailReservationForm dates from the URL', () => {
@@ -100,5 +111,63 @@ describe('DetailReservationForm dates from the URL', () => {
     expect(await screen.findByText(NOTICE)).toBeVisible();
     expect(hiddenValue(container, 'fromDateTime')).toBe('');
     expect(hiddenValue(container, 'untilDateTime')).toBe('');
+  });
+});
+
+describe('DetailReservationForm dates picked in the calendar', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('es');
+    offer(SEGMENT);
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('es');
+  });
+
+  it('testChangingTheLanguageKeepsThePickedDays', async () => {
+    // 1.Arrange
+    const { container } = renderForm('?from=2031-01-06&until=2031-01-08');
+    await pickDays(/^7 de enero/, /^9 de enero/);
+
+    // 2.Act
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    // 3.Assert
+    expect(calendarDays(container)).toEqual(['7', '9']);
+    expect(hiddenValue(container, 'fromDateTime')).toBe('2031-01-07T10:00');
+    expect(hiddenValue(container, 'untilDateTime')).toBe('2031-01-09T18:00');
+  });
+
+  it('testPickedDaysStillOfferedHoldWhenTheAvailabilityReloads', async () => {
+    // 1.Arrange
+    const { container, reloadAvailability } = renderForm('?from=2031-01-06&until=2031-01-08');
+    await pickDays(/^7 de enero/, /^9 de enero/);
+    offer({ ...SEGMENT, checkInTime: '11:00' });
+
+    // 2.Act
+    await reloadAvailability();
+
+    // 3.Assert
+    await waitFor(() => expect(hiddenValue(container, 'fromDateTime')).toBe('2031-01-07T11:00'));
+    expect(hiddenValue(container, 'untilDateTime')).toBe('2031-01-09T18:00');
+    expect(calendarDays(container)).toEqual(['7', '9']);
+  });
+
+  it('testPickedDaysNoLongerOfferedGoBackToTheOnesOfTheUrl', async () => {
+    // 1.Arrange
+    const { container, reloadAvailability } = renderForm('?from=2031-01-06&until=2031-01-08');
+    await pickDays(/^7 de enero/, /^9 de enero/);
+    offer({ ...SEGMENT, to: '2031-01-08' });
+
+    // 2.Act
+    await reloadAvailability();
+
+    // 3.Assert
+    await waitFor(() => expect(hiddenValue(container, 'fromDateTime')).toBe('2031-01-06T10:00'));
+    expect(hiddenValue(container, 'untilDateTime')).toBe('2031-01-08T18:00');
+    expect(calendarDays(container)).toEqual(['6', '8']);
   });
 });

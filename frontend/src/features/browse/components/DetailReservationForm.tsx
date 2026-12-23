@@ -84,25 +84,21 @@ export default function DetailReservationForm({
   );
   // The URL may carry days the car no longer offers: the search filters by day, the segments also by hour.
   const urlDatesBookable = useMemo(() => areBookableDates(urlDates, segments), [urlDates, segments]);
-  const initialDates = urlDatesBookable ? urlDates : NO_DATES;
-
-  const [projection, setProjection] = useState(() =>
-    applyRangeProjection([], segments),
-  );
+  const [picked, setPicked] = useState<{ over: Date[]; dates: Date[] } | null>(null);
+  // The picked days win over the ones of the URL while the car offers them; the calendar and the panel read the same.
+  const selectedDates = useMemo(() => {
+    if (picked?.over === urlDates && areBookableDates(picked.dates, segments)) return picked.dates;
+    return urlDatesBookable ? urlDates : NO_DATES;
+  }, [picked, urlDates, urlDatesBookable, segments]);
+  const projection = useMemo(() => applyRangeProjection(selectedDates, segments), [selectedDates, segments]);
   const [showDateAlert, setShowDateAlert] = useState(false);
-
-  useEffect(() => {
-    if (segments.length > 0) {
-      setProjection(applyRangeProjection(initialDates, segments));
-    }
-  }, [initialDates, segments]);
 
   const onCalendarChange = useCallback(
     (dates: Date[]) => {
-      setProjection(applyRangeProjection(dates, segments));
+      setPicked({ over: urlDates, dates: [...dates] });
       setShowDateAlert(false);
     },
-    [segments],
+    [urlDates],
   );
 
   const maxViolated = isMaxBillableViolated(
@@ -182,8 +178,9 @@ export default function DetailReservationForm({
             <LoadingBlock variant="inline" />
           ) : (
             <DetailReservationInlineCalendar
+              key={`${fromParam}|${untilParam}`}
               segments={segments}
-              defaultDates={initialDates}
+              selectedDates={selectedDates}
               defaultMonth={defaultMonth}
               locale={i18n.language}
               onChange={onCalendarChange}

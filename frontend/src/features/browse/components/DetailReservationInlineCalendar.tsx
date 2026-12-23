@@ -18,7 +18,8 @@ import {
 
 export interface DetailReservationInlineCalendarProps {
   segments: BookableSegment[];
-  defaultDates: Date[];
+  /** Days to show each time the calendar is built; between builds it keeps its own selection. */
+  selectedDates: Date[];
   defaultMonth?: string;
   locale: string;
   onChange: (dates: Date[]) => void;
@@ -86,7 +87,7 @@ function makeMonthNavKeyboardButtons(instance: Instance, prevLabel: string, next
 /** Inline range calendar bound to {@code #detail_daterange}, with each free day's price under its number. */
 export default function DetailReservationInlineCalendar({
   segments,
-  defaultDates,
+  selectedDates,
   defaultMonth,
   locale,
   onChange,
@@ -116,13 +117,13 @@ export default function DetailReservationInlineCalendar({
       monthSelectorType: 'static',
       dateFormat: 'Y-m-d',
       minDate: wallTodayYmd(),
-      defaultDate: defaultDates.length > 0 ? defaultDates : undefined,
+      defaultDate: selectedDates.length > 0 ? selectedDates : undefined,
       locale: flatpickrLocale(locale),
       disableMobile: true,
       // Closing on select would move focus to the hidden 0x0 anchor input and draw its focus ring in the corner.
       closeOnSelect: false,
       enable: enable.length > 0 ? enable : [() => false],
-      onDayCreate: (selectedDates, _dateStr, _fp, dayElem) => {
+      onDayCreate: (dates, _dateStr, _fp, dayElem) => {
         const date = dayElem.dateObj;
         if (!date || dayElem.classList.contains('prevMonthDay') || dayElem.classList.contains('nextMonthDay')) {
           // The arrow keys skip "hidden" days and then change month instead of focusing an invisible one.
@@ -137,8 +138,8 @@ export default function DetailReservationInlineCalendar({
         const ymd = ymdFromDate(date);
         const decoration = dayDecoration(ymd, segments, {
           enabled,
-          startYmd: selectedDates[0] ? ymdFromDate(selectedDates[0]) : undefined,
-          endYmd: selectedDates[1] ? ymdFromDate(selectedDates[1]) : undefined,
+          startYmd: dates[0] ? ymdFromDate(dates[0]) : undefined,
+          endYmd: dates[1] ? ymdFromDate(dates[1]) : undefined,
         });
         const dayLabel = formatWallDay(ymd, 'long', locale);
         if (decoration.price != null) {
@@ -171,7 +172,7 @@ export default function DetailReservationInlineCalendar({
     );
     instance.calendarContainer.classList.toggle('ry-cal--long-prices', longPrices);
 
-    const jump = defaultDates.length === 0 ? monthStartFromParam(defaultMonth) : null;
+    const jump = selectedDates.length === 0 ? monthStartFromParam(defaultMonth) : null;
     if (jump) {
       instance.jumpToDate(jump, false);
     }
@@ -211,7 +212,7 @@ export default function DetailReservationInlineCalendar({
       instance.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segmentsKey, defaultMonth, locale, defaultDates.length]);
+  }, [segmentsKey, defaultMonth, locale]);
 
   return null;
 }
