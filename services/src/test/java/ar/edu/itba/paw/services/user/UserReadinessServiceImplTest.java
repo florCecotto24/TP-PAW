@@ -7,7 +7,7 @@ import org.mockito.Mockito;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 
-class UserReadinessServiceTest {
+class UserReadinessServiceImplTest {
 
     private final UserReadinessService readinessService = new UserReadinessServiceImpl();
 
