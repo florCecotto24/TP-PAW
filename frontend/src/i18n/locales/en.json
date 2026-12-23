@@ -158,6 +158,7 @@
       "car.publish.cbuRequired": "You need to add your CBU to publish.",
       "car.activate.cbuRequired": "You need to add your CBU to activate the car.",
       "car.activate.identityRequired": "You need to upload your identity document to activate the car.",
+      "car.activate.insuranceRequired": "Upload the car insurance before you activate it.",
       "car.activate.modelRequired": "Choose the brand and the model of the car before activating it.",
       "car.model.alreadySet": "This car already has a brand and a model.",
       "car.create.modelPending": "The model is pending approval.",

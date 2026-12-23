@@ -158,6 +158,7 @@
       "car.publish.cbuRequired": "Necesitás cargar tu CBU para publicar.",
       "car.activate.cbuRequired": "Necesitás cargar tu CBU para activar el auto.",
       "car.activate.identityRequired": "Necesitás subir tu documento de identidad para activar el auto.",
+      "car.activate.insuranceRequired": "Subí el seguro del auto antes de activarlo.",
       "car.activate.modelRequired": "Elegí la marca y el modelo del auto antes de activarlo.",
       "car.model.alreadySet": "Este auto ya tiene marca y modelo.",
       "car.create.modelPending": "El modelo quedó pendiente de aprobación.",

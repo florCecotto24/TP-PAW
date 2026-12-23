@@ -438,6 +438,22 @@ class CarPatchHttpTest {
         assertEquals("1", carColumn("minimum_rental_days"));
     }
 
+    @Test
+    void testAPausedCarWithoutInsuranceIsNotResumed() throws Exception {
+        // 1.Arrange — everything but the insurance
+        completeAllButTheModel();
+        insertModel(true);
+        jdbcTemplate.update("UPDATE cars SET status = 'paused', model_id = ?, insurance_file_id = NULL", BRAND_ID);
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"active\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertTrue(response.getContentAsString().contains("car.activate.insuranceRequired"));
+        assertEquals("paused", carColumn("status"));
+    }
+
     @ParameterizedTest
     @CsvSource({ADMIN + ", true", OWNER + ", false"})
     void testAPendingModelIsApprovedOnlyWhenAnAdminChoosesIt(final String owner, final boolean approved)

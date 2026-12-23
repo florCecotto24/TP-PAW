@@ -1283,8 +1283,9 @@ paths:
         "409":
           description: >
             Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
-            DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
-            modelo (`car.activate.modelRequired`), darle modelo a un auto que ya tiene (`car.model.alreadySet`),
+            DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`), sin seguro
+            (`car.activate.insuranceRequired`) o sin modelo (`car.activate.modelRequired`), darle modelo a un auto
+            que ya tiene (`car.model.alreadySet`),
             o cambiar cualquier cosa de un auto que está `deactivated` (`car.invalidStatusTransition`).
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:

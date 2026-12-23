@@ -687,7 +687,7 @@ public class CarServiceImpl implements CarService {
             case CBU -> new CarValidationException(
                     MessageKeys.CAR_ACTIVATE_CBU_REQUIRED, CbuRules.REQUIRED_DIGIT_LENGTH);
             case IDENTITY -> new CarValidationException(MessageKeys.CAR_ACTIVATE_IDENTITY_REQUIRED);
-            case INSURANCE -> new CarValidationException(MessageKeys.CAR_INSURANCE_INVALID);
+            case INSURANCE -> new CarValidationException(MessageKeys.CAR_ACTIVATE_INSURANCE_REQUIRED);
             case MODEL -> new CarValidationException(MessageKeys.CAR_ACTIVATE_MODEL_REQUIRED);
             case PHOTO -> new CarLastPictureException(carId);
         };
