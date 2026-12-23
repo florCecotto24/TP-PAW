@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarAvailability;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
+import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.services.location.LocationService;
 
 @ExtendWith(MockitoExtension.class)
@@ -62,7 +63,7 @@ public class CarAvailabilityAddressFormatterTest {
     }
 
     @Test
-    public void testFormatOwnerReservationHandoverSummaryWhenPickupEqualsDeliveryReturnsSingleLine() {
+    public void testFormatOwnerReservationHandoverSummaryShowsTheDoorNumberAndTheNeighborhood() {
         final CarAvailability availability = baseAvailability()
                 .startPointStreet("X")
                 .startPointNumber("123")
@@ -72,5 +73,35 @@ public class CarAvailabilityAddressFormatterTest {
                 .thenReturn(Optional.of(new Neighborhood(1L, "N")));
 
         Assertions.assertEquals("X 123, N", carAvailabilityAddressFormatter.formatOwnerReservationHandoverSummary(availability));
+    }
+
+    @Test
+    public void testFormatRiderReservationHandoverSummaryWithoutReceiptHidesTheDoorNumber() {
+        // 1. Arrange
+        final CarAvailability availability = baseAvailability().startPointStreet("X").startPointNumber("123").build();
+        final Reservation reservation = Mockito.mock(Reservation.class);
+        Mockito.when(reservation.getPaymentReceiptFileId()).thenReturn(Optional.empty());
+
+        // 2. Act
+        final String result =
+                carAvailabilityAddressFormatter.formatRiderReservationHandoverSummary(availability, reservation);
+
+        // 3. Assert
+        Assertions.assertEquals("X", result);
+    }
+
+    @Test
+    public void testFormatRiderReservationHandoverSummaryWithReceiptShowsTheDoorNumber() {
+        // 1. Arrange
+        final CarAvailability availability = baseAvailability().startPointStreet("X").startPointNumber("123").build();
+        final Reservation reservation = Mockito.mock(Reservation.class);
+        Mockito.when(reservation.getPaymentReceiptFileId()).thenReturn(Optional.of(1L));
+
+        // 2. Act
+        final String result =
+                carAvailabilityAddressFormatter.formatRiderReservationHandoverSummary(availability, reservation);
+
+        // 3. Assert
+        Assertions.assertEquals("X 123", result);
     }
 }

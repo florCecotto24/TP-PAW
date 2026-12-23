@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 
@@ -55,10 +54,6 @@ public final class AvailabilityCreateInput {
     public BigDecimal pricePerDay() { return pricePerDay; }
 
     public String startPointStreet() { return startPointStreet; }
-
-    public Optional<String> startPointNumber() { return Optional.ofNullable(startPointNumber); }
-
-    public Optional<Long> neighborhoodId() { return Optional.ofNullable(neighborhoodId); }
 
     public Long rawNeighborhoodId() { return neighborhoodId; }
 

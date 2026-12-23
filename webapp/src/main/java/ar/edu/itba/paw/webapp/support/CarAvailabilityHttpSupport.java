@@ -130,11 +130,10 @@ public final class CarAvailabilityHttpSupport {
             final long carId,
             final long availabilityId,
             final AvailabilityCreateForm form,
-            final RydenUserDetails viewer,
             final UriInfo uriInfo) {
         formValidationSupport.validate(form, ValidationGroups.OnPatchAvailability.class);
         final CarAvailability updated = carAvailabilityService.editAvailability(
-                viewer.getUserId(), carId, availabilityId, toPatch(form));
+                carId, availabilityId, toPatch(form));
         // A period a reservation uses is edited in a new row, so the result may have another URN.
         return Response.ok(AvailabilityPrivateDto.from(updated, uriInfo))
                 .contentLocation(RestUriUtils.carAvailabilityUri(uriInfo, carId, updated.getId()))

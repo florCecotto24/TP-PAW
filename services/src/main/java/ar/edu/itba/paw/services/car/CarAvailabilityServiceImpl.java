@@ -153,9 +153,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final List<AvailabilityPeriod> periods,
             final List<BigDecimal> periodPrices,
             final int minimumRentalDays) {
-        // Defense-in-depth: opening a new availability window makes the car bookable again. The UI hides
-        // the entry point for blocked owners, but a direct POST must still be rejected.
-        requireOwnerOfCarNotBlocked(carId);
         CarAvailabilityCalendarMath.validateMinimumRentalDaysAgainstPeriods(minimumRentalDays, periods);
         final List<CarAvailability> result = new ArrayList<>();
         for (int i = 0; i < periods.size(); i++) {
@@ -381,6 +378,8 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final long ownerUserId, final long carId, final AvailabilityCreateInput input) {
         Objects.requireNonNull(input, "input");
         final Instant now = Instant.now(clock);
+        // Opening a new availability window makes the car bookable again. The UI hides the entry point for
+        // blocked owners, but a direct POST must still be rejected.
         requireOwnerOfCarNotBlocked(carId);
         final User owner = userService.getUserById(ownerUserId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
@@ -428,7 +427,6 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
     @Override
     @Transactional
     public CarAvailability editAvailability(
-            final long ownerUserId,
             final long carId,
             final long availabilityId,
             final AvailabilityPatchCommand patch) {

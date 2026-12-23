@@ -196,5 +196,5 @@ public interface CarAvailabilityService {
      * @throws ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException  when the
      *         new start violates the rider pickup lead (and changed vs. the original start)
      */
-    CarAvailability editAvailability(long ownerUserId, long carId, long availabilityId, AvailabilityPatchCommand patch);
+    CarAvailability editAvailability(long carId, long availabilityId, AvailabilityPatchCommand patch);
 }

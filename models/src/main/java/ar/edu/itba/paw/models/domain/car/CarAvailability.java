@@ -284,10 +284,6 @@ public class CarAvailability {
         return endInclusive;
     }
 
-    public Optional<BigDecimal> getDayPrice() {
-        return Optional.ofNullable(dayPrice);
-    }
-
     public BigDecimal getDayPriceValue() {
         return dayPrice;
     }

@@ -29,114 +29,41 @@ public final class CarAvailabilityAddressFormatterImpl implements CarAvailabilit
 
     @Override
     public String formatPublicPickupLocation(final CarAvailability availability) {
-        return formatPublicPickupLocation(
-                availability.getStartPointStreet(),
-                availability.getNeighborhoodId().orElse(null));
-    }
-
-    private String formatPublicPickupLocation(final String startPointStreet, final Long neighborhoodId) {
-        final String street = startPointStreet == null ? "" : startPointStreet.trim();
-        if (neighborhoodId == null) {
-            return street;
-        }
-        final String neighborhoodName = resolveNeighborhoodName(neighborhoodId);
-        if (neighborhoodName.isBlank()) {
-            return street;
-        }
-        if (street.isBlank()) {
-            return neighborhoodName.trim();
-        }
-        return street + ", " + neighborhoodName.trim();
-    }
-
-    private String resolveNeighborhoodName(final Long neighborhoodId) {
-        if (neighborhoodId == null) {
-            return "";
-        }
-        return locationService.findNeighborhoodById(neighborhoodId)
-                .map(Neighborhood::getName)
-                .orElse("");
-    }
-
-    /** Whether the rider may see the full address including door number (payment proof uploaded). */
-    private static boolean riderSeesSensitiveAddressNumbers(final Reservation reservation) {
-        return reservation.getPaymentReceiptFileId().isPresent();
-    }
-
-    @Override
-    public String formatFullPickupLocation(final CarAvailability availability) {
-        final String street = availability.getStartPointStreet() == null ? "" : availability.getStartPointStreet().trim();
-        final Optional<String> numberOpt = availability.getStartPointNumber();
-        final String streetWithNumber;
-        if (numberOpt.isPresent() && !numberOpt.get().isBlank()) {
-            streetWithNumber = street.isBlank() ? numberOpt.get().trim() : street + " " + numberOpt.get().trim();
-        } else {
-            streetWithNumber = street;
-        }
-        if (availability.getNeighborhoodId().isEmpty()) {
-            return streetWithNumber;
-        }
-        final String neighborhoodName = resolveNeighborhoodName(availability.getNeighborhoodId().get());
-        if (neighborhoodName.isBlank()) {
-            return streetWithNumber;
-        }
-        if (streetWithNumber.isBlank()) {
-            return neighborhoodName.trim();
-        }
-        return streetWithNumber + ", " + neighborhoodName.trim();
-    }
-
-    @Override
-    public String formatFullDeliveryLocation(final CarAvailability availability) {
-        return formatFullPickupLocation(availability);
-    }
-
-    @Override
-    public String formatPickupForReservationView(
-            final CarAvailability availability,
-            final Reservation reservation,
-            final boolean viewerIsOwner) {
-        if (viewerIsOwner || riderSeesSensitiveAddressNumbers(reservation)) {
-            return formatFullPickupLocation(availability);
-        }
-        return formatPublicPickupLocation(availability);
-    }
-
-    @Override
-    public String formatDeliveryForReservationView(
-            final CarAvailability availability,
-            final Reservation reservation,
-            final boolean viewerIsOwner) {
-        if (viewerIsOwner || riderSeesSensitiveAddressNumbers(reservation)) {
-            return formatFullDeliveryLocation(availability);
-        }
-        return formatPublicPickupLocation(availability);
+        return withNeighborhood(trimmedStreet(availability), availability);
     }
 
     @Override
     public String formatRiderReservationHandoverSummary(
             final CarAvailability availability, final Reservation reservation) {
-        final String p = formatPickupForReservationView(availability, reservation, false);
-        final String d = formatDeliveryForReservationView(availability, reservation, false);
-        if (p.isBlank()) {
-            return d;
-        }
-        if (d.isBlank() || p.trim().equals(d.trim())) {
-            return p;
-        }
-        return p + " · " + d;
+        // The rider may see the door number once the payment receipt is uploaded.
+        return reservation.getPaymentReceiptFileId().isPresent()
+                ? formatOwnerReservationHandoverSummary(availability)
+                : formatPublicPickupLocation(availability);
     }
 
     @Override
     public String formatOwnerReservationHandoverSummary(final CarAvailability availability) {
-        final String p = formatFullPickupLocation(availability);
-        final String d = formatFullDeliveryLocation(availability);
-        if (p.isBlank()) {
-            return d;
+        final String street = trimmedStreet(availability);
+        final Optional<String> number = availability.getStartPointNumber().map(String::trim);
+        final String streetWithNumber = number.isEmpty()
+                ? street
+                : (street.isBlank() ? number.get() : street + " " + number.get());
+        return withNeighborhood(streetWithNumber, availability);
+    }
+
+    private static String trimmedStreet(final CarAvailability availability) {
+        return availability.getStartPointStreet() == null ? "" : availability.getStartPointStreet().trim();
+    }
+
+    private String withNeighborhood(final String street, final CarAvailability availability) {
+        final String neighborhoodName = availability.getNeighborhoodId()
+                .flatMap(id -> locationService.findNeighborhoodById(id))
+                .map(Neighborhood::getName)
+                .orElse("")
+                .trim();
+        if (neighborhoodName.isEmpty()) {
+            return street;
         }
-        if (d.isBlank() || p.trim().equals(d.trim())) {
-            return p;
-        }
-        return p + " · " + d;
+        return street.isBlank() ? neighborhoodName : street + ", " + neighborhoodName;
     }
 }
