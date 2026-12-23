@@ -146,8 +146,8 @@ public interface UserService {
     void updateCbu(long userId, String cbu);
 
     /**
-     * Same scoping as {@link #findProfileDocument} but returns a detached
-     * {@link BinaryContent} value object so download endpoints don't leak the JPA entity.
+     * The user's document of that type, detached from the JPA entity for the download endpoints; empty when the
+     * user does not exist or the slot has no file.
      */
     Optional<BinaryContent> findProfileDocumentContent(long userId, UserDocumentType documentType);
 
