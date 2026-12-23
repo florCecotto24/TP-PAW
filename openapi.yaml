@@ -3549,8 +3549,8 @@ components:
       type: object
       description: >
         Review es una entidad fuerte (id propio); (reservation_id, made_by_rider)
-        queda como UNIQUE para la regla de "una reseña por lado", ya no como PK.
-        Esto le da a cada reseña una URN única (`links.self` → `/reviews/{id}`).
+        es UNIQUE por la regla de "una reseña por lado".
+        El id propio le da a cada reseña una URN única (`links.self` → `/reviews/{id}`).
         El nombre visible del autor no se embebe aquí: follow intencional de
         `links.author` tras cargar el `ReviewDto`.
       properties:
