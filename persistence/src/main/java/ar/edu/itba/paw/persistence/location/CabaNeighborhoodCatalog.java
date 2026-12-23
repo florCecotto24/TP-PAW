@@ -7,10 +7,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.Query;
 
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.persistence.location.LocationDao;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 /**
  * Neighborhood catalog in memory: a single query on bean init (Spring context startup).
@@ -62,12 +65,24 @@ public final class CabaNeighborhoodCatalog implements LocationDao {
     public Page<Neighborhood> findPage(final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
         final int safePageSize = Math.max(1, pageSize);
+
+        final long total = ((Number) em.createNativeQuery("SELECT COUNT(*) FROM neighborhoods")
+                .getSingleResult()).longValue();
+
+        final Query idQuery = em.createNativeQuery(
+                "SELECT n.id FROM neighborhoods n ORDER BY LOWER(n.name) ASC, n.id ASC LIMIT :limit OFFSET :offset");
+        idQuery.setParameter("limit", safePageSize);
+        idQuery.setParameter("offset", safePage * safePageSize);
+        final List<Long> ids = NativeRows.numbers(idQuery).stream().map(Number::longValue).collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return new Page<>(List.of(), safePage, safePageSize, total);
+        }
+
         final List<Neighborhood> content = em.createQuery(
-                "FROM Neighborhood n ORDER BY LOWER(n.name), n.id", Neighborhood.class)
-                .setFirstResult(safePage * safePageSize)
-                .setMaxResults(safePageSize)
+                        "FROM Neighborhood n WHERE n.id IN :ids ORDER BY LOWER(n.name), n.id", Neighborhood.class)
+                .setParameter("ids", ids)
                 .getResultList();
-        return new Page<>(content, safePage, safePageSize, byId.size());
+        return new Page<>(content, safePage, safePageSize, total);
     }
 
     @Override
