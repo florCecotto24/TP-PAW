@@ -1,8 +1,8 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../../i18n';
-import { sessionClient } from '../../../session/sessionStore';
+import { sessionClient, useSessionStore } from '../../../session/sessionStore';
 import CarDetailGalleryGrid from './CarDetailGalleryGrid';
 
 vi.mock('../../../session/sessionStore', async (importOriginal) => {
@@ -17,6 +17,7 @@ describe('CarDetailGalleryGrid', () => {
 
   afterEach(() => {
     cleanup();
+    useSessionStore.setState({ status: 'anonymous' });
   });
 
   it('testTokenItemsShowTheBlobTheSessionFetchedNotALinkToTheApi', async () => {
@@ -39,6 +40,55 @@ describe('CarDetailGalleryGrid', () => {
     // 3.Assert
     await waitFor(() => expect(container.querySelector('img[src^="blob:"]')).not.toBeNull());
     expect(container.querySelector('img[src="/cars/1/pictures/2"]')).toBeNull();
+  });
+
+  it('testAPhotoTheApiRefusesToAPlainLinkIsFetchedWithTheSession', async () => {
+    // 1.Arrange
+    useSessionStore.setState({ status: 'authenticated' });
+    URL.createObjectURL = () => 'blob:medium-copy';
+    URL.revokeObjectURL = () => {};
+    vi.mocked(sessionClient.getBlob).mockImplementation((async (path: string) =>
+      path === '/cars/1/pictures/2' ? new Blob(['bytes']) : null) as never);
+    const { container } = render(
+      <CarDetailGalleryGrid modalId="m" mediaItems={[{ url: '/cars/1/pictures/2' }]} />,
+    );
+
+    // 2.Act
+    fireEvent.error(container.querySelector('img')!);
+
+    // 3.Assert
+    await waitFor(() => expect(container.querySelector('img[src^="blob:"]')).not.toBeNull());
+  });
+
+  it('testAVideoTheApiRefusesToAPlainLinkIsFetchedWithTheSession', async () => {
+    // 1.Arrange
+    useSessionStore.setState({ status: 'authenticated' });
+    URL.createObjectURL = () => 'blob:video';
+    URL.revokeObjectURL = () => {};
+    vi.mocked(sessionClient.getBlob).mockImplementation((async (path: string) =>
+      path === '/cars/1/pictures/3' ? new Blob(['bytes']) : null) as never);
+    const { container } = render(
+      <CarDetailGalleryGrid modalId="m" mediaItems={[{ url: '/cars/1/pictures/3', video: true }]} />,
+    );
+
+    // 2.Act
+    fireEvent.error(container.querySelector('video')!);
+
+    // 3.Assert
+    await waitFor(() => expect(container.querySelector('video[src^="blob:"]')).not.toBeNull());
+  });
+
+  it('testAVisitorKeepsThePlainLinkOfAVideoThatFails', () => {
+    // 1.Arrange
+    const { container } = render(
+      <CarDetailGalleryGrid modalId="m" mediaItems={[{ url: '/cars/1/pictures/3', video: true }]} />,
+    );
+
+    // 2.Act
+    fireEvent.error(container.querySelector('video')!);
+
+    // 3.Assert
+    expect(container.querySelector('video')?.getAttribute('src')).toContain('/cars/1/pictures/3');
   });
 
   it('testPublicItemsStayAPlainImage', () => {

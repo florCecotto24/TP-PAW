@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../../i18n';
-import { sessionClient } from '../../../session/sessionStore';
+import { sessionClient, useSessionStore } from '../../../session/sessionStore';
 import CarDetailGalleryModal from './CarDetailGalleryModal';
 
 vi.mock('../../../session/sessionStore', async (importOriginal) => {
@@ -27,6 +27,7 @@ describe('CarDetailGalleryModal', () => {
 
   afterEach(() => {
     cleanup();
+    useSessionStore.setState({ status: 'anonymous' });
   });
 
   it('testShowsTheRequestedPhotoIndexWhenOpened', () => {
@@ -46,6 +47,29 @@ describe('CarDetailGalleryModal', () => {
     expect(screen.getByAltText('Photo 3 of Toyota Corolla')).toHaveAttribute(
       'src',
       '/api/cars/1/pictures/3',
+    );
+  });
+
+  it('testAPhotoTheApiRefusesToAPlainLinkIsFetchedWithTheSession', async () => {
+    // 1.Arrange
+    useSessionStore.setState({ status: 'authenticated' });
+    render(
+      <CarDetailGalleryModal
+        open
+        activeIndex={0}
+        onSelectIndex={vi.fn()}
+        onClose={vi.fn()}
+        mediaItems={[{ url: '/cars/1/pictures/2' }]}
+        vehicleLabel="Toyota Corolla"
+      />,
+    );
+
+    // 2.Act
+    fireEvent.error(screen.getByAltText('Photo 1 of Toyota Corolla'));
+
+    // 3.Assert
+    await waitFor(() =>
+      expect(screen.getByAltText('Photo 1 of Toyota Corolla')).toHaveAttribute('src', 'blob:original'),
     );
   });
 
