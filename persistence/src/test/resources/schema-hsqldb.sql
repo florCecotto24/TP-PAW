@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS reservations (
     car_id BIGINT NOT NULL,
     start_date TIMESTAMP WITH TIME ZONE NOT NULL,
     end_date TIMESTAMP WITH TIME ZONE NOT NULL,
-    status VARCHAR(60) NOT NULL CHECK (status IN ('pending', 'accepted', 'started', 'cancelled', 'cancelled_by_rider', 'cancelled_by_owner', 'cancelled_due_to_missing_payment_proof', 'finished')),
+    status VARCHAR(60) NOT NULL CHECK (status IN ('pending', 'accepted', 'started', 'cancelled', 'cancelled_by_rider', 'cancelled_by_owner', 'cancelled_by_admin', 'cancelled_due_to_missing_payment_proof', 'finished')),
     total_price DECIMAL(10, 2) NOT NULL DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL,

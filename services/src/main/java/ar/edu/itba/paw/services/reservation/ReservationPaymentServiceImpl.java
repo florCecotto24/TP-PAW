@@ -250,11 +250,7 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
         userService.getUserByIdForUpdate(ownerUserId);
         final Reservation r = reservationService.getOwnerReservationById(ownerUserId, reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
-        if (r.getStatus() != Reservation.Status.CANCELLED_BY_OWNER
-                && r.getStatus() != Reservation.Status.CANCELLED_BY_RIDER) {
-            throw new ReservationConflictException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
-        }
-        if (!r.isPaymentRefundRequired()) {
+        if (!r.getStatus().mayOweRefund() || !r.isPaymentRefundRequired()) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
         }
         final OffsetDateTime now = OffsetDateTime.now(clock);

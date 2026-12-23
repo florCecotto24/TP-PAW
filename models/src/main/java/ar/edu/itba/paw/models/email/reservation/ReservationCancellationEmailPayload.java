@@ -14,13 +14,11 @@ public final class ReservationCancellationEmailPayload {
 
     private final ReservationMailPayload mail;
     private final Reservation.Status cancellationStatus;
-    private final boolean cancelledByAdmin;
     private final boolean notifyOwnerCancellation;
 
     private ReservationCancellationEmailPayload(final Builder builder) {
         this.mail = Objects.requireNonNull(builder.mail, "mail");
         this.cancellationStatus = Objects.requireNonNull(builder.cancellationStatus, "cancellationStatus");
-        this.cancelledByAdmin = builder.cancelledByAdmin;
         this.notifyOwnerCancellation = builder.notifyOwnerCancellation;
     }
 
@@ -36,11 +34,6 @@ public final class ReservationCancellationEmailPayload {
         return cancellationStatus;
     }
 
-    /** An admin paused the car: neither the rider nor the owner asked for the cancellation. */
-    public boolean isCancelledByAdmin() {
-        return cancelledByAdmin;
-    }
-
     public boolean isNotifyOwnerCancellation() {
         return notifyOwnerCancellation;
     }
@@ -48,7 +41,6 @@ public final class ReservationCancellationEmailPayload {
     public static final class Builder {
         private ReservationMailPayload mail;
         private Reservation.Status cancellationStatus;
-        private boolean cancelledByAdmin;
         private boolean notifyOwnerCancellation = true;
 
         private Builder() {
@@ -61,11 +53,6 @@ public final class ReservationCancellationEmailPayload {
 
         public Builder cancellationStatus(final Reservation.Status value) {
             this.cancellationStatus = value;
-            return this;
-        }
-
-        public Builder cancelledByAdmin(final boolean value) {
-            this.cancelledByAdmin = value;
             return this;
         }
 

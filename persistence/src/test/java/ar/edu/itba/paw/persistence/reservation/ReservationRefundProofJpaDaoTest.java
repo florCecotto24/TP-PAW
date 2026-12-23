@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -41,6 +42,21 @@ class ReservationRefundProofJpaDaoTest extends ReservationDaoTestSupport {
         Assertions.assertFalse(ids.contains(futureDeadlineId));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"cancelled_by_rider", "cancelled_by_owner", "cancelled_by_admin"})
+    void testFindReservationsWithOverdueRefundProofFindsWhoeverCancelled(final String status) {
+        // 1. Arrange
+        final long reservationId = insertReservation(
+                status, true, null, OffsetDateTime.parse("2026-05-30T00:00:00Z"));
+
+        // 2. Act
+        final List<Reservation> overdue =
+                refundProofDao.findReservationsWithOverdueRefundProof(OffsetDateTime.parse("2026-06-01T12:00:00Z"));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(reservationId), overdue.stream().map(Reservation::getId).toList());
+    }
+
     @Test
     void testFindReservationsWithOverdueRefundProofExcludesNonCancelledStatuses() {
         // 1. Arrange — a 'finished' reservation with overdue deadline must not surface.
@@ -64,6 +80,8 @@ class ReservationRefundProofJpaDaoTest extends ReservationDaoTestSupport {
                 OffsetDateTime.parse("2026-05-30T00:00:00Z"));
         insertReservation("cancelled_by_rider", true, null,
                 OffsetDateTime.parse("2026-05-31T00:00:00Z"));
+        insertReservation("cancelled_by_admin", true, null,
+                OffsetDateTime.parse("2026-05-31T00:00:00Z"));
         insertReservation("cancelled_by_owner", true, insertStoredFile("ok.pdf"),
                 OffsetDateTime.parse("2026-05-30T00:00:00Z"));
         insertReservation("cancelled_by_owner", true, null,
@@ -72,8 +90,8 @@ class ReservationRefundProofJpaDaoTest extends ReservationDaoTestSupport {
         // 2. Act
         final long count = refundProofDao.countOverdueRefundProofsForOwner(ownerId, now);
 
-        // 3. Assert — two past-deadline + receipt-less + refund-required rows.
-        Assertions.assertEquals(2L, count);
+        // 3. Assert — three past-deadline + receipt-less + refund-required rows.
+        Assertions.assertEquals(3L, count);
     }
 
     @ParameterizedTest
@@ -93,11 +111,12 @@ class ReservationRefundProofJpaDaoTest extends ReservationDaoTestSupport {
         Assertions.assertEquals(listed, owners.contains(ownerId));
     }
 
-    @Test
-    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofSkipsAnOwnerWhoStillOwesOne() {
+    @ParameterizedTest
+    @ValueSource(strings = {"cancelled_by_rider", "cancelled_by_owner", "cancelled_by_admin"})
+    void testFindRefundOverdueBlockedOwnerIdsWithoutOverdueProofSkipsAnOwnerWhoStillOwesOne(final String status) {
         // 1.Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
-        insertReservation("cancelled_by_owner", true, null,
+        insertReservation(status, true, null,
                 OffsetDateTime.parse("2026-05-30T00:00:00Z"));
         blockOwner("REFUND_OVERDUE");
 

@@ -29,8 +29,10 @@ final class CarQueries {
     static final String KIND_OFFERED = enumDbValue(CarAvailability.Kind.OFFERED);
     static final String ACTIVE_RESERVATION_STATUS_CSV = quotedEnumCsv(
             Reservation.Status.PENDING, Reservation.Status.ACCEPTED, Reservation.Status.STARTED);
-    static final String CANCELLED_BY_PARTICIPANT_STATUS_CSV = quotedEnumCsv(
-            Reservation.Status.CANCELLED_BY_OWNER, Reservation.Status.CANCELLED_BY_RIDER);
+    static final String REFUND_ELIGIBLE_CANCELLED_STATUS_CSV = quotedEnumCsv(
+            Arrays.stream(Reservation.Status.values())
+                    .filter(Reservation.Status::mayOweRefund)
+                    .toArray(Reservation.Status[]::new));
     static String enumDbValue(final Enum<?> value) {
         return value.name().toLowerCase(Locale.ROOT);
     }

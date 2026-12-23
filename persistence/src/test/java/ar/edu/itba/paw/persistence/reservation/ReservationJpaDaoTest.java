@@ -349,7 +349,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     }
 
     @Test
-    void testApplyAdminCarPauseCancellationMarksAcceptedAsCancelledByOwner() {
+    void testApplyAdminCarPauseCancellationMarksAcceptedAsCancelledByAdmin() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
         final long receiptId = insertStoredFile("paid.pdf");
@@ -369,7 +369,7 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         // 3. Assert
         Assertions.assertEquals(1, updated);
         Assertions.assertEquals(
-                "cancelled_by_owner",
+                "cancelled_by_admin",
                 jdbcTemplate.queryForObject(
                         "SELECT status FROM reservations WHERE id = ?", String.class, reservationId));
         Assertions.assertEquals(
@@ -378,6 +378,23 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
                         "SELECT payment_refund_required FROM reservations WHERE id = ?",
                         Boolean.class,
                         reservationId));
+    }
+
+    @Test
+    void testApplyAdminCarPauseCancellationMarksAnUnpaidPendingAsCancelledByAdmin() {
+        // 1. Arrange
+        final long reservationId = insertReservation("pending", false, null, null);
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+        em.flush();
+
+        // 3. Assert — nothing was paid: no refund
+        Assertions.assertEquals(
+                List.of("cancelled_by_admin", Boolean.FALSE),
+                jdbcTemplate.queryForObject(
+                        "SELECT status, payment_refund_required FROM reservations WHERE id = ?",
+                        (rs, i) -> List.of(rs.getString(1), rs.getBoolean(2)), reservationId));
     }
 
     @Test
@@ -479,7 +496,8 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     @ParameterizedTest
     @CsvSource({
         "pending, true", "accepted, true", "started, true",
-        "finished, false", "cancelled_by_rider, false", "cancelled_by_owner, false"
+        "finished, false", "cancelled_by_rider, false", "cancelled_by_owner, false",
+        "cancelled_by_admin, false"
     })
     void testHasActiveOverlapByCarCountsOnlyTheReservationsThatHoldTheCar(
             final String status, final boolean expected) {
@@ -996,6 +1014,10 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         "owner, finished,           false, false, false",
         "rider, cancelled_by_owner, true,  false, true",
         "owner, cancelled_by_owner, true,  false, true",
+        "rider, cancelled_by_admin, true,  false, true",
+        "owner, cancelled_by_admin, true,  false, true",
+        "owner, cancelled_by_admin, true,  true,  false",
+        "owner, cancelled_by_admin, false, false, false",
         "rider, cancelled_by_rider, true,  true,  false",
         "owner, cancelled_by_rider, true,  true,  false"
     })
