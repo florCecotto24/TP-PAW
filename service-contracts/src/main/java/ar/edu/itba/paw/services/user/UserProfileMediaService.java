@@ -8,11 +8,8 @@ import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 
 /**
- * Profile-picture and KYC-document writes/reads, extracted from {@link UserService} so the
- * latter stays focused on identity / auth / preference data.
- *
- * The corresponding methods are kept on {@link UserService} (back-compat) and delegate
- * here. New callers SHOULD depend on this contract directly.
+ * Writes and reads of the profile picture and the KYC documents. {@link UserService} exposes the same
+ * operations and delegates here.
  */
 public interface UserProfileMediaService {
 
@@ -29,12 +26,12 @@ public interface UserProfileMediaService {
     /** See {@link UserService#clearProfileDocument(long, UserDocumentType)}. */
     void clearProfileDocument(long userId, UserDocumentType documentType);
 
-    /** See {@link UserService#findProfileDocument(long, UserDocumentType)}. */
+    /** The file of the user's document slot; empty when the user does not exist or the slot has none. */
     Optional<StoredFile> findProfileDocument(long userId, UserDocumentType documentType);
 
     /**
-     * Same scoping as {@link #findProfileDocument} but returns a detached
-     * {@link BinaryContent} value object so download endpoints don't leak the JPA entity.
+     * The user's document of that type, detached from the JPA entity for the download endpoints; empty when the
+     * user does not exist or the slot has no file.
      */
     Optional<BinaryContent> findProfileDocumentContent(long userId, UserDocumentType documentType);
 }

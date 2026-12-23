@@ -31,9 +31,8 @@ import ar.edu.itba.paw.services.reservation.ReservationService;
  * Read-side service that materialises bookable-day calendars and pricing aggregates from the
  * underlying {@code car_availability} rows.
  *
- * Extracted from {@code CarAvailabilityServiceImpl} so each service stays focused: this one
- * owns "given existing rows + blocking reservations, what does the rider/owner see?", whereas
- * the original service keeps the persistence + mutation + publish-flow validations.
+ * It answers "given existing rows + blocking reservations, what does the rider/owner see?";
+ * {@code CarAvailabilityServiceImpl} owns the persistence + mutation + publish-flow validations.
  */
 @Service
 public class CarAvailabilityCalendarServiceImpl implements CarAvailabilityCalendarService {

@@ -2,11 +2,7 @@ package ar.edu.itba.paw.exception.user;
 
 import ar.edu.itba.paw.exception.MessageKeys;
 
-/**
- * Raised when an operation needs the user's CBU but none is stored on the profile. Part of the
- * {@code RydenException} family so the message resolves through the i18n exception bundle instead
- * of a hardcoded English string.
- */
+/** Raised when an operation needs the user's CBU but none is stored on the profile. */
 public final class CBUNotFoundException extends UserException {
 
     private final long userId;

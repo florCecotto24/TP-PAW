@@ -10,9 +10,7 @@ import ar.edu.itba.paw.policy.MoneyFormatPolicy;
 
 /**
  * Formats monetary amounts with a single currency, fraction precision and grouping locale resolved
- * at boot from {@link MoneyFormatPolicy} (driven by {@code app.money.*} properties). Replaces the
- * legacy {@code ArsMoneyFormat} static utility so the currency code and grouping locale are no
- * longer hardcoded inside model / service code.
+ * at boot from {@link MoneyFormatPolicy} (driven by {@code app.money.*} properties).
  */
 @Component
 public final class MoneyFormat {

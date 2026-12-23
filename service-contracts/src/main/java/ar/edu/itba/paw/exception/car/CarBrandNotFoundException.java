@@ -4,9 +4,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 
 /**
- * Raised when an admin operation targets a brand id that no longer exists. Replaces the previous
- * {@link IllegalArgumentException} thrown from the validate / reject brand flows so the controller
- * can map this case to a flash error or 404 without sniffing exception messages.
+ * Raised when an operation names a brand id that does not exist, or one the caller may not see yet.
  */
 public final class CarBrandNotFoundException extends RydenException {
 

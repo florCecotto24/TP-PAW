@@ -4,8 +4,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 
 /**
- * Raised when an admin operation targets a model id that no longer exists. Replaces the previous
- * {@link IllegalArgumentException} thrown from the validate / reject model flows.
+ * Raised when an operation names a model id that does not exist, or one the caller may not see yet.
  */
 public final class CarModelNotFoundException extends RydenException {
 

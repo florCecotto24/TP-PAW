@@ -36,9 +36,7 @@ import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.util.format.MoneyFormat;
 
 /**
- * Builds and dispatches every reservation-related email. Centralising this here keeps the
- * individual reservation services (workflow, payment, scheduler) under the project's
- * per-file size budget and makes the email side of the lifecycle easier to scan in one place.
+ * Builds and dispatches every reservation-related email, for the workflow, payment and scheduler services.
  *
  * Each public method swallows {@link RuntimeException} from the mail layer so a transient
  * mail failure never aborts the surrounding transaction. Interactive flows inject

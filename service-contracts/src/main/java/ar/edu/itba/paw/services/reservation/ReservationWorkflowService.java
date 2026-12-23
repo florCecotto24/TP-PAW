@@ -17,8 +17,7 @@ import ar.edu.itba.paw.models.domain.reservation.ReservationParticipantRole;
 public interface ReservationWorkflowService {
 
     /**
-     * Rider reservation from the web form: validate {@code riderId}, car/dates/availability,
-     * then create the reservation.
+     * Creates a rider's reservation once {@code riderId}, the car, the dates and the availability are valid.
      *
      * @throws ar.edu.itba.paw.exception.reservation.RiderReservationException for invalid dates or
      *         times (message key in {@link ar.edu.itba.paw.exception.MessageKeys})

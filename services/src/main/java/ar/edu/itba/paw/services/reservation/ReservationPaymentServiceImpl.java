@@ -39,10 +39,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * Money side of the reservation lifecycle: rider payment receipt uploads, owner refund
  * receipt uploads, the reminder jobs that chase missing receipts, the sweep that cancels
  * reservations whose payment-proof deadline lapsed, and the refund-overdue sweep that blocks
- * owners. Emails come from {@link ReservationMailComposer}.
- *
- * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
+ * owners. Emails come from {@link ReservationMailComposer}. Rows are read and written through
+ * {@link ReservationService}, the only owner of {@code ReservationDao}.
  */
 @Service
 public class ReservationPaymentServiceImpl implements ReservationPaymentService {

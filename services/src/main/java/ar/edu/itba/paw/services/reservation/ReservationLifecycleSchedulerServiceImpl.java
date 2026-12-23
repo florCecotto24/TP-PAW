@@ -35,11 +35,8 @@ import ar.edu.itba.paw.util.ReservationMailComposer;
 /**
  * Scheduled lifecycle jobs (return reminders, return checkout notifications, rider review
  * invitations, automatic review-skipping) plus per-car analytics consumed by the owner car
- * detail dashboard. Kept apart from the rider-facing workflow so each file stays focused and
- * within the project's size budget.
- *
- * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
+ * detail dashboard. Rows are read and written through {@link ReservationService}, the only owner of
+ * {@code ReservationDao}.
  */
 @Service
 public class ReservationLifecycleSchedulerServiceImpl implements ReservationLifecycleSchedulerService {

@@ -4,9 +4,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 
 /**
  * Raised when an administrator tries to admin-pause a listing whose owner is itself an
- * administrator. Replaces the previous {@link IllegalArgumentException}; admin-vs-admin moderation
- * is intentionally a separate (manual) operation so this case is reported as a domain rule
- * violation rather than a programmer error.
+ * administrator.
  */
 public final class AdminCannotPauseAdminCarException extends AdminException {
 

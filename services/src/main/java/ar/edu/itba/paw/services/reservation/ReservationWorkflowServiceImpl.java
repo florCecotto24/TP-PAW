@@ -47,10 +47,8 @@ import ar.edu.itba.paw.services.user.UserService;
  * and the owner "car returned" toggle. All validation and pricing math is delegated to
  * {@link ReservationPricingService}; emails to
  * {@link ReservationMailComposer}; the refund-obligation email that follows a confirmed
- * cancellation to {@link ReservationPaymentService}.
- *
- * Architectural rule: this service no longer touches {@code ReservationDao} — row reads
- * and mutations are funneled through {@link ReservationService} (the sole DAO owner).
+ * cancellation to {@link ReservationPaymentService}. Rows are read and written through
+ * {@link ReservationService}, the only owner of {@code ReservationDao}.
  */
 @Service
 public class ReservationWorkflowServiceImpl implements ReservationWorkflowService {

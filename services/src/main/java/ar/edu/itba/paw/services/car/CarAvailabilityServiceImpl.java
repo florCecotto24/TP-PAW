@@ -59,8 +59,7 @@ import ar.edu.itba.paw.services.user.UserService;
  * publish-flow validations (rider lead, wall calendar, minimum rental days).
  *
  * The bookable-day calendar derivations + per-car pricing aggregates live in
- * {@link CarAvailabilityCalendarServiceImpl}; the corresponding methods are kept on this
- * service's interface (back-compat) and delegated through.
+ * {@link CarAvailabilityCalendarServiceImpl}; this service's interface also exposes them and delegates there.
  */
 @Service
 public class CarAvailabilityServiceImpl implements CarAvailabilityService {

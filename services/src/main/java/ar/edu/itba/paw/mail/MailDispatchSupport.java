@@ -88,8 +88,7 @@ public final class MailDispatchSupport {
     /**
      * Sends an HTML email with the embedded {@code logo} CID image. Wraps any underlying
      * {@link MessagingException} or {@link MailException} into {@link EmailMessagingException} so the caller's
-     * {@link #runMail(MailAction)} block can detect the failure (it was previously swallowed
-     * here, which made wrong-headers / missing-logo failures invisible at the calling layer).
+     * {@link #runMail(MailAction)} block can detect the failure.
      * Addresses in the reserved {@code .invalid} domain (deleted accounts) are skipped without error.
      *
      * @throws EmailMessagingException when JavaMail cannot assemble or dispatch the message

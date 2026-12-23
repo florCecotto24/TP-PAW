@@ -13,8 +13,8 @@ import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
 
 /**
- * Reads {@code app.listing.max-availability-forward-wall-days} (or the legacy
- * {@code app.listing.max-availability-total-days}) to back {@link CarAvailabilityPolicy}.
+ * Backs {@link CarAvailabilityPolicy} with {@code app.listing.max-availability-forward-wall-days} or, when it is
+ * not set, with {@code app.listing.max-availability-total-days}.
  */
 @Component
 public final class CarAvailabilityPolicyImpl implements CarAvailabilityPolicy {

@@ -4,16 +4,8 @@ package ar.edu.itba.paw.services.car;
 import ar.edu.itba.paw.dto.PublishCarRequest;
 import ar.edu.itba.paw.models.dto.car.CarWithCover;
 
-import ar.edu.itba.paw.services.user.AdminService;
 /**
- * Orchestrates the "publish car" submit. Encapsulates the decision the controller used to
- * make on its own ("admin auto-validates catalog entry / non-admin gets a pending car /
- * existing catalog entry just publishes") and the brand/model catalog resolution.
- *
- * Lives at the service layer because the decision is application-level orchestration of
- * {@link CarBrandService}, {@link CarModelService}, {@link AdminService} and
- * {@link CarService}. The controller is left with the parts that are genuinely web-only:
- * form binding, session stashes, gallery / insurance validation, and view selection.
+ * Publishes a car: resolves its brand and model in the catalog, then creates the car with {@link CarService}.
  */
 public interface CarPublishingService {
 
