@@ -375,6 +375,20 @@ public class Reservation {
         return car.getId();
     }
 
+    public boolean isRider(final long userId) {
+        return getRiderId() == userId;
+    }
+
+    /** Whether {@code userId} owns the reserved car. Navigates the car, so it has to be loaded. */
+    public boolean isOwner(final long userId) {
+        return car.isOwnedBy(userId);
+    }
+
+    /** Its rider or the owner of its car: the only users who take part in a reservation. */
+    public boolean isParticipant(final long userId) {
+        return isRider(userId) || isOwner(userId);
+    }
+
     public OffsetDateTime getStartDate() {
         return startDate;
     }

@@ -152,7 +152,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
             final byte[] data) {
         validateReceiptUpload(originalFilename, contentType, data, MessageKeys.RESERVATION_PAYMENT_RECEIPT_INVALID,
                 MessageKeys.RESERVATION_PAYMENT_RECEIPT_TOO_LARGE);
-        final Reservation r = reservationService.getRiderReservationById(riderId, reservationId)
+        final Reservation r = reservationService.findReservationReusingLoaded(reservationId)
+                .filter(reservation -> reservation.isRider(riderId))
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         final OffsetDateTime now = OffsetDateTime.now(clock);
         if (r.getPaymentProofDeadlineAt().isPresent() && now.isAfter(r.getPaymentProofDeadlineAt().get())) {
@@ -248,7 +249,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
                 MessageKeys.RESERVATION_REFUND_RECEIPT_TOO_LARGE);
         // Before the file insert, which share-locks the owner: two uploads upgrading that lock would deadlock.
         userService.getUserByIdForUpdate(ownerUserId);
-        final Reservation r = reservationService.getOwnerReservationById(ownerUserId, reservationId)
+        final Reservation r = reservationService.findReservationReusingLoaded(reservationId)
+                .filter(reservation -> reservation.isOwner(ownerUserId))
                 .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND));
         if (!r.getStatus().mayOweRefund() || !r.isPaymentRefundRequired()) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_REFUND_RECEIPT_CONFLICT);
@@ -312,8 +314,8 @@ public class ReservationPaymentServiceImpl implements ReservationPaymentService 
     }
 
     private Optional<Reservation> findReservationForParticipant(final long userId, final long reservationId) {
-        final Optional<Reservation> asRider = reservationService.getRiderReservationById(userId, reservationId);
-        return asRider.isPresent() ? asRider : reservationService.getOwnerReservationById(userId, reservationId);
+        return reservationService.findReservationReusingLoaded(reservationId)
+                .filter(reservation -> reservation.isParticipant(userId));
     }
 
     private void validateReceiptUpload(

@@ -104,6 +104,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Reservation> findReservationReusingLoaded(final long id) {
+        return reservationDao.findReservationReusingLoaded(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Reservation> getRiderReservationById(final long riderId, final long reservationId) {
         // Rider-scope filter applied here (DAO has no rider-scoped variant).
         return reservationDao.getReservationById(reservationId)

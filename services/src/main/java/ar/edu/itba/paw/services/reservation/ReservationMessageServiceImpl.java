@@ -204,7 +204,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     @Transactional(readOnly = true)
     public List<ReservationMessageDto> getAdminChatMessages(
             final long reservationId, final int page, final int pageSize) {
-        requireReservationExists(reservationId);
+        requireReservation(reservationId);
         return reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, page, pageSize)
                 .stream()
                 .map(this::toDto)
@@ -215,7 +215,7 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     @Transactional(readOnly = true)
     public List<ReservationMessageDto> findMessagesAfter(
             final long reservationId, final long afterMessageId, final int limit) {
-        requireReservationExists(reservationId);
+        requireReservation(reservationId);
         final int safeLimit = limit > 0 ? limit : chatPolicy.getHistoryPageSize();
         return reservationMessageDao
                 .findProjectedByReservationIdAfterIdOrderByCreatedAtAsc(
@@ -445,28 +445,18 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     }
 
     private void requireChatOpenForParticipant(final long userId, final long reservationId) {
-        final Optional<Reservation> reservation = findParticipantReservation(userId, reservationId);
-        if (reservation.isEmpty()) {
-            requireReservationExists(reservationId);
+        final Reservation reservation = requireReservation(reservationId);
+        if (!reservation.isParticipant(userId)) {
             throw ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT);
         }
-        if (!isChatAvailable(reservation.get())) {
+        if (!isChatAvailable(reservation)) {
             throw new ReservationConflictException(MessageKeys.RESERVATION_CHAT_NOT_AVAILABLE);
         }
     }
 
-    private void requireReservationExists(final long reservationId) {
-        if (reservationService.getReservationById(reservationId).isEmpty()) {
-            throw new ReservationNotFoundException(MessageKeys.RESERVATION_NOT_FOUND);
-        }
-    }
-
-    private Optional<Reservation> findParticipantReservation(final long viewerUserId, final long reservationId) {
-        final Optional<Reservation> asRider = reservationService.getRiderReservationById(viewerUserId, reservationId);
-        if (asRider.isPresent()) {
-            return asRider;
-        }
-        return reservationService.getOwnerReservationById(viewerUserId, reservationId);
+    private Reservation requireReservation(final long reservationId) {
+        return reservationService.findReservationReusingLoaded(reservationId)
+                .orElseThrow(() -> new ReservationNotFoundException(MessageKeys.RESERVATION_NOT_FOUND));
     }
 
     private ReservationMessageDto toDto(final ReservationMessage message) {

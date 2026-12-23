@@ -29,6 +29,13 @@ public interface ReservationService {
      */
     Optional<Reservation> getReservationById(long id);
 
+    /**
+     * As {@link #getReservationById}, but the reservation this request already loaded is returned without another
+     * query. For the checks a request repeats (access, chat, receipts); mail sent after the transaction closes
+     * uses {@link #getReservationById}.
+     */
+    Optional<Reservation> findReservationReusingLoaded(long id);
+
     /** Reservation row only if {@code riderId} is the rider on that reservation. */
     Optional<Reservation> getRiderReservationById(long riderId, long reservationId);
 

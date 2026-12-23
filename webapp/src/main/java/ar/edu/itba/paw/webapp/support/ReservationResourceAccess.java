@@ -39,19 +39,23 @@ public final class ReservationResourceAccess {
     /** As {@link #canViewReservation}, but without the admin: only its rider or its owner act on a reservation. */
     public boolean takesPart(final long reservationId, final RydenUserDetails viewer) {
         return viewer != null
-                && (isRider(reservationId, viewer)
-                        || isOwner(reservationId, viewer)
-                        || reservationService.getReservationById(reservationId).isEmpty());
+                && reservationService.findReservationReusingLoaded(reservationId)
+                        .map(reservation -> reservation.isParticipant(viewer.getUserId()))
+                        .orElse(true);
     }
 
     public boolean isRider(final long reservationId, final RydenUserDetails viewer) {
         return viewer != null
-                && reservationService.getRiderReservationById(viewer.getUserId(), reservationId).isPresent();
+                && reservationService.findReservationReusingLoaded(reservationId)
+                        .filter(reservation -> reservation.isRider(viewer.getUserId()))
+                        .isPresent();
     }
 
     public boolean isOwner(final long reservationId, final RydenUserDetails viewer) {
         return viewer != null
-                && reservationService.getOwnerReservationById(viewer.getUserId(), reservationId).isPresent();
+                && reservationService.findReservationReusingLoaded(reservationId)
+                        .filter(reservation -> reservation.isOwner(viewer.getUserId()))
+                        .isPresent();
     }
 
     public boolean isSelfOrAdmin(final long userId, final RydenUserDetails viewer) {

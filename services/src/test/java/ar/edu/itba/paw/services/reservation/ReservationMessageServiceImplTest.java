@@ -23,7 +23,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.env.Environment;
 
 import ar.edu.itba.paw.exception.MessageKeys;
+import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.reservation.ReservationMessage;
@@ -53,6 +55,7 @@ class ReservationMessageServiceImplTest {
 
     private static final long OWNER_ID = 10L;
     private static final long RIDER_ID = 20L;
+    private static final long STRANGER_ID = 25L;
     private static final long RESERVATION_ID = 30L;
     private static final long CAR_ID = 40L;
     private static final long STORED_FILE_ID = 99L;
@@ -131,9 +134,9 @@ class ReservationMessageServiceImplTest {
                 .build();
     }
 
-    /** The rider of an accepted reservation is the participant. */
+    /** An accepted reservation, whose chat is open for its rider and its owner. */
     private void stubParticipant() {
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(reservation(Reservation.Status.ACCEPTED)));
     }
 
@@ -201,6 +204,45 @@ class ReservationMessageServiceImplTest {
     }
 
     @Test
+    void testTheOwnerOfTheCarReadsTheChat() {
+        // 1.Arrange
+        stubParticipant();
+        Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 0, 50))
+                .thenReturn(List.of());
+        Mockito.when(reservationMessageDao.countByReservationId(RESERVATION_ID)).thenReturn(4L);
+
+        // 2.Act
+        final Page<ReservationMessageDto> page = service.getMessagesForParticipant(OWNER_ID, RESERVATION_ID, 0, 50);
+
+        // 3.Assert
+        Assertions.assertEquals(4L, page.getTotalItems());
+    }
+
+    @Test
+    void testAStrangerCannotReadTheChat() {
+        // 1.Arrange
+        stubParticipant();
+
+        // 2.Act / 3.Assert
+        final ReservationAccessDeniedException ex = Assertions.assertThrows(
+                ReservationAccessDeniedException.class,
+                () -> service.getMessagesForParticipant(STRANGER_ID, RESERVATION_ID, 0, 50));
+        Assertions.assertEquals(MessageKeys.RESERVATION_CHAT_NOT_PARTICIPANT, ex.getMessageCode());
+    }
+
+    @Test
+    void testTheChatOfAMissingReservationIsNotFound() {
+        // 1.Arrange
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        final ReservationNotFoundException ex = Assertions.assertThrows(
+                ReservationNotFoundException.class,
+                () -> service.getMessagesForParticipant(RIDER_ID, RESERVATION_ID, 0, 50));
+        Assertions.assertEquals(MessageKeys.RESERVATION_NOT_FOUND, ex.getMessageCode());
+    }
+
+    @Test
     void testGetMessagesForParticipantIsEmptyPastTheLastPage() {
         // 1.Arrange
         stubParticipant();
@@ -224,7 +266,7 @@ class ReservationMessageServiceImplTest {
                 1L, RESERVATION_ID, RIDER_ID,
                 "Hello", OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), false,
                 null, null, null, null);
-        Mockito.when(reservationService.getReservationById(RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(reservation(Reservation.Status.ACCEPTED)));
         Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 0, 50))
                 .thenReturn(List.of(fromRider));

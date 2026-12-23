@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.persistence.EntityGraph;
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
+import javax.persistence.Subgraph;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -296,6 +298,16 @@ public class ReservationJpaDao implements ReservationDao {
                         Reservation.class)
                 .setParameter("id", id)
                 .getResultList().stream().findAny();
+    }
+
+    @Override
+    public Optional<Reservation> findReservationReusingLoaded(final long id) {
+        final EntityGraph<Reservation> graph = em.createEntityGraph(Reservation.class);
+        graph.addAttributeNodes("rider");
+        final Subgraph<Car> car = graph.addSubgraph("car");
+        car.addAttributeNodes("owner");
+        car.addSubgraph("carModel").addAttributeNodes("brand");
+        return Optional.ofNullable(em.find(Reservation.class, id, Map.of("javax.persistence.loadgraph", graph)));
     }
 
     @Override

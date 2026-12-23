@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,7 +22,9 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
@@ -33,9 +37,6 @@ class ReservationResourceAccessTest {
 
     @Mock
     private ReservationService reservationService;
-
-    @Mock
-    private Reservation reservation;
 
     private ReservationResourceAccess access;
     private RydenUserDetails rider;
@@ -65,9 +66,7 @@ class ReservationResourceAccessTest {
     @Test
     void testStrangerCannotViewReservation() {
         // 1.Arrange
-        when(reservationService.getRiderReservationById(99L, 5L)).thenReturn(Optional.empty());
-        when(reservationService.getOwnerReservationById(99L, 5L)).thenReturn(Optional.empty());
-        when(reservationService.getReservationById(5L)).thenReturn(Optional.of(reservation));
+        when(reservationService.findReservationReusingLoaded(5L)).thenReturn(Optional.of(reservation()));
 
         // 2.Act / 3.Assert
         assertFalse(access.canViewReservation(5L, stranger));
@@ -76,9 +75,7 @@ class ReservationResourceAccessTest {
     @Test
     void testAMissingReservationPassesSoTheResourceAnswersNotFound() {
         // 1.Arrange
-        when(reservationService.getRiderReservationById(99L, 6L)).thenReturn(Optional.empty());
-        when(reservationService.getOwnerReservationById(99L, 6L)).thenReturn(Optional.empty());
-        when(reservationService.getReservationById(6L)).thenReturn(Optional.empty());
+        when(reservationService.findReservationReusingLoaded(6L)).thenReturn(Optional.empty());
 
         // 2.Act / 3.Assert
         assertTrue(access.canViewReservation(6L, stranger));
@@ -87,7 +84,7 @@ class ReservationResourceAccessTest {
     @Test
     void testRiderCanViewReservation() {
         // 1.Arrange
-        when(reservationService.getRiderReservationById(11L, 5L)).thenReturn(Optional.of(reservation));
+        when(reservationService.findReservationReusingLoaded(5L)).thenReturn(Optional.of(reservation()));
 
         // 2.Act / 3.Assert
         assertTrue(access.canViewReservation(5L, rider));
@@ -96,7 +93,7 @@ class ReservationResourceAccessTest {
     @Test
     void testTheRiderOfAReservationIsItsRider() {
         // 1.Arrange
-        when(reservationService.getRiderReservationById(11L, 5L)).thenReturn(Optional.of(reservation));
+        when(reservationService.findReservationReusingLoaded(5L)).thenReturn(Optional.of(reservation()));
 
         // 2.Act / 3.Assert
         assertTrue(access.isRider(5L, rider));
@@ -105,8 +102,7 @@ class ReservationResourceAccessTest {
     @Test
     void testOwnerCanViewReservation() {
         // 1.Arrange
-        when(reservationService.getRiderReservationById(22L, 5L)).thenReturn(Optional.empty());
-        when(reservationService.getOwnerReservationById(22L, 5L)).thenReturn(Optional.of(reservation));
+        when(reservationService.findReservationReusingLoaded(5L)).thenReturn(Optional.of(reservation()));
 
         // 2.Act / 3.Assert
         assertTrue(access.canViewReservation(5L, owner));
@@ -115,10 +111,28 @@ class ReservationResourceAccessTest {
     @Test
     void testTheOwnerOfTheCarIsTheOwnerOfTheReservation() {
         // 1.Arrange
-        when(reservationService.getOwnerReservationById(22L, 5L)).thenReturn(Optional.of(reservation));
+        when(reservationService.findReservationReusingLoaded(5L)).thenReturn(Optional.of(reservation()));
 
         // 2.Act / 3.Assert
         assertTrue(access.isOwner(5L, owner));
+    }
+
+    @Test
+    void testTheOwnerOfTheCarIsNotTheRider() {
+        // 1.Arrange
+        when(reservationService.findReservationReusingLoaded(5L)).thenReturn(Optional.of(reservation()));
+
+        // 2.Act / 3.Assert
+        assertFalse(access.isRider(5L, owner));
+    }
+
+    @Test
+    void testTheRiderIsNotTheOwnerOfTheCar() {
+        // 1.Arrange
+        when(reservationService.findReservationReusingLoaded(5L)).thenReturn(Optional.of(reservation()));
+
+        // 2.Act / 3.Assert
+        assertFalse(access.isOwner(5L, rider));
     }
 
     @Test
@@ -166,6 +180,20 @@ class ReservationResourceAccessTest {
 
         // 2.Act / 3.Assert
         assertTrue(access.canListReservations(null, null, stranger));
+    }
+
+    /** The reservation of {@code rider} for the car of {@code owner}. */
+    private static Reservation reservation() {
+        final OffsetDateTime start = OffsetDateTime.parse("2026-04-01T10:00:00Z");
+        return Reservation.builder()
+                .id(5L)
+                .rider(User.identities(11L, "r@example.com", "R", "Rider"))
+                .car(Car.builder()
+                        .id(40L).owner(User.identities(22L, "o@example.com", "O", "Owner")).plate("AB123CD")
+                        .powertrain(Car.Powertrain.GASOLINE).transmission(Car.Transmission.MANUAL).build())
+                .startDate(start).endDate(start.plusDays(2)).status(Reservation.Status.ACCEPTED)
+                .createdAt(start).updatedAt(start).totalPrice(BigDecimal.TEN)
+                .build();
     }
 
     private static RydenUserDetails viewer(final long userId) {

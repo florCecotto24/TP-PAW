@@ -97,6 +97,13 @@ public interface ReservationDao {
      */
     Optional<Reservation> getReservationById(long id);
 
+    /**
+     * The reservation already in the persistence context, without a query; otherwise reads it with the same
+     * associations as {@link #getReservationById}. A copy loaded earlier keeps the associations it came with, so
+     * a caller that navigates them after the session closes uses {@link #getReservationById}.
+     */
+    Optional<Reservation> findReservationReusingLoaded(long id);
+
     Optional<Reservation> getOwnerReservationById(long ownerId, long reservationId);
 
     /**

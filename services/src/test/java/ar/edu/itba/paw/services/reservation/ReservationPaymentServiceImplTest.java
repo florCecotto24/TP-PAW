@@ -23,6 +23,7 @@ import org.springframework.core.env.Environment;
 import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
+import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
@@ -105,7 +106,7 @@ class ReservationPaymentServiceImplTest {
         // 1. Arrange
         final Reservation pending = pendingReservation(
                 OffsetDateTime.parse("2020-01-01T00:00:00Z"));
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
 
         // 2. Act / 3. Assert
@@ -135,7 +136,7 @@ class ReservationPaymentServiceImplTest {
         final StoredFile file = StoredFile.identified(
                 99L, User.identities(RIDER_ID, "r@test.com", "R", "Rider"),
                 "proof.pdf", "application/pdf", PDF_BYTES, null);
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
         givenBookable(activeCar());
         Mockito.when(storedFileService.create(RIDER_ID, "proof.pdf", "application/pdf", PDF_BYTES))
@@ -158,7 +159,7 @@ class ReservationPaymentServiceImplTest {
         final StoredFile file = StoredFile.identified(
                 99L, User.identities(RIDER_ID, "r@test.com", "R", "Rider"),
                 "proof.pdf", "application/pdf", PDF_BYTES, null);
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
         givenBookable(activeCar());
         Mockito.when(storedFileService.create(RIDER_ID, "proof.pdf", "application/pdf", PDF_BYTES))
@@ -175,13 +176,44 @@ class ReservationPaymentServiceImplTest {
     }
 
     @Test
+    void testTheOwnerCannotAttachThePaymentReceiptOfTheRider() {
+        // 1. Arrange
+        final Reservation pending = pendingReservation(NOW.plusDays(1));
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID)).thenReturn(Optional.of(pending));
+
+        // 2. Act / 3. Assert
+        final ReservationNotFoundException thrown = Assertions.assertThrows(
+                ReservationNotFoundException.class,
+                () -> paymentService.attachPaymentReceipt(
+                        OWNER_ID, RESERVATION_ID, "proof.pdf", "application/pdf", PDF_BYTES));
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND, thrown.getMessageCode());
+    }
+
+    @Test
+    void testTheRiderCannotAttachTheRefundReceiptOfTheOwner() {
+        // 1. Arrange
+        final Reservation cancelled = baseReservation(Reservation.Status.CANCELLED_BY_OWNER)
+                .paymentRefundRequired(true)
+                .build();
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
+                .thenReturn(Optional.of(cancelled));
+
+        // 2. Act / 3. Assert
+        final ReservationNotFoundException thrown = Assertions.assertThrows(
+                ReservationNotFoundException.class,
+                () -> paymentService.attachRefundReceiptByOwner(
+                        RIDER_ID, RESERVATION_ID, "refund.pdf", "application/pdf", PDF_BYTES));
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_LISTING_NOT_FOUND, thrown.getMessageCode());
+    }
+
+    @Test
     void testAttachPaymentReceiptReportsAReplacement() {
         // 1. Arrange
         final Reservation pending = pendingReservation(NOW.plusDays(1));
         final StoredFile file = StoredFile.identified(
                 99L, User.identities(RIDER_ID, "r@test.com", "R", "Rider"),
                 "proof.pdf", "application/pdf", PDF_BYTES, null);
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
         givenBookable(activeCar());
         Mockito.when(storedFileService.create(RIDER_ID, "proof.pdf", "application/pdf", PDF_BYTES))
@@ -263,7 +295,7 @@ class ReservationPaymentServiceImplTest {
         final StoredFile file = StoredFile.identified(
                 99L, User.identities(RIDER_ID, "r@test.com", "R", "Rider"),
                 "proof.pdf", "application/pdf", PDF_BYTES, null);
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
         givenBookable(carWithStatus(Car.Status.PAUSED));
         Mockito.when(storedFileService.create(RIDER_ID, "proof.pdf", "application/pdf", PDF_BYTES))
@@ -301,7 +333,7 @@ class ReservationPaymentServiceImplTest {
     void testAttachPaymentReceiptRejectsACarOutOfTheMarket(final Car.Status status) {
         // 1. Arrange
         final Reservation pending = pendingReservation(NOW.plusDays(1));
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
         givenBookable(carWithStatus(status));
 
@@ -317,7 +349,7 @@ class ReservationPaymentServiceImplTest {
     void testAttachPaymentReceiptRejectsABlockedOwner() {
         // 1. Arrange
         final Reservation pending = pendingReservation(NOW.plusDays(1));
-        Mockito.when(reservationService.getRiderReservationById(RIDER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(pending));
         givenBookable(activeCar());
         Mockito.when(userService.isBlocked(OWNER_ID)).thenReturn(true);
@@ -353,7 +385,7 @@ class ReservationPaymentServiceImplTest {
         final Reservation accepted = baseReservation(Reservation.Status.ACCEPTED)
                 .paymentRefundRequired(true)
                 .build();
-        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(accepted));
 
         // 2. Act / 3. Assert
@@ -370,7 +402,7 @@ class ReservationPaymentServiceImplTest {
         final Reservation cancelled = baseReservation(Reservation.Status.CANCELLED_BY_OWNER)
                 .paymentRefundRequired(false)
                 .build();
-        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(cancelled));
 
         // 2. Act / 3. Assert
@@ -390,7 +422,7 @@ class ReservationPaymentServiceImplTest {
         final StoredFile file = StoredFile.identified(
                 77L, User.identities(OWNER_ID, "o@test.com", "O", "Owner"),
                 "refund.pdf", "application/pdf", PDF_BYTES, null);
-        Mockito.when(reservationService.getOwnerReservationById(OWNER_ID, RESERVATION_ID))
+        Mockito.when(reservationService.findReservationReusingLoaded(RESERVATION_ID))
                 .thenReturn(Optional.of(cancelled));
         Mockito.when(storedFileService.create(OWNER_ID, "refund.pdf", "application/pdf", PDF_BYTES))
                 .thenReturn(file);

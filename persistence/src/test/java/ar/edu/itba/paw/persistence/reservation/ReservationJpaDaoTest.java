@@ -5,9 +5,12 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import javax.persistence.PersistenceUnitUtil;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,63 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     @AfterEach
     void restoreClock() {
         clock.useSystemTime();
+    }
+
+    @Test
+    void testFindReservationReusingLoadedRunsNoQueryForALoadedReservation() {
+        // 1. Arrange
+        final long reservationId = loadedPendingReservation();
+        final Statistics statistics = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        final long before = statistics.getPrepareStatementCount();
+
+        // 2. Act
+        final Optional<Reservation> found = dao.findReservationReusingLoaded(reservationId);
+
+        // 3. Assert
+        final long statements = statistics.getPrepareStatementCount() - before;
+        statistics.setStatisticsEnabled(false);
+        Assertions.assertTrue(found.isPresent());
+        Assertions.assertEquals(0, statements);
+    }
+
+    @Test
+    void testFindReservationReusingLoadedFetchesTheRiderTheOwnerAndTheCatalog() {
+        // 1. Arrange
+        final long reservationId = insertReservation("accepted", false, null, null);
+        final PersistenceUnitUtil loaded = em.getEntityManagerFactory().getPersistenceUnitUtil();
+
+        // 2. Act
+        final Reservation found = dao.findReservationReusingLoaded(reservationId).orElseThrow();
+
+        // 3. Assert
+        Assertions.assertTrue(loaded.isLoaded(found.getRider()));
+        Assertions.assertTrue(loaded.isLoaded(found.getCar().getOwner()));
+        Assertions.assertTrue(loaded.isLoaded(found.getCar().getCarModel().orElseThrow().getBrand()));
+    }
+
+    @Test
+    void testFindReservationReusingLoadedFindsTheReservationOfACarWithoutAModel() {
+        // 1. Arrange
+        final long reservationId = insertReservation("accepted", false, null, null);
+        jdbcTemplate.update("UPDATE cars SET model_id = NULL WHERE id = ?", carId);
+
+        // 2. Act
+        final Optional<Reservation> found = dao.findReservationReusingLoaded(reservationId);
+
+        // 3. Assert
+        Assertions.assertTrue(found.isPresent());
+    }
+
+    @Test
+    void testFindReservationReusingLoadedIsEmptyForAMissingReservation() {
+        // 1. Arrange — no reservation has that id
+
+        // 2. Act
+        final Optional<Reservation> found = dao.findReservationReusingLoaded(987654L);
+
+        // 3. Assert
+        Assertions.assertTrue(found.isEmpty());
     }
 
     @Test
