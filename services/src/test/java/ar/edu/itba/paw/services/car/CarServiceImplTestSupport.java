@@ -81,8 +81,13 @@ abstract class CarServiceImplTestSupport {
 
     @BeforeEach
     void setUp() {
-        carService = new CarServiceImpl(
-                carDao, userService, userLocaleService, carAvailabilityService, emailService, storedFileService,
+        carService = serviceOver(carDao, userService, storedFileService);
+    }
+
+    final CarServiceImpl serviceOver(
+            final CarDao cars, final UserService users, final StoredFileService storedFiles) {
+        return new CarServiceImpl(
+                cars, users, userLocaleService, carAvailabilityService, emailService, storedFiles,
                 adminService, carListingPolicyService, carMarketInsightService, carGalleryMediaService,
                 carExhaustionRowProcessor, reservationService, carModelService, carPictureService,
                 Clock.fixed(NOW, ZoneOffset.UTC));
