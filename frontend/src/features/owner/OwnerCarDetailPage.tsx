@@ -285,7 +285,7 @@ export default function OwnerCarDetailPage() {
 
   return (
     <div className="container pt-5 pb-4">
-      <nav aria-label="breadcrumb" className="mb-3">
+      <nav aria-label={t('breadcrumb.aria')} className="mb-3">
         <ol className="breadcrumb mb-0">
           <li className="breadcrumb-item">
             <Link to={paths.myCars}>{t('owner.myCars.title')}</Link>

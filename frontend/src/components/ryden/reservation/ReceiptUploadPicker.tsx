@@ -7,6 +7,7 @@ import {
   megabytesToBytes,
   useClientConfig,
 } from '../../../api/clientConfig';
+import { formatDecimal } from '../../../i18n/numberFormat';
 import FileInputField from '../forms/FileInputField';
 
 /** Documented fallback when client config is not loaded yet. */
@@ -212,7 +213,7 @@ export default function ReceiptUploadPicker({
                 {file.name}
               </p>
               <p className="small text-secondary mb-0">
-                {(file.size / (1024 * 1024)).toFixed(2)} MB
+                {formatDecimal(file.size / (1024 * 1024), 2)} MB
               </p>
             </div>
           </div>
