@@ -1,10 +1,11 @@
 import { CarReservationCard } from '../../../components/ryden';
 import { idFromUri } from '../../../api/uri';
 import { formatDateTime, formatPrice } from '../format';
+import { useReservationCarName } from '../hooks/useReservationCarName';
 import type { ReservationSummaryDto } from '../types';
 import { myReservationDetailTo } from '../../../routes/navigationState';
 
-/** Reservation card: renders {@link CarReservationCard} with the data of the summary. */
+/** Reservation card: renders {@link CarReservationCard} with the data of the summary and the name of its car. */
 export default function ReservationListCard({
   reservation,
   role,
@@ -23,15 +24,13 @@ export default function ReservationListCard({
     : '#';
 
   const coverUri = reservation.links?.cover ?? null;
-  const brand = reservation.brandName?.trim() || '—';
-  const model = reservation.modelName?.trim() ?? '';
+  const carName = useReservationCarName(reservation.links?.car);
 
   return (
     <CarReservationCard
       reservation={{
         statusKey: reservation.status,
-        brand,
-        model,
+        carName,
         coverUri,
         pickupDateTime: formatDateTime(reservation.startDate),
         returnDateTime: formatDateTime(reservation.endDate),

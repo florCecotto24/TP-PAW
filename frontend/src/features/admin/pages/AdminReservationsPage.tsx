@@ -11,6 +11,7 @@ import { useClampedPage } from '../../../components/ryden/layout/useClampedPage'
 import { statusBadgeClass } from '../../../components/ryden/reservation/ReservationCard';
 import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
+import AdminReservationCarCell from '../components/AdminReservationCarCell';
 import { idFromSelf, type ReservationSummaryDto } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { useAdminGuard } from '../useAdminGuard';
@@ -72,9 +73,7 @@ export default function AdminReservationsPage() {
                   const reservationId = idFromSelf(reservation.links);
                   return (
                     <tr key={reservation.links.self}>
-                      <td className="admin-table__main" title={`${reservation.brandName} ${reservation.modelName}`}>
-                        {reservation.brandName} {reservation.modelName}
-                      </td>
+                      <AdminReservationCarCell carUri={reservation.links.car} />
                       <td>{formatDateTime(reservation.startDate, i18n.language)}</td>
                       <td>{formatDateTime(reservation.endDate, i18n.language)}</td>
                       <td>

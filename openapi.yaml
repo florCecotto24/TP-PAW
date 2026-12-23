@@ -3458,12 +3458,10 @@ components:
         endDate: { type: string, format: date-time, description: UTC. }
         status: { $ref: "#/components/schemas/ReservationStatus" }
         totalPrice: { type: number }
-        brandName: { type: string, description: Marca del auto de la reserva (denormalizada para listados). }
-        modelName: { type: string, description: Modelo del auto de la reserva (denormalizada para listados). }
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"
-          description: self, car, rider, owner, messages, reviews, cover (cuando hay imagen).
+          description: self, car (de ahí salen marca y modelo), rider, owner, messages, reviews, cover (cuando hay imagen).
 
     ReservationDto:
       type: object

@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isAppLinkTarget, type AppLinkTarget } from '../../../routes/navigationState';
 import AuthenticatedImg from '../media/AuthenticatedImg';
+import TextPlaceholder from '../ui/TextPlaceholder';
 
 export interface CarReservationCardData {
   statusKey: string;
-  brand: string;
-  model: string;
+  /** Brand and model; null while they load. */
+  carName: string | null;
   /** API cover URI (loaded with Bearer via AuthenticatedImg). */
   coverUri?: string | null;
   pickupDateTime: string;
@@ -47,7 +48,7 @@ export default function CarReservationCard({ reservation, to }: CarReservationCa
     <AuthenticatedImg
       src={cover}
       size="thumb"
-      alt={`${reservation.brand} ${reservation.model}`}
+      alt={reservation.carName ?? ''}
       className="reservation-card__media"
       fallback={placeholder}
     />
@@ -72,7 +73,7 @@ export default function CarReservationCard({ reservation, to }: CarReservationCa
             <div className="d-flex flex-wrap align-items-start gap-2">
               <div className="min-w-0 flex-grow-1">
                 <h3 className="h5 fw-semibold mb-1 ryden-text-break">
-                  {reservation.brand} {reservation.model}
+                  {reservation.carName ?? <TextPlaceholder />}
                 </h3>
               </div>
             </div>

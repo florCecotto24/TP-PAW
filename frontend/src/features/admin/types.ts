@@ -60,8 +60,6 @@ export interface ReservationSummaryDto {
   endDate: string;
   status: ReservationStatus;
   totalPrice: number;
-  brandName: string;
-  modelName: string;
   links: Links;
 }
 

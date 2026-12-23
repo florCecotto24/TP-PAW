@@ -22,7 +22,6 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -824,8 +823,7 @@ public class ReservationJpaDao implements ReservationDao {
      * Real "1+1" pattern: a NATIVE query selects just the reservation IDs (the only place where
      * pagination forces native SQL because we need to keep dialect-specific {@code LIMIT/OFFSET}
      * and the filter SQL), and then JPQL with {@code JOIN FETCH} hydrates each {@link Reservation}
-     * along with its catalog associations. The covers of the page come in one more query
-     * ({@link CarCoverPictures}).
+     * along with its car. The covers of the page come in one more query ({@link CarCoverPictures}).
      */
     private List<ReservationCard> loadReservationCardsByIdNativeQuery(
             final String idSql, final Map<String, Object> params) {
@@ -838,11 +836,7 @@ public class ReservationJpaDao implements ReservationDao {
             orderedIds.add(n.longValue());
         }
         final List<Reservation> reservations = em.createQuery(
-                        "FROM Reservation r "
-                                + "JOIN FETCH r.car c "
-                                + "LEFT JOIN FETCH c.carModel cm "
-                                + "LEFT JOIN FETCH cm.brand "
-                                + "WHERE r.id IN :ids",
+                        "FROM Reservation r JOIN FETCH r.car WHERE r.id IN :ids",
                         Reservation.class)
                 .setParameter("ids", orderedIds)
                 .getResultList();
@@ -860,12 +854,9 @@ public class ReservationJpaDao implements ReservationDao {
                 continue;
             }
             final Car c = r.getCar();
-            final CarModel model = c.getCarModel().orElse(null);
-            final String brandName = model == null || model.getBrand() == null ? null : model.getBrand().getName();
-            final String modelName = model == null ? null : model.getName();
             final long imageId = coverByCar.getOrDefault(c.getId(), 0L);
             cards.add(new ReservationCard(
-                    r.getId(), c.getId(), r.getRiderId(), c.getOwnerId(), brandName, modelName,
+                    r.getId(), c.getId(), r.getRiderId(), c.getOwnerId(),
                     r.getTotalPrice(), imageId,
                     r.getStartDate(), r.getEndDate(), r.getStatus()));
         }

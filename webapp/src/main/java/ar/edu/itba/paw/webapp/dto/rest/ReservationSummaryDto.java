@@ -20,8 +20,6 @@ public final class ReservationSummaryDto {
     private String endDate;
     private String status;
     private BigDecimal totalPrice;
-    private String brandName;
-    private String modelName;
     private ReservationLinksDto links;
 
     public ReservationSummaryDto() {
@@ -33,8 +31,6 @@ public final class ReservationSummaryDto {
         dto.endDate = ISO_OFFSET.format(card.getEndDate());
         dto.status = ReservationRestEnums.toRestName(card.getStatus());
         dto.totalPrice = card.getTotalPrice();
-        dto.brandName = card.getBrand();
-        dto.modelName = card.getModel();
         dto.links = ReservationLinks.forCard(card, uriInfo);
         return dto;
     }
@@ -69,22 +65,6 @@ public final class ReservationSummaryDto {
 
     public void setTotalPrice(final BigDecimal totalPrice) {
         this.totalPrice = totalPrice;
-    }
-
-    public String getBrandName() {
-        return brandName;
-    }
-
-    public void setBrandName(final String brandName) {
-        this.brandName = brandName;
-    }
-
-    public String getModelName() {
-        return modelName;
-    }
-
-    public void setModelName(final String modelName) {
-        this.modelName = modelName;
     }
 
     public ReservationLinksDto getLinks() {

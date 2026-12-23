@@ -15,15 +15,14 @@ export type ReservationStatus =
   | 'finished';
 
 /**
- * Reservation summary for the lists (the user's reservations, the admin list).
+ * Reservation summary for the lists (the user's reservations, the admin list). The name of the car comes from
+ * `links.car`.
  */
 export interface ReservationSummaryDto {
   startDate: string;
   endDate: string;
   status: ReservationStatus;
   totalPrice: number;
-  brandName: string;
-  modelName: string;
   links: Links;
 }
 
