@@ -29,8 +29,8 @@ function userDto(overrides: Partial<UserDto>): UserDto {
     links: {
       self: USER_URI,
       profilePicture: `${USER_URI}/profile-picture`,
-      cars: '/paw-2026a-08/api/cars?ownerId=13',
-      reviews: '/paw-2026a-08/api/reviews?recipientUserId=13',
+      cars: `/paw-2026a-08/api/cars?owner=${USER_URI}`,
+      reviews: `/paw-2026a-08/api/reviews?recipient=${USER_URI}`,
     },
     ...overrides,
   };
@@ -43,8 +43,8 @@ const DELETED_USER = userDto({
   deleted: true,
   links: {
     self: USER_URI,
-    cars: '/paw-2026a-08/api/cars?ownerId=13',
-    reviews: '/paw-2026a-08/api/reviews?recipientUserId=13',
+    cars: `/paw-2026a-08/api/cars?owner=${USER_URI}`,
+    reviews: `/paw-2026a-08/api/reviews?recipient=${USER_URI}`,
   },
 });
 
