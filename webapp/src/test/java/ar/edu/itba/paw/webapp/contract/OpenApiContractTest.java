@@ -624,6 +624,31 @@ class OpenApiContractTest {
     }
 
     @Test
+    void testAvailabilityPatchBodyRequiresNoField() {
+        // 1.Arrange
+        final Matcher schema = Pattern.compile(
+                "^    AvailabilityPatchDto:\\R((?:      .*\\R)+)", Pattern.MULTILINE).matcher(openapiYaml);
+
+        // 2.Act
+        final boolean documented = schema.find();
+
+        // 3.Assert
+        assertTrue(documented);
+        assertFalse(schema.group(1).contains("required:"));
+    }
+
+    @Test
+    void testAvailabilityCreationLeavesTheHandoverTimesOptional() {
+        // 1.Arrange — openapiYaml from @BeforeAll
+
+        // 2.Act
+        final Set<String> required = OpenApiContractSupport.schemaRequired(openapiYaml, "AvailabilityCreateDto");
+
+        // 3.Assert
+        assertEquals(Set.of("startDate", "endDate", "dayPrice", "startPointStreet", "neighborhoodUri"), required);
+    }
+
+    @Test
     void testAvailabilityHasNoPutOperation() {
         // 1.Arrange — openapiYaml from @BeforeAll
 

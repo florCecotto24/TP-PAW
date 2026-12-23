@@ -1383,7 +1383,7 @@ paths:
         required: true
         content:
           application/vnd.paw.availability.v1+json:
-            schema: { $ref: "#/components/schemas/AvailabilityCreateDto" }
+            schema: { $ref: "#/components/schemas/AvailabilityPatchDto" }
       responses:
         "200":
           description: Período editado, con el número de calle.
@@ -3541,9 +3541,23 @@ components:
 
     AvailabilityCreateDto:
       type: object
-      required: [startDate, endDate, dayPrice, startPointStreet, neighborhoodUri, checkInTime, checkOutTime]
+      required: [startDate, endDate, dayPrice, startPointStreet, neighborhoodUri]
       properties:
-        kind: { type: string, enum: [offered], default: offered, description: Solo en el POST. }
+        kind: { type: string, enum: [offered], default: offered }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        dayPrice: { type: number }
+        startPointStreet: { type: string, maxLength: 50 }
+        startPointNumber: { type: string, maxLength: 10 }
+        neighborhoodUri: { type: string, format: uri, description: "Canonical neighborhood URN (GET /neighborhoods/{id})." }
+        checkInTime: { type: string, default: "10:00" }
+        checkOutTime: { type: string, default: "20:00" }
+
+    AvailabilityPatchDto:
+      type: object
+      description: Edición parcial de un período. Tiene que venir al menos un campo.
+      minProperties: 1
+      properties:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dayPrice: { type: number }

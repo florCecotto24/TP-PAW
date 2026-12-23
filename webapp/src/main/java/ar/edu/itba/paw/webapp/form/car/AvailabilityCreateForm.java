@@ -20,7 +20,7 @@ import ar.edu.itba.paw.webapp.validation.constraint.car.ListingFormValidationSiz
 import ar.edu.itba.paw.webapp.validation.constraint.car.ListingPricePerDay;
 import ar.edu.itba.paw.webapp.validation.constraint.reservation.CheckOutAfterCheckIn;
 
-/** REST body for availability create/edit ({@code AvailabilityCreateDto}). */
+/** REST body for availability create/edit ({@code AvailabilityCreateDto}, {@code AvailabilityPatchDto}). */
 @AvailabilityPatchHasField(groups = ValidationGroups.OnPatchAvailability.class)
 @CheckOutAfterCheckIn(groups = {ValidationGroups.OnCreateListing.class, ValidationGroups.OnPatchAvailability.class})
 @EndDateOnOrAfterStartDate(groups = {
@@ -70,11 +70,9 @@ public final class AvailabilityCreateForm implements CarAvailabilityTimeWindow {
     @NotNull(message = "{validation.neighborhood.notNull}", groups = ValidationGroups.OnCreateListing.class)
     private String neighborhoodUri;
 
-    @NotNull(message = "{validation.checkInTime.notNull}", groups = ValidationGroups.OnCreateListing.class)
     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
     private LocalTime checkInTime;
 
-    @NotNull(message = "{validation.checkOutTime.notNull}", groups = ValidationGroups.OnCreateListing.class)
     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
     private LocalTime checkOutTime;
 
