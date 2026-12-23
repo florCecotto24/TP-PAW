@@ -96,8 +96,6 @@ export default function NewReservationPage() {
 
   const isOwnCar = sameResource(carQuery.data?.links.owner, myUri);
 
-  const ownCarMessage = t('error.byCode.reservation.rider.cannotReserveOwnListing');
-
   const carName = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
 
   const submitReservation = async () => {
@@ -133,10 +131,6 @@ export default function NewReservationPage() {
 
   const onSubmit = () => {
     setActionError(null);
-    if (isOwnCar) {
-      setActionError(ownCarMessage);
-      return;
-    }
     if (!docsOk) {
       setDocsError(null);
       setDocsModalOpen(true);
@@ -286,6 +280,12 @@ export default function NewReservationPage() {
                           <strong>{t('res.new.account.email')}</strong> {userQuery.data?.email}
                         </p>
                       </div>
+
+                      {isOwnCar ? (
+                        <div className="alert alert-warning" role="alert">
+                          {t('error.byCode.reservation.rider.cannotReserveOwnListing')}
+                        </div>
+                      ) : null}
 
                       <div className="d-flex gap-2 mt-2">
                         <Link

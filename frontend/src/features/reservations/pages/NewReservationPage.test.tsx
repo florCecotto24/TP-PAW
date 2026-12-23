@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ApiError, type ApiResponse } from '../../../api/client';
 import i18n from '../../../i18n';
 import { useSessionStore } from '../../../session/sessionStore';
-import { getUser, uploadUserDocument } from '../api';
+import { getCarSummary, getUser, uploadUserDocument, type CarSummaryView } from '../api';
 import { formatDateTime } from '../../../i18n/dateFormat';
 import { formatPrice } from '../format';
 import NewReservationPage from './NewReservationPage';
@@ -20,8 +20,8 @@ function ok<T>(data: T): ApiResponse<T> {
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   uploadUserDocument: vi.fn(),
-  getCarSummary: async () =>
-    ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: CAR_URI, owner: '/users/7', 'bookable-segments': '/cars/9/bookable-segments' } }),
+  getCarSummary: vi.fn(async () =>
+    ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: CAR_URI, owner: '/users/7', 'bookable-segments': '/cars/9/bookable-segments' } })),
   getUser: vi.fn(async () => ok({ forename: 'Rita', surname: 'Rider', email: 'rita@example.com', links: { self: '/users/5' } })),
 }));
 
@@ -113,6 +113,20 @@ describe('NewReservationPage', () => {
     // 3.Assert
     expect(await screen.findByRole('button', { name: i18n.t('apiError.retry') })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: i18n.t('res.new.confirm') })).toBeNull();
+  });
+
+  it('testTheOwnerOfTheCarIsToldWhyTheyCannotConfirm', async () => {
+    // 1.Arrange
+    vi.mocked(getCarSummary).mockResolvedValueOnce(
+      ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: CAR_URI, owner: '/users/5', 'bookable-segments': '/cars/9/bookable-segments' } } as unknown as CarSummaryView),
+    );
+
+    // 2.Act
+    renderAt(SEARCH);
+
+    // 3.Assert
+    expect(await screen.findByText('No podés reservar tu propio auto.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: i18n.t('res.new.confirm') })).toBeDisabled();
   });
 
   it('testADocumentOverTheLimitSaysTheMaximum', async () => {
