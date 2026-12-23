@@ -179,18 +179,6 @@ export function imageAssetUrl(uri: string, size: ImageSize): string {
   return absolute ? url.toString() : `${url.pathname}${url.search}${url.hash}`;
 }
 
-/**
- * Cover thumbnail for a car. A missing {@code links.cover} means the representation
- * has no cover; callers must not fabricate a sub-resource URI.
- */
-export function carCoverAssetUrl(
-  _carSelfUri: string | null | undefined,
-  coverLink?: string | null,
-): string | null {
-  if (coverLink) return apiAssetUrl(coverLink);
-  return null;
-}
-
 /** Profile picture link from a hypermedia `links` block, or null when absent. */
 export function profilePictureAssetUrl(
   links: { profilePicture?: string; [rel: string]: string | undefined } | null | undefined,
@@ -198,14 +186,6 @@ export function profilePictureAssetUrl(
   const path = links?.profilePicture;
   // Avatars are always small: the thumb copy, never the original upload.
   return path ? imageAssetUrl(path, 'thumb') : null;
-}
-
-/**
- * Kept for source compatibility only. A user self URI is not a typed
- * profile-picture relation, so this intentionally never manufactures a URL.
- */
-export function profilePictureAssetUrlFromSelf(_selfUri: string | null | undefined): string | null {
-  return null;
 }
 
 /**

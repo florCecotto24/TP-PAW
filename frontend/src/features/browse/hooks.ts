@@ -2,11 +2,9 @@
 // `res.page.next`, and everything else is reached through `car.links`.
 
 import {
-  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
-  type InfiniteData,
 } from '@tanstack/react-query';
 import { sessionClient, useSessionStore } from '../../session/sessionStore';
 import { getCollectionPath } from '../../api/apiDiscovery';
@@ -150,29 +148,6 @@ export function useCarOwner(ownerLink: string | undefined, privateView = false) 
       return res.data;
     },
   });
-}
-
-/** Reviews of a car, one page at a time. */
-export function useCarReviews(reviewsLink: string | undefined) {
-  return useInfiniteQuery({
-    queryKey: ['browse', 'reviews', reviewsLink],
-    enabled: !!reviewsLink,
-    initialPageParam: reviewsLink ?? null,
-    queryFn: async ({ pageParam }) => {
-      const res = await sessionClient.follow<ReviewDto[]>(pageParam as string, {
-        accept: MediaTypes.reviewList,
-      });
-      return { items: res.data ?? [], page: res.page };
-    },
-    getNextPageParam: (last) => last.page.next ?? undefined,
-  });
-}
-
-/** How many reviews there are (X-Total-Count of the first page). */
-export function reviewsTotal(
-  data: InfiniteData<{ page: { total?: number } }> | undefined,
-): number | undefined {
-  return data?.pages[0]?.page.total;
 }
 
 // Neighborhoods of the search filter

@@ -68,8 +68,3 @@ export function reservationConfirmation(id: string | number, query?: Record<stri
   if (!query || Object.keys(query).length === 0) return base;
   return `${base}?${new URLSearchParams(query)}`;
 }
-
-export function withQuery(basePath: string, params: URLSearchParams): string {
-  const qs = params.toString();
-  return qs ? `${basePath}?${qs}` : basePath;
-}

@@ -117,7 +117,6 @@ export type {
   ConfirmedUploadPickerLabels,
   ReceiptFileValidationError,
 } from './reservation/ReceiptUploadPicker';
-export { validateReceiptFile, MAX_RECEIPT_BYTES } from './reservation/ReceiptUploadPicker';
 export { default as ChatAttachmentPreview } from './reservation/ChatAttachmentPreview';
 export { default as DetailReservationPanel } from './reservation/DetailReservationPanel';
 export type { DetailReservationPanelProps } from './reservation/DetailReservationPanel';

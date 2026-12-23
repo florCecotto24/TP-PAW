@@ -94,15 +94,6 @@ export function favoriteCarsPath(user: UserDto): string {
   return path;
 }
 
-/**
- * GET favorite cars (paginated). `pathOrLink` is the `favorite-cars` link or a pagination
- * link (next/prev) that already carries the query params.
- */
-export async function fetchFavorites(pathOrLink: string) {
-  const res = await sessionClient.follow<CarSummaryDto[]>(pathOrLink, { accept: MediaTypes.carSummaryList });
-  return { data: res.data ?? [], page: res.page, status: res.status };
-}
-
 /** GET favorite cars by page index (0-based URL, 1-based API), following `Link` headers when cached. */
 export async function fetchFavoritesPage(user: UserDto, pageIndex: number, pageSize?: number) {
   const apiPage = pageIndex + 1;

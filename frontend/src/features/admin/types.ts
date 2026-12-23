@@ -64,16 +64,6 @@ export interface ReservationSummaryDto {
   links: Links;
 }
 
-export interface ReservationDto {
-  startDate: string;
-  endDate: string;
-  status: ReservationStatus;
-  totalPrice: number;
-  carReturned?: boolean;
-  createdAt?: string;
-  links: Links;
-}
-
 /** A message of a reservation chat. The name of the sender comes with it, and `links.sender` is the user. */
 export interface MessageDto {
   senderForename?: string;
@@ -100,12 +90,6 @@ export interface ModelDto {
   brandName?: string;
   validated: boolean;
   links: Links; // self, brand, price-insight
-}
-
-/** A pending brand with its pending models. */
-export interface PendingBrandGroup {
-  brand: BrandDto;
-  models: ModelDto[];
 }
 
 // --- Helpers ----------------------------------------------------------------

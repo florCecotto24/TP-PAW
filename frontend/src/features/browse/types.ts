@@ -99,19 +99,6 @@ export interface CarDto {
   links: CarLinks;
 }
 
-/** Availability period. links: self, car, neighborhood. */
-export interface AvailabilityDto {
-  startDate: string;
-  endDate: string;
-  dayPrice: number;
-  startPointStreet: string;
-  checkInTime: string;
-  checkOutTime: string;
-  kind: 'offered' | 'withdrawn';
-  /** Month projections may omit `self`; persisted rows include it. */
-  links: { self?: string; car?: string; neighborhood?: string; [rel: string]: string | undefined };
-}
-
 /** Picture or video of a car. links.self serves the bytes. */
 export interface PictureDto {
   displayOrder: number;

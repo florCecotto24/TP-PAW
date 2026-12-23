@@ -7,9 +7,6 @@ import {
 } from '../../i18n/dateFormat';
 import type { ReservationStatus } from './types';
 
-// Re-exports the shared currency formatter for the callers of this area.
-export { formatCurrency };
-
 /** I18n key of a status label: the list's own, except the rider's cancellation, whose role word differs on purpose. */
 export function statusLabelKey(status: ReservationStatus): string {
   return status === 'cancelled_by_rider' ? 'res.status.cancelled_by_rider' : `enum.reservation.status.${status}`;

@@ -5,7 +5,6 @@ import {
   clampFlexDays,
   daysInFlexMonth,
   parseFlexDays,
-  parseFlexMonth,
 } from './flexibleSearch';
 
 describe('flexibleSearch', () => {
@@ -61,17 +60,6 @@ describe('flexibleSearch', () => {
 
     // 3.Assert
     expect(options).toHaveLength(12);
-  });
-
-  it.each([
-    ['2026-07', '2026-07'],
-    ['2026-7', undefined],
-    ['', undefined],
-    [null, undefined],
-    [undefined, undefined],
-  ])('testParseFlexMonthFor_%s', (raw, expected) => {
-    // 2.Act / 3.Assert
-    expect(parseFlexMonth(raw)).toBe(expected);
   });
 
   it.each([

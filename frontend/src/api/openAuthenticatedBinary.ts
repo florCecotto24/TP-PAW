@@ -88,9 +88,3 @@ export async function openAuthenticatedBinary(path: string): Promise<boolean> {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   return true;
 }
-
-// Exported for unit tests.
-export const __testing = {
-  sniffViewableMime,
-  resolveViewableMime,
-};

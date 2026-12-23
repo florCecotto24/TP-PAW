@@ -3,7 +3,6 @@
 import { paths } from '../../routes/paths';
 import type { SortValue } from '../../components/ryden';
 import {
-  apiSortToUrlSort,
   categoryFilterOptions,
   urlSortToApiSort,
   powertrainFilterOptions,
@@ -151,4 +150,4 @@ export function showMyCarsFilterClear(params: URLSearchParams): boolean {
   return hasActiveMyCarsFilters(params) || Boolean(sort && sort !== 'date,desc');
 }
 
-export { apiSortToUrlSort, urlSortToApiSort };
+export { urlSortToApiSort };

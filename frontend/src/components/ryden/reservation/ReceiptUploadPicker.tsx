@@ -2,18 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
-  CLIENT_CONFIG_FALLBACK,
   getMaxReceiptBytes,
   megabytesToBytes,
   useClientConfig,
 } from '../../../api/clientConfig';
 import { formatDecimal } from '../../../i18n/numberFormat';
 import FileInputField from '../forms/FileInputField';
-
-/** Documented fallback when client config is not loaded yet. */
-export const MAX_RECEIPT_BYTES = megabytesToBytes(
-  CLIENT_CONFIG_FALLBACK.upload.maxPaymentReceiptMegabytes,
-);
 
 export type ReceiptFileValidationError = 'invalidType' | 'tooLarge';
 

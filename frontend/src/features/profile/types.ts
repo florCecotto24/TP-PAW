@@ -76,17 +76,6 @@ export interface ProfileFormValues {
 /** Documents that the private user links to. */
 export type DocumentType = 'license' | 'identity';
 
-export type CarType =
-  | 'sedan'
-  | 'hatchback'
-  | 'suv'
-  | 'coupe'
-  | 'convertible'
-  | 'wagon'
-  | 'van'
-  | 'pickup';
-export type Powertrain = 'gasoline' | 'diesel' | 'electric' | 'hybrid' | 'cng';
-export type Transmission = 'manual' | 'automatic' | 'semi_automatic';
 export type CarStatus =
   | 'active'
   | 'paused'
@@ -104,22 +93,5 @@ export interface CarSummaryDto {
   minimumRentalDays: number;
   ratingAvg?: number | null;
   dayPrice?: number | null;
-  links: Links & { owner?: string; pictures?: string; cover?: string };
-}
-
-/** Full car. */
-export interface CarDto {
-  plate: string;
-  year?: number | null;
-  powertrain: Powertrain;
-  transmission: Transmission;
-  type: CarType;
-  status: CarStatus;
-  description?: string | null;
-  minimumRentalDays: number;
-  ratingAvg?: number | null;
-  brandName: string;
-  modelName: string;
-  createdAt: string;
   links: Links & { owner?: string; pictures?: string; cover?: string };
 }

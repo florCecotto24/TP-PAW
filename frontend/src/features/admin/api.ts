@@ -63,13 +63,6 @@ export async function rejectModel(modelSelfLink: string): Promise<ApiResponse<vo
   return sessionClient.del(modelSelfLink);
 }
 
-export async function fetchPendingModels(): Promise<ApiResponse<ModelDto[]>> {
-  return sessionClient.get<ModelDto[]>(
-    collectionQueryPath('models', { validated: 'false' }),
-    { accept: MediaTypes.modelList },
-  );
-}
-
 export async function patchCarStatus(
   carSelfLink: string,
   status: Extract<CarStatus, 'admin_paused' | 'active'>,

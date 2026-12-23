@@ -1,11 +1,5 @@
 // Local types of the AUTH feature.
 
-/** Login form state. */
-export interface LoginForm {
-  email: string;
-  password: string;
-}
-
 /** Sign-up form state (mirrors the contract's UserCreateDto). */
 export interface RegisterForm {
   email: string;
