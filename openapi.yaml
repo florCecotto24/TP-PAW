@@ -3438,7 +3438,7 @@ components:
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"
-          description: self, car, messages, reviews, cover (cuando hay imagen).
+          description: self, car, rider, owner, messages, reviews, cover (cuando hay imagen).
 
     ReservationDto:
       type: object
