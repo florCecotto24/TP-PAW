@@ -153,6 +153,47 @@ class CarPatchHttpTest {
         assertEquals(3, car.get("minimumRentalDays").asInt());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"active", "paused", "lack_doc", "unavailable"})
+    void testRepeatingTheCurrentStatusAppliesTheOtherFields(final String current) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = ?", current);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patch("{\"status\": \"" + current + "\", \"description\": \"Updated\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(current, carColumn("status"));
+        assertEquals("Updated", carColumn("description"));
+    }
+
+    @Test
+    void testAStatusThatOnlyTheServerSetsIsAConflict() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response = patch("{\"status\": \"unavailable\"}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("active", carColumn("status"));
+    }
+
+    @Test
+    void testANullFieldKeepsItsValue() throws Exception {
+        // 1.Arrange — the owner's active car
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patch("{\"description\": null, \"minimumRentalDays\": 3}", OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals("Original", carColumn("description"));
+    }
+
     @Test
     void testAnAdminEditsTheDescriptionOfAnotherOwnersCar() throws Exception {
         // 1.Arrange — the owner's active car

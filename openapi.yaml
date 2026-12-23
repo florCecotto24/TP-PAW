@@ -1178,7 +1178,6 @@ paths:
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
           (cancela en cascada las reservas pendientes y las aceptadas que no llegaron al retiro, con
           reembolso si ya estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
-          Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
           Al despausarlo, un auto que estaba `paused` lo sigue estando. Los demás quedan `lack_doc`
           si les falta algo de lo que pide despausar; si no, `unavailable` el que ya lo estaba y sigue sin
           días reservables, o `active`.
@@ -1194,7 +1193,10 @@ paths:
           admin queda aprobado, y uno que no existe da 404. Si era lo último que le faltaba a un auto
           `lack_doc`, queda `active`. Se aplica antes que `status`, y no con el dueño bloqueado (403).
         El resource valida transición permitida y permisos (owner vs admin). El body se aplica
-        entero o nada: si un campo falla, el estado tampoco cambia.
+        entero o nada: si un campo falla, el estado tampoco cambia. Repetir el estado que el auto ya
+        tiene, si quien llama puede pedirlo, no cambia nada ni notifica otra vez, y los demás campos
+        se aplican igual; si no puede, 403.
+        Un campo en `null` cuenta como ausente: conserva su valor.
       requestBody:
         required: true
         content:
@@ -3577,7 +3579,7 @@ components:
           type: string
           format: uri
           description: URN de un modelo del catálogo (`/brands/{id}/models/{modelId}`), sólo para un auto sin modelo.
-        description: { type: string, maxLength: 200, description: Vacía la borra. }
+        description: { type: string, maxLength: 200, description: "Vacía (`\"\"`) la borra; `null` la deja como está." }
         minimumRentalDays: { type: integer, minimum: 1, maximum: 365 }
 
     AvailabilityDto:

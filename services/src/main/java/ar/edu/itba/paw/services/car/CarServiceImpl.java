@@ -424,6 +424,9 @@ public class CarServiceImpl implements CarService {
         final Car car = carDao.getCarById(carId)
                 .orElseThrow(() -> new CarNotFoundException(carId));
         assertStatusPatchAuthorized(car, target, actingUserId);
+        if (car.getStatus() == target) {
+            return;
+        }
         switch (target) {
             case ACTIVE -> {
                 if (car.getStatus() == Car.Status.ADMIN_PAUSED) {
@@ -468,7 +471,11 @@ public class CarServiceImpl implements CarService {
                     throw new CarValidationException(MessageKeys.CAR_STATUS_TRANSITION_FORBIDDEN);
                 }
             }
-            default -> throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
+            default -> {
+                if (car.getStatus() != target) {
+                    throw new CarValidationException(MessageKeys.CAR_INVALID_STATUS_TRANSITION);
+                }
+            }
         }
     }
 
