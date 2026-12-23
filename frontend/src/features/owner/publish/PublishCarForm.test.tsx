@@ -294,6 +294,43 @@ describe('PublishCarForm', () => {
     expect(car).not.toHaveProperty('modelUri');
   });
 
+  it('testANewBrandWhoseNameIsInTheListIsNotPublished', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchBrands).mockResolvedValue(ok([FIAT]));
+    vi.mocked(api.publishCar).mockResolvedValue(ok({ plate: 'AB123CD', links: { self: '/cars/9' } } as CarDto));
+    await renderForm();
+    await fillAValidForm();
+    fireEvent.change(screen.getByLabelText('Nombre de la nueva marca'), { target: { value: ' fiat ' } });
+
+    // 2.Act
+    await act(async () => { submit(); });
+
+    // 3.Assert
+    expect(screen.getByText('Esa marca ya existe: elegila de la lista.')).toBeTruthy();
+    expect(screen.queryByText('Publicado AB123CD')).toBeNull();
+    expect(document.activeElement?.id).toBe('publishNewBrand');
+  });
+
+  it('testANewModelWhoseNameIsInTheListOfTheBrandIsNotPublished', async () => {
+    // 1.Arrange
+    vi.mocked(api.fetchBrands).mockResolvedValue(ok([FIAT]));
+    vi.mocked(api.fetchModels).mockResolvedValue(ok([CRONOS]));
+    vi.mocked(api.publishCar).mockResolvedValue(ok({ plate: 'AB123CD', links: { self: '/cars/9' } } as CarDto));
+    await renderForm();
+    await pick('publishBrand', 'Fiat');
+    await typeANewModel(' CRONOS ');
+    typePlate();
+    choosePicture();
+
+    // 2.Act
+    await act(async () => { submit(); });
+
+    // 3.Assert
+    expect(screen.getByText('Ese modelo ya existe para la marca: elegilo de la lista.')).toBeTruthy();
+    expect(screen.queryByText('Publicado AB123CD')).toBeNull();
+    expect(document.activeElement?.id).toBe('publishNewModel');
+  });
+
   it('testAModelOfTheCatalogTravelsOnlyByItsUrn', async () => {
     // 1.Arrange
     vi.mocked(api.fetchBrands).mockResolvedValue(ok([FIAT]));

@@ -48,21 +48,28 @@ export function validatePublishPlate(plate: string): string | null {
   return null;
 }
 
-export function validatePublishNewBrandName(name: string): string | null {
+/** Whether the name typed under "Otro" is already in the list, compared as the server does. */
+function isInList(name: string, entries: ReadonlyArray<{ name: string }>): boolean {
+  return entries.some((entry) => entry.name.toLowerCase() === name.toLowerCase());
+}
+
+export function validatePublishNewBrandName(name: string, brands: ReadonlyArray<{ name: string }> = []): string | null {
   const limits = carLimits();
   const brand = name.trim();
   if (!brand) return 'owner.publish.errors.brandRequired';
   if (brand.length < limits.brandMinLength || brand.length > limits.brandMaxLength) {
     return 'owner.publish.errors.brandSize';
   }
+  if (isInList(brand, brands)) return 'owner.publish.errors.brandInList';
   return null;
 }
 
-export function validatePublishNewModelName(name: string): string | null {
+export function validatePublishNewModelName(name: string, models: ReadonlyArray<{ name: string }> = []): string | null {
   const limits = carLimits();
   const model = name.trim();
   if (!model) return 'owner.publish.errors.modelRequired';
   if (model.length > limits.modelMaxLength) return 'owner.publish.errors.modelSize';
+  if (isInList(model, models)) return 'owner.publish.errors.modelInList';
   return null;
 }
 
