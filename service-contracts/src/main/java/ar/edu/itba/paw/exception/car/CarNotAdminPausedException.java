@@ -5,8 +5,7 @@ import ar.edu.itba.paw.exception.RydenException;
 
 /**
  * Raised when an admin attempts to release the admin pause on a car that isn't currently in the
- * {@code ADMIN_PAUSED} state. Replaces {@link IllegalStateException} so the controller can render a
- * localized message and a graceful redirect.
+ * {@code ADMIN_PAUSED} state.
  */
 public final class CarNotAdminPausedException extends RydenException {
 
