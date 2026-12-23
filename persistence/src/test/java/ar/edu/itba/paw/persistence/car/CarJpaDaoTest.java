@@ -285,6 +285,25 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"toyota", "COROL", "toyota corolla"})
+    void testGetOwnerCarCardsFindsTheTextInTheBrandAndTheModel(final String query) {
+        // 1. Arrange
+        final long corollaId = insertCar(ownerId, "COR001", insertModel("Toyota", "Corolla"), 2020,
+                Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertCar(ownerId, "KA0001", insertModel("Ford", "Ka"), 2020,
+                Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final OwnerCarSearchCriteria criteria = OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10).textQuery(query).build();
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(corollaId),
+                result.getContent().stream().map(CarCard::getCarId).collect(Collectors.toList()));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"cancelled_by_rider", "cancelled_by_owner", "cancelled_by_admin"})
     void testGetOwnerCarCardsPutTheCarOwingARefundFirst(final String status) {
         // 1. Arrange — by id alone the other car would go first

@@ -527,7 +527,7 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"toyota", "COROL", "roof rack", "cabildo"})
+    @ValueSource(strings = {"toyota", "COROL", "toyota corolla", "roof rack", "cabildo"})
     void testSearchCarCardsFindsTheTextInTheBrandModelDescriptionAndStreet(final String query) {
         // 1. Arrange
         final long corollaId = insertOfferedCar("COR001", insertModel("Toyota", "Corolla"), "100.00");

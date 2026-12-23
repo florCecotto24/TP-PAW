@@ -831,6 +831,21 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
                 page.getContent().stream().map(ReservationCard::getReservationId).toList());
     }
 
+    @ParameterizedTest
+    @CsvSource({"brandx, 1", "brandx modelx, 1", "modelx brandx, 0"})
+    void testGetRiderReservationCardsFindsTheTextInTheBrandAndTheModel(final String query, final long found) {
+        // 1. Arrange
+        insertReservation("pending", false, null, null);
+        final ReservationSearchCriteria criteria = ReservationSearchCriteria.builder()
+                .riderId(riderId).pageSize(10).textQuery(query).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getRiderReservationCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(found, page.getTotalItems());
+    }
+
     @Test
     void testGetOwnerReservationCardsReturnsTheRowsOfTheSecondPage() {
         // 1. Arrange
