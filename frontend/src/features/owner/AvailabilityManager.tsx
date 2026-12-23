@@ -375,7 +375,8 @@ export default function AvailabilityManager({ car, onChanged }: AvailabilityMana
         </div>
 
         <div className="owner-cal-container owner-cal-readonly mb-3">
-          <FlatpickrCalendar options={ownerCalendarOptions} onChange={onCalendarDayClick} />
+          {/* The day prices come from the onDayCreate the calendar was created with: new stretches need a new one. */}
+          <FlatpickrCalendar key={JSON.stringify(periods)} options={ownerCalendarOptions} onChange={onCalendarDayClick} />
         </div>
 
         {periods.length === 0 ? (
