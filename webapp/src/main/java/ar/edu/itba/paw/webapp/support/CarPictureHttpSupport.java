@@ -154,7 +154,7 @@ public final class CarPictureHttpSupport {
                 throw new NotFoundException();
             }
             return storedFileService.findContentById(storedFileId)
-                    .map(content -> CacheableBinaryResponses.of(request, content))
+                    .map(content -> CacheableBinaryResponses.versioned(request, content))
                     .orElseThrow(NotFoundException::new);
         }
         final Long imageId = picture.getImageId();
@@ -162,7 +162,7 @@ public final class CarPictureHttpSupport {
             throw new NotFoundException();
         }
         return imageService.getImageContent(imageId, size)
-                .map(content -> CacheableBinaryResponses.of(request, content))
+                .map(content -> CacheableBinaryResponses.versioned(request, content))
                 .orElseThrow(NotFoundException::new);
     }
 }

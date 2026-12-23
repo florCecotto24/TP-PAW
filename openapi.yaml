@@ -458,13 +458,20 @@ paths:
       tags: [users, files]
       summary: Foto de perfil (binario público)
       description: >
-        Sirve la foto actual. El `v` que trae `links.profilePicture` sólo versiona la URL; el
-        servidor no lo lee.
+        Sirve la foto actual. `links.profilePicture` la versiona con `v`: con el `v` de la foto
+        actual la respuesta es `Cache-Control: private, max-age=31536000, immutable` (una foto nueva
+        es otra URL); sin `v`, o con uno viejo, `no-cache` y se revalida con `ETag`.
       security: []
       parameters:
         - $ref: "#/components/parameters/imageSize"
+        - name: v
+          in: query
+          required: false
+          schema: { type: string }
+          description: Versión de la foto que trae `links.profilePicture`.
       responses:
         "200": { $ref: "#/components/responses/ProfilePictureImage" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
@@ -801,13 +808,15 @@ paths:
       summary: Imagen adjunta a una reseña
       description: >
         Única URN de la imagen de una reseña (`review.links.image`, presente solo
-        si tiene imagen). Misma visibilidad que la reseña.
+        si tiene imagen). Misma visibilidad que la reseña. No se reemplaza: sus bytes van con
+        `Cache-Control: private, max-age=31536000, immutable` y `ETag`.
       security: []
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
         "200":
           $ref: "#/components/responses/BinaryImage"
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1555,7 +1564,8 @@ paths:
         `Accept: application/vnd.paw.picture.v1+json` → los metadatos (`PictureDto`),
         iguales a su ítem en `GET /cars/{id}/pictures`. `image/*`, `video/*`, `*/*` o
         sin `Accept` → los bytes, con su tipo real: un `<img>` o un `<video>` usa la
-        URN tal cual. `links.cover` de autos y reservas
+        URN tal cual. Una foto o un video no se reemplaza (uno nuevo es otra URN): sus bytes van con
+        `Cache-Control: private, max-age=31536000, immutable` y `ETag`. `links.cover` de autos y reservas
         apunta acá (a la foto de portada: la primera con imagen según
         `displayOrder`) y se omite cuando el auto no tiene fotos. `size` aplica
         solo a imágenes: un video se sirve siempre completo.

@@ -176,7 +176,7 @@ class CarPictureHttpTest {
     }
 
     @Test
-    void testTheBytesAreRevalidatedAndVaryByAccept() throws Exception {
+    void testTheBytesAreCachedAsImmutableAndVaryByAccept() throws Exception {
         // 1.Arrange — the ETag of a first download
         final String etag = api.get(picture(PHOTO), "*/*", null).getHeader("ETag");
 
@@ -186,7 +186,7 @@ class CarPictureHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_MODIFIED, response.getStatus());
-        assertTrue(response.getHeader("Cache-Control").contains("no-cache"), response.getHeader("Cache-Control"));
+        assertTrue(response.getHeader("Cache-Control").contains("immutable"), response.getHeader("Cache-Control"));
         assertTrue(response.getHeader("Vary").contains("Accept,"), response.getHeader("Vary"));
     }
 

@@ -77,7 +77,7 @@ public final class ReviewRepresentationSupport {
                 .orElseThrow(NotFoundException::new);
         final long imageId = review.getImage().orElseThrow(NotFoundException::new).getId();
         return imageService.getImageContent(imageId, size)
-                .map(content -> CacheableBinaryResponses.of(request, content))
+                .map(content -> CacheableBinaryResponses.versioned(request, content))
                 .orElseThrow(NotFoundException::new);
     }
 

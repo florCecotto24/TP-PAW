@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.models.domain.file.ImageSize;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 import ar.edu.itba.paw.webapp.form.user.ProfilePictureRestForm;
@@ -41,11 +42,26 @@ public final class UserProfilePictureHttpSupport {
         this.formValidationSupport = formValidationSupport;
     }
 
-    /** Profile picture bytes; {@code size} picks a reduced copy ({@code null}: the original). */
-    public Response download(final long userId, final ImageSize size, final Request request) {
+    /**
+     * Profile picture bytes; {@code size} picks a reduced copy ({@code null}: the original). {@code version}
+     * is the {@code v} of {@code links.profilePicture}: only when it names the current photo are the bytes
+     * cached without revalidating, because the URL without it, or with an old one, serves the next photo too.
+     */
+    public Response download(
+            final long userId, final ImageSize size, final String version, final Request request) {
         return userService.findProfilePictureContent(userId, size)
-                .map(content -> CacheableBinaryResponses.of(request, content))
+                .map(content -> isCurrentVersion(userId, version)
+                        ? CacheableBinaryResponses.versioned(request, content)
+                        : CacheableBinaryResponses.of(request, content))
                 .orElseThrow(NotFoundException::new);
+    }
+
+    private boolean isCurrentVersion(final long userId, final String version) {
+        return version != null
+                && userService.getUserById(userId)
+                        .flatMap(User::getProfilePictureId)
+                        .filter(imageId -> version.equals(String.valueOf(imageId)))
+                        .isPresent();
     }
 
     /** {@code 201} when the user had no picture, {@code 204} when it replaced one. */

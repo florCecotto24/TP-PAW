@@ -14,20 +14,19 @@ import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.media.CarGalleryMediaContentTypes;
 
 /**
- * Shared conditional-GET support for publicly served binary media ({@code /reviews/{id}/image},
- * {@code /cars/{id}/pictures/{pictureId}} — images and gallery videos alike,
- * {@code /users/{id}/profile-picture}).
+ * Cache policy of the binary media the API serves. Both kinds carry a content-hash {@link EntityTag}.
  *
- * These URLs are stable but their content is editable (a user can replace their profile
- * picture, an owner can replace a car photo/video), so serving them with no cache policy at all
- * lets browsers/proxies apply heuristic caching that can keep showing stale bytes after an edit —
- * the URL never changes to bust it. Rather than an aggressive {@code max-age} (which has the same
- * staleness problem) this uses a content-hash {@link EntityTag} + {@code Cache-Control: no-cache}
- * (HTTP's confusingly-named "cache but always revalidate" directive): the client can keep a local
- * copy but must send {@code If-None-Match} first, so an edit is reflected on the very next request
- * while the byte-identical common case is a cheap 304 instead of a full re-download.
+ * <ul>
+ *   <li>{@link #versioned}: the URL names one content for good (a gallery item has its own id and a review
+ *       image is never replaced; a profile picture URL with its current {@code v}), so the client keeps it
+ *       for a year without asking again.</li>
+ *   <li>{@link #of}: the URL can serve other bytes later (the profile picture without {@code v}), so the
+ *       client keeps a copy but sends {@code If-None-Match} first and gets a 304 while it is the same.</li>
+ * </ul>
  */
 public final class CacheableBinaryResponses {
+
+    private static final int IMMUTABLE_MAX_AGE_SECONDS = 31536000;
 
     private CacheableBinaryResponses() {
     }
@@ -68,18 +67,33 @@ public final class CacheableBinaryResponses {
      * {@code application/octet-stream} and {@code attachment}, so a stored file can never run as a page of the app.
      */
     public static Response of(final Request request, final BinaryContent content) {
+        return conditional(request, content, noCacheMustRevalidate());
+    }
+
+    /**
+     * {@link #of} for a URL whose content never changes: {@code private}, because some of them are only
+     * served to certain viewers, and {@code immutable} for a year.
+     * With {@code size}, an image still waiting for its reduced copy is served whole: the same photo, only
+     * heavier, so keeping it is harmless.
+     */
+    public static Response versioned(final Request request, final BinaryContent content) {
+        return conditional(request, content, privateImmutable());
+    }
+
+    private static Response conditional(
+            final Request request, final BinaryContent content, final CacheControl cacheControl) {
         final EntityTag etag = new EntityTag(sha256Hex(content.getBytes()));
         final Response.ResponseBuilder notModified = request.evaluatePreconditions(etag);
         if (notModified != null) {
             return notModified
-                    .cacheControl(noCacheMustRevalidate())
+                    .cacheControl(cacheControl)
                     .header("X-Content-Type-Options", "nosniff")
                     .build();
         }
         final String contentType = mediaTypeWithoutCharset(content.getContentType());
         final Response.ResponseBuilder ok = Response.ok(content.getBytes())
                 .tag(etag)
-                .cacheControl(noCacheMustRevalidate())
+                .cacheControl(cacheControl)
                 .header("X-Content-Type-Options", "nosniff");
         if (CarGalleryMediaContentTypes.isServableInline(contentType)) {
             return ok.type(contentType).build();
@@ -105,6 +119,14 @@ public final class CacheableBinaryResponses {
         final CacheControl cacheControl = new CacheControl();
         cacheControl.setNoCache(true);
         cacheControl.setMustRevalidate(true);
+        return cacheControl;
+    }
+
+    private static CacheControl privateImmutable() {
+        final CacheControl cacheControl = new CacheControl();
+        cacheControl.setPrivate(true);
+        cacheControl.setMaxAge(IMMUTABLE_MAX_AGE_SECONDS);
+        cacheControl.getCacheExtension().put("immutable", "");
         return cacheControl;
     }
 
