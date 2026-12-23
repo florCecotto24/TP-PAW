@@ -550,7 +550,7 @@ public class UserServiceImpl implements UserService {
         // Service decides the role/verification state that distinguishes an admin-created account
         // from self-registration; UserDao#createUser persists what it is told.
         try {
-            return userDao.createUser(normalizedEmail, forename, surname, bcryptEncodedHash,
+            return userDao.createUser(normalizedEmail, forename.trim(), surname.trim(), bcryptEncodedHash,
                     UserRole.ADMIN, true, assignedByUserId);
         } catch (final DataIntegrityViolationException ex) {
             throw EmailAlreadyExistsException.wrapping(ex, MessageKeys.USER_EMAIL_ALREADY_EXISTS);

@@ -139,7 +139,7 @@ public class AdminServiceImpl implements AdminService {
                 AdminInvitationEmailPayload.builder()
                         .messageLocale(locale)
                         .recipientEmail(email)
-                        .recipientFullName(forename + " " + surname)
+                        .recipientFullName(newUser.getForename() + " " + newUser.getSurname())
                         .build());
         return newUser;
     }
