@@ -198,6 +198,19 @@ class CarDetailHttpTest {
         assertEquals("error.invalidRequestParameter", body(response).path("code").asText());
     }
 
+    @Test
+    void testAnUnreadableAcceptIsAnErrorOfTheApi() throws Exception {
+        // 1.Arrange - no media type at all
+
+        // 2.Act
+        final MockHttpServletResponse response = getCar("8JF>[R(Hqo", null);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus(), response.getContentAsString());
+        assertEquals(VndMediaType.ERROR_V1_JSON, response.getContentType().split(";")[0]);
+        assertEquals("error.invalidRequestParameter", body(response).path("code").asText());
+    }
+
     private MockHttpServletResponse getCar(final String accept, final String email) throws Exception {
         final long carId = jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = ?", Long.class, PLATE);
         return api.get("/cars/" + carId, accept, email == null ? null : ApiHttpClient.basic(email, PASSWORD));
