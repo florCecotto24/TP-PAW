@@ -2346,7 +2346,9 @@ paths:
     post:
       tags: [catalog]
       summary: Crear una marca
-      description: Toda marca nueva queda pendiente de aprobación (`validated` en false), también la que crea un admin.
+      description: >
+        La marca queda `validated = false` (pendiente de aprobación), la cree quien la cree: la
+        aprueba un admin con `PATCH /brands/{id}`.
       requestBody:
         required: true
         content:
