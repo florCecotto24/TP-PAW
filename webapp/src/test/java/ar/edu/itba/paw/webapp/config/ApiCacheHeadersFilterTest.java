@@ -22,6 +22,7 @@ import javax.ws.rs.core.MultivaluedHashMap;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.Variant;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -207,7 +208,10 @@ class ApiCacheHeadersFilterTest {
         } catch (final NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-        headers = CacheableBinaryResponses.of(requestWithoutMatchingEtag(sha256), content).getMetadata();
+        final Request request = requestWithoutMatchingEtag(sha256);
+        final List<Variant> variants = Variant.mediaTypes(MediaType.valueOf("image/png")).build();
+        when(request.selectVariant(variants)).thenReturn(variants.get(0));
+        headers = CacheableBinaryResponses.of(request, content).getMetadata();
 
         // 2.Act
         filter.filter(requestContext, responseContext);

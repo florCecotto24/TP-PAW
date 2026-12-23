@@ -10,6 +10,7 @@ import java.util.function.Function;
 import javax.ws.rs.NotFoundException;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -47,16 +48,18 @@ public final class ReservationReceiptHttpSupport {
         this.reservationResourceAccess = reservationResourceAccess;
     }
 
-    public Response downloadPayment(final long reservationId) {
+    public Response downloadPayment(final long reservationId, final Request request) {
         return download(
                 reservationId,
+                request,
                 reservationService::findPaymentReceiptContentForAdmin,
                 reservationService::findPaymentReceiptContentForParticipant);
     }
 
-    public Response downloadRefund(final long reservationId) {
+    public Response downloadRefund(final long reservationId, final Request request) {
         return download(
                 reservationId,
+                request,
                 reservationService::findRefundReceiptContentForAdmin,
                 reservationService::findRefundReceiptContentForParticipant);
     }
@@ -81,6 +84,7 @@ public final class ReservationReceiptHttpSupport {
 
     private Response download(
             final long reservationId,
+            final Request request,
             final Function<Long, Optional<BinaryContent>> forAdmin,
             final BiFunction<Long, Long, Optional<BinaryContent>> forParticipant) {
         final Optional<BinaryContent> content;
@@ -90,7 +94,7 @@ public final class ReservationReceiptHttpSupport {
             final RydenUserDetails viewer = currentUserResolver.requirePrincipal();
             content = forParticipant.apply(viewer.getUserId(), reservationId);
         }
-        return content.map(c -> CacheableBinaryResponses.sensitive(c, c.getFileName()))
+        return content.map(c -> CacheableBinaryResponses.sensitive(request, c, c.getFileName()))
                 .orElseThrow(NotFoundException::new);
     }
 

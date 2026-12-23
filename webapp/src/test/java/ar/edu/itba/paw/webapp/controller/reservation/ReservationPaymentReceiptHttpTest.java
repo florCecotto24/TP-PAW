@@ -14,6 +14,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -177,14 +179,15 @@ class ReservationPaymentReceiptHttpTest {
         assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
     }
 
-    @Test
-    void testTheReceiptIsNotServedToAClientThatOnlyAcceptsJson() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"application/json", "image/png"})
+    void testThePdfReceiptIsNotServedToAClientThatAcceptsOtherTypes(final String accept) throws Exception {
         // 1.Arrange
         putReceipt();
 
         // 2.Act
         final MockHttpServletResponse response = api.get(
-                "/reservations/" + reservationId + "/payment-receipt", "application/json",
+                "/reservations/" + reservationId + "/payment-receipt", accept,
                 ApiHttpClient.basic(RIDER, PASSWORD));
 
         // 3.Assert

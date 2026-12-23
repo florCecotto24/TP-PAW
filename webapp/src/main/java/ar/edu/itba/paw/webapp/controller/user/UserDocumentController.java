@@ -12,6 +12,7 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -54,8 +55,9 @@ public class UserDocumentController {
     @PreAuthorize("@userResourceAccess.isSelfOrAdmin(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response downloadDocument(
             @P("id") @PathParam("id") final long id,
-            @PathParam("documentType") final UserDocumentType documentType) {
-        return userDocumentHttpSupport.download(id, documentType);
+            @PathParam("documentType") final UserDocumentType documentType,
+            @Context final Request request) {
+        return userDocumentHttpSupport.download(id, documentType, request);
     }
 
     @PUT

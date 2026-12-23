@@ -12,6 +12,7 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -53,8 +54,8 @@ public class CarInsuranceController {
     @Produces({BinaryMediaTypes.IMAGE_JPEG, BinaryMediaTypes.IMAGE_PNG, BinaryMediaTypes.IMAGE_GIF,
             BinaryMediaTypes.IMAGE_WEBP, BinaryMediaTypes.APPLICATION_PDF})
     @PreAuthorize("@carResourceAccess.isOwnerOrAdminById(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response downloadInsurance(@P("id") @PathParam("id") final long carId) {
-        return carInsuranceHttpSupport.download(carId);
+    public Response downloadInsurance(@P("id") @PathParam("id") final long carId, @Context final Request request) {
+        return carInsuranceHttpSupport.download(carId, request);
     }
 
     @PUT

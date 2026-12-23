@@ -5,11 +5,13 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Optional;
 
+import javax.ws.rs.NotAcceptableException;
 import javax.ws.rs.core.CacheControl;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.EntityTag;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.Variant;
 
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.models.util.media.CarGalleryMediaContentTypes;
@@ -37,16 +39,20 @@ public final class CacheableBinaryResponses {
      * {@code Cache-Control: private, no-store} so no shared or local cache retains it, {@code nosniff}
      * so the browser cannot MIME-sniff it into an executable type, and {@code Content-Disposition:
      * attachment} so it downloads rather than rendering inline (defuses any stored-XSS via a crafted
-     * upload). No ETag/conditional caching: these must never be cached.
+     * upload). No ETag/conditional caching: these must never be cached. 406 when {@code request} does not accept
+     * the type of the file.
      */
-    public static Response sensitive(final BinaryContent content, final String downloadFileName) {
+    public static Response sensitive(
+            final Request request, final BinaryContent content, final String downloadFileName) {
+        final String contentType = mediaTypeWithoutCharset(content.getContentType());
+        requireAcceptable(request, contentType);
         final CacheControl noStore = new CacheControl();
         noStore.setPrivate(true);
         noStore.setNoStore(true);
         noStore.setNoCache(true);
         final String safeName = sanitizeFileName(downloadFileName);
         return Response.ok(content.getBytes())
-                .type(mediaTypeWithoutCharset(content.getContentType()))
+                .type(contentType)
                 .cacheControl(noStore)
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Disposition", "attachment; filename=\"" + safeName + "\"")
@@ -66,7 +72,8 @@ public final class CacheableBinaryResponses {
      * Builds a conditional 200 (or 304 if {@code request}'s {@code If-None-Match} still matches, or 412 if its
      * {@code If-Match} does not). Only raster
      * images and the allowed videos are served inline with their stored type; anything else goes out as
-     * {@code application/octet-stream} and {@code attachment}, so a stored file can never run as a page of the app.
+     * {@code application/octet-stream} and {@code attachment}, so a stored file can never run as a page of the app. 406
+     * when {@code request} does not accept the type the file goes out with.
      */
     public static Response of(final Request request, final BinaryContent content) {
         return conditional(request, content, noCacheMustRevalidate());
@@ -84,6 +91,10 @@ public final class CacheableBinaryResponses {
 
     private static Response conditional(
             final Request request, final BinaryContent content, final CacheControl cacheControl) {
+        final String storedType = mediaTypeWithoutCharset(content.getContentType());
+        final boolean inline = CarGalleryMediaContentTypes.isServableInline(storedType);
+        final String contentType = inline ? storedType : MediaType.APPLICATION_OCTET_STREAM;
+        requireAcceptable(request, contentType);
         final EntityTag etag = new EntityTag(sha256Hex(content.getBytes()));
         final Optional<Response.ResponseBuilder> notModified = Preconditions.notModified(request, etag);
         if (notModified.isPresent()) {
@@ -92,17 +103,25 @@ public final class CacheableBinaryResponses {
                     .header("X-Content-Type-Options", "nosniff")
                     .build();
         }
-        final String contentType = mediaTypeWithoutCharset(content.getContentType());
         final Response.ResponseBuilder ok = Response.ok(content.getBytes())
+                .type(contentType)
                 .tag(etag)
                 .cacheControl(cacheControl)
                 .header("X-Content-Type-Options", "nosniff");
-        if (CarGalleryMediaContentTypes.isServableInline(contentType)) {
-            return ok.type(contentType).build();
+        if (!inline) {
+            ok.header("Content-Disposition", "attachment; filename=\"download\"");
         }
-        return ok.type(MediaType.APPLICATION_OCTET_STREAM)
-                .header("Content-Disposition", "attachment; filename=\"download\"")
-                .build();
+        return ok.build();
+    }
+
+    /**
+     * {@code @Produces} lists every type a file may have; the one this file has is only known here, and serving it
+     * to who asked for another one would break the negotiation.
+     */
+    private static void requireAcceptable(final Request request, final String contentType) {
+        if (request.selectVariant(Variant.mediaTypes(MediaType.valueOf(contentType)).build()) == null) {
+            throw new NotAcceptableException();
+        }
     }
 
     /**

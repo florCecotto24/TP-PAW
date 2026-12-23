@@ -203,12 +203,13 @@ class CarPictureHttpTest {
         assertTrue(response.getContentAsString().contains("error.preconditionFailed"), response.getContentAsString());
     }
 
-    @Test
-    void testAClientThatAcceptsNoRepresentationOfAPictureIsNotAcceptable() throws Exception {
-        // 1.Arrange — a PDF is neither the metadata nor the bytes
+    @ParameterizedTest
+    @ValueSource(strings = {"application/pdf", "image/jpeg", "video/*"})
+    void testAClientThatAcceptsNoRepresentationOfAPictureIsNotAcceptable(final String accept) throws Exception {
+        // 1.Arrange — the photo is a PNG: nothing else is the metadata nor the bytes
 
         // 2.Act
-        final MockHttpServletResponse response = api.get(picture(PHOTO), "application/pdf", null);
+        final MockHttpServletResponse response = api.get(picture(PHOTO), accept, null);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_ACCEPTABLE, response.getStatus());

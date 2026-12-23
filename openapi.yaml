@@ -103,7 +103,8 @@ info:
     - Un `Accept` que no admite ninguno de los tipos de la respuesta da
       `406 Not Acceptable` (por ejemplo, `application/json` sobre un recurso
       que solo sirve su tipo propio `vnd.paw`, o sobre un binario que solo
-      sirve imágenes o PDF).
+      sirve imágenes o PDF). En un archivo guardado cuenta el tipo de ese archivo:
+      `image/jpeg` sobre una foto PNG también es un `406`.
     - Un `Content-Type` que la operación no consume da `415 Unsupported Media
       Type` (por ejemplo, `application/json` en vez del tipo `vnd.paw` del
       recurso, o un comprobante que no es imagen ni PDF).
@@ -2828,7 +2829,7 @@ components:
     NotAcceptable:
       description: >
         406 — El `Accept` no admite ninguno de los tipos que sirve el recurso (por ejemplo,
-        `application/json` sobre un binario).
+        `application/json` sobre un binario, o `application/pdf` sobre un comprobante que es una foto).
     UnsupportedMediaType:
       description: >
         415 — El `Content-Type` del body no es uno de los tipos que consume la operación.

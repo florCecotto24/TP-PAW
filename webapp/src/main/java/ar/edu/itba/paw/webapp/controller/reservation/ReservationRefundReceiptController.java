@@ -11,6 +11,7 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -46,8 +47,8 @@ public class ReservationRefundReceiptController {
             BinaryMediaTypes.IMAGE_WEBP, BinaryMediaTypes.APPLICATION_PDF})
     @PreAuthorize(
             "@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response download(@P("id") @PathParam("id") final long reservationId) {
-        return reservationReceiptHttpSupport.downloadRefund(reservationId);
+    public Response download(@P("id") @PathParam("id") final long reservationId, @Context final Request request) {
+        return reservationReceiptHttpSupport.downloadRefund(reservationId, request);
     }
 
     @PUT
