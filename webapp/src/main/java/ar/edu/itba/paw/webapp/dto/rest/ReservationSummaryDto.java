@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 
 import javax.ws.rs.core.UriInfo;
 
@@ -13,8 +12,6 @@ import ar.edu.itba.paw.webapp.support.ReservationRestEnums;
  * ({@code application/vnd.paw.reservation.summary.v1+json}).
  */
 public final class ReservationSummaryDto {
-
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private String startDate;
     private String endDate;
@@ -29,8 +26,8 @@ public final class ReservationSummaryDto {
 
     public static ReservationSummaryDto fromCard(final ReservationCard card, final UriInfo uriInfo) {
         final ReservationSummaryDto dto = new ReservationSummaryDto();
-        dto.startDate = ISO_OFFSET.format(card.getStartDate());
-        dto.endDate = ISO_OFFSET.format(card.getEndDate());
+        dto.startDate = RestDateTimes.format(card.getStartDate());
+        dto.endDate = RestDateTimes.format(card.getEndDate());
         dto.status = ReservationRestEnums.toRestName(card.getStatus());
         dto.totalPrice = card.getTotalPrice();
         dto.paymentRefundRequired = card.isPaymentRefundRequired();

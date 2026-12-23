@@ -49,6 +49,7 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 })
 class ReservationCreateHttpTest {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String OWNER = "create-owner@example.com";
     private static final String RIDER = "create-rider@example.com";
     private static final String UNDOCUMENTED = "create-undocumented@example.com";
@@ -128,6 +129,20 @@ class ReservationCreateHttpTest {
         final long reservationId = jdbcTemplate.queryForObject("SELECT id FROM reservations", Long.class);
         assertTrue(response.getHeader("Location").endsWith("/reservations/" + reservationId),
                 response.getHeader("Location"));
+    }
+
+    @Test
+    void testTheCreatedReservationReadsTheSameAtItsLocation() throws Exception {
+        // 1.Arrange
+        final MockHttpServletResponse created = create(RIDER);
+        final long reservationId = jdbcTemplate.queryForObject("SELECT id FROM reservations", Long.class);
+
+        // 2.Act
+        final MockHttpServletResponse read = api.get("/reservations/" + reservationId,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(JSON.readTree(created.getContentAsString()), JSON.readTree(read.getContentAsString()));
     }
 
     @Test

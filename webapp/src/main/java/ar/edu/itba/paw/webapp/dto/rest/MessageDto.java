@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
-import java.time.format.DateTimeFormatter;
-
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
@@ -11,8 +9,6 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
  * REST chat message representation ({@code application/vnd.paw.message.v1+json}).
  */
 public final class MessageDto {
-
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private String body;
     private String createdAt;
@@ -27,7 +23,7 @@ public final class MessageDto {
     public static MessageDto fromDto(final ReservationMessageDto dto, final UriInfo uriInfo) {
         final MessageDto out = new MessageDto();
         out.body = dto.getBody();
-        out.createdAt = dto.getCreatedAt() == null ? null : ISO_OFFSET.format(dto.getCreatedAt());
+        out.createdAt = RestDateTimes.format(dto.getCreatedAt());
         out.seen = dto.isSeen();
         out.hasAttachment = dto.getAttachment() != null;
         out.attachment = MessageAttachmentDto.fromInternal(dto.getAttachment());

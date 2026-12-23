@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 
 import javax.ws.rs.core.UriInfo;
 
@@ -13,8 +12,6 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
  * REST reservation representation ({@code application/vnd.paw.reservation.v1+json}).
  */
 public final class ReservationDto {
-
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private String startDate;
     private String endDate;
@@ -73,26 +70,24 @@ public final class ReservationDto {
 
         public ReservationDto build() {
             final ReservationDto dto = new ReservationDto();
-            dto.startDate = ISO_OFFSET.format(reservation.getStartDate());
-            dto.endDate = ISO_OFFSET.format(reservation.getEndDate());
+            dto.startDate = RestDateTimes.format(reservation.getStartDate());
+            dto.endDate = RestDateTimes.format(reservation.getEndDate());
             dto.status = ReservationRestEnums.toRestName(reservation.getStatus());
             dto.totalPrice = reservation.getTotalPrice();
             dto.carReturned = reservation.isCarReturned();
             dto.carReturnedAt = reservation.getCarReturnedAt()
-                    .map(ISO_OFFSET::format)
+                    .map(RestDateTimes::format)
                     .orElse(null);
             dto.paymentProofDeadlineAt = reservation.getPaymentProofDeadlineAt()
-                    .map(ISO_OFFSET::format)
+                    .map(RestDateTimes::format)
                     .orElse(null);
             dto.refundProofDeadlineAt = reservation.getRefundProofDeadlineAt()
-                    .map(ISO_OFFSET::format)
+                    .map(RestDateTimes::format)
                     .orElse(null);
             dto.paymentRefundRequired = reservation.isPaymentRefundRequired();
             dto.hasPaymentReceipt = hasPaymentReceipt;
             dto.hasRefundReceipt = hasRefundReceipt;
-            dto.createdAt = reservation.getCreatedAt() == null
-                    ? null
-                    : ISO_OFFSET.format(reservation.getCreatedAt());
+            dto.createdAt = RestDateTimes.format(reservation.getCreatedAt());
             dto.links = ReservationLinks.reservation(reservation, ownerId, uriInfo).build();
             if (pickupAvailabilityId != null) {
                 dto.links.withAvailability(RestUriUtils.carAvailabilityUri(

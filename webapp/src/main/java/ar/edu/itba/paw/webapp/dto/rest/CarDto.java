@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 
 import javax.ws.rs.core.UriInfo;
 
@@ -13,8 +12,6 @@ import ar.edu.itba.paw.webapp.support.CarRestEnums;
  * {@link CarPrivateDto}.
  */
 public final class CarDto {
-
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private Integer year;
     private String powertrain;
@@ -48,7 +45,7 @@ public final class CarDto {
         dto.brandName = car.getBrand();
         dto.modelName = car.getModel();
         dto.hasInsurance = car.getInsuranceFileId().isPresent();
-        dto.createdAt = car.getCreatedAt() == null ? null : ISO_OFFSET.format(car.getCreatedAt());
+        dto.createdAt = RestDateTimes.format(car.getCreatedAt());
         dto.links = CarLinks.forCar(car, coverPictureId, uriInfo);
         return dto;
     }

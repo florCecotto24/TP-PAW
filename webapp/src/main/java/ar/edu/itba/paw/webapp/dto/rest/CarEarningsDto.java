@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 
 import javax.ws.rs.core.UriInfo;
 
@@ -13,8 +12,6 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
  * ({@code application/vnd.paw.car.earnings.v1+json}).
  */
 public final class CarEarningsDto {
-
-    private static final DateTimeFormatter ISO_OFFSET = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private final BigDecimal totalEarnings;
     private final BigDecimal pendingEarnings;
@@ -47,7 +44,7 @@ public final class CarEarningsDto {
     public static CarEarningsDto from(
             final CarEarningsSummary summary, final long carId, final UriInfo uriInfo) {
         final String nextDate = summary.getNextReservationDate()
-                .map(ISO_OFFSET::format)
+                .map(RestDateTimes::format)
                 .orElse(null);
         final StatusCounts counts = StatusCounts.of(
                 summary.getPendingReservations(),

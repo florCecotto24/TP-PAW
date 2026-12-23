@@ -108,6 +108,13 @@ info:
       Type` (por ejemplo, `application/json` en vez del tipo `vnd.paw` del
       recurso, o un comprobante que no es imagen ni PDF).
 
+    ## Fechas
+
+    Toda fecha con hora sale en ISO 8601, en UTC y hasta el milisegundo
+    (`2026-12-28T13:00:00Z`), igual en la respuesta de un `POST` que en el `GET`
+    de su `Location`. Las que son sólo un día (`format: date`) son días de
+    Argentina, sin zona.
+
     ## Idioma
 
     Los mensajes de error (`message` de `ErrorDto`) salen en el idioma pedido:
