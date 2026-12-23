@@ -23,6 +23,8 @@ export interface ReservationSummaryDto {
   endDate: string;
   status: ReservationStatus;
   totalPrice: number;
+  paymentRefundRequired: boolean;
+  hasRefundReceipt: boolean;
   links: Links;
 }
 

@@ -2,6 +2,7 @@ import { CarReservationCard } from '../../../components/ryden';
 import { idFromUri } from '../../../api/uri';
 import { formatDateTime, formatPrice } from '../format';
 import { useReservationCarName } from '../hooks/useReservationCarName';
+import { isRefundPending } from '../reservationActions';
 import type { ReservationSummaryDto } from '../types';
 import { myReservationDetailTo } from '../../../routes/navigationState';
 
@@ -37,6 +38,7 @@ export default function ReservationListCard({
         totalPrice: formatPrice(reservation.totalPrice),
       }}
       to={linkTarget}
+      refundReceiptPending={role === 'owner' && isRefundPending(reservation)}
     />
   );
 }

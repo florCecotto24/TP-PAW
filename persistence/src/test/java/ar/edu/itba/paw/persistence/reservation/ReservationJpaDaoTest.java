@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -844,6 +845,38 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(found, page.getTotalItems());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testGetOwnerReservationCardsTellsIfTheReservationOwesARefund(final boolean refundRequired) {
+        // 1. Arrange
+        insertReservation("cancelled_by_owner", refundRequired, null, null);
+        final ReservationSearchCriteria criteria = ReservationSearchCriteria.builder()
+                .ownerId(ownerId).pageSize(10).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getOwnerReservationCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(refundRequired),
+                page.getContent().stream().map(ReservationCard::isPaymentRefundRequired).toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testGetOwnerReservationCardsTellsIfTheRefundReceiptIsUploaded(final boolean receiptUploaded) {
+        // 1. Arrange
+        insertReservation("cancelled_by_owner", true, receiptUploaded ? insertStoredFile("refund.pdf") : null, null);
+        final ReservationSearchCriteria criteria = ReservationSearchCriteria.builder()
+                .ownerId(ownerId).pageSize(10).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.getOwnerReservationCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(receiptUploaded),
+                page.getContent().stream().map(ReservationCard::hasRefundReceipt).toList());
     }
 
     @Test

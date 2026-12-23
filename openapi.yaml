@@ -3532,6 +3532,8 @@ components:
         endDate: { type: string, format: date-time, description: UTC. }
         status: { $ref: "#/components/schemas/ReservationStatus" }
         totalPrice: { type: number }
+        paymentRefundRequired: { type: boolean }
+        hasRefundReceipt: { type: boolean }
         links:
           allOf:
             - $ref: "#/components/schemas/ReservationLinks"

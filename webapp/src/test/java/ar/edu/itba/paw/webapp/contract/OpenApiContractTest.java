@@ -919,6 +919,8 @@ class OpenApiContractTest {
         dto.setEndDate("2026-06-05T18:00:00+00:00");
         dto.setStatus("pending");
         dto.setTotalPrice(new BigDecimal("15000.00"));
+        dto.setPaymentRefundRequired(false);
+        dto.setHasRefundReceipt(false);
         dto.setLinks(ReservationLinksDto.ofSelf("/reservations/1")
                 .withCar("/cars/10")
                 .withMessages("/reservations/1/messages")

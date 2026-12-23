@@ -20,6 +20,8 @@ export interface CarReservationCardProps {
   reservation: CarReservationCardData;
   /** SPA path or AppLinkTarget with hypermedia state. */
   to: string | AppLinkTarget;
+  /** The viewer still has to upload the refund receipt of this reservation. */
+  refundReceiptPending?: boolean;
 }
 
 export function statusBadgeClass(statusKey: string): string {
@@ -31,7 +33,11 @@ export function statusBadgeClass(statusKey: string): string {
 }
 
 /** A reservation in the lists: its car, dates, total and status. */
-export default function CarReservationCard({ reservation, to }: CarReservationCardProps) {
+export default function CarReservationCard({
+  reservation,
+  to,
+  refundReceiptPending = false,
+}: CarReservationCardProps) {
   const { t } = useTranslation();
   const pathname = isAppLinkTarget(to) ? to.pathname : to;
   const linkState = isAppLinkTarget(to) ? to.state : undefined;
@@ -65,6 +71,12 @@ export default function CarReservationCard({ reservation, to }: CarReservationCa
         <span className={`badge ${statusBadgeClass(reservation.statusKey)}`}>
           {t(`enum.reservation.status.${reservation.statusKey}`)}
         </span>
+        {refundReceiptPending ? (
+          <span className="reservation-card__refund-badge">
+            <i className="bi bi-cash-coin flex-shrink-0" aria-hidden="true"></i>
+            <span>{t('myReservations.card.refundReceiptPending')}</span>
+          </span>
+        ) : null}
       </div>
       <div className="row g-0 align-items-stretch">
         <div className="col-12 col-md-3 reservation-card__media-wrap">{media}</div>

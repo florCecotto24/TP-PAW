@@ -284,7 +284,15 @@ describe('openapi.yaml contract (frontend)', () => {
   it('testReservationSummaryDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'ReservationSummaryDto');
-    const frontendShape = ['startDate', 'endDate', 'status', 'totalPrice', 'links'];
+    const frontendShape = [
+      'startDate',
+      'endDate',
+      'status',
+      'totalPrice',
+      'paymentRefundRequired',
+      'hasRefundReceipt',
+      'links',
+    ];
 
     // 2.Act
     frontendShape.sort();

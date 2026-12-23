@@ -92,6 +92,20 @@ class ReservationListSupportTest {
     }
 
     @Test
+    void testASummaryTellsThatTheRefundReceiptIsPending() {
+        // 1.Arrange
+        stubUriInfo();
+
+        // 2.Act
+        final Response response = support.pagedReservations(onePage(), paging(), uriInfo);
+
+        // 3.Assert
+        final ReservationSummaryDto summary = summaries(response).get(0);
+        Assertions.assertEquals(
+                List.of(true, false), List.of(summary.getPaymentRefundRequired(), summary.getHasRefundReceipt()));
+    }
+
+    @Test
     void testPagedReservationsReturnsNoContentWhenEmpty() {
         // 1.Arrange
         final Page<ReservationCard> empty = new Page<>(List.of(), 0, 10, 0L);
@@ -122,7 +136,7 @@ class ReservationListSupportTest {
         final OffsetDateTime start = OffsetDateTime.parse("2026-12-20T10:00:00-03:00");
         final ReservationCard card = new ReservationCard(
                 RESERVATION_ID, 7L, 5L, 9L, new BigDecimal("100.00"), 0L,
-                start, start.plusDays(2), Reservation.Status.ACCEPTED);
+                start, start.plusDays(2), Reservation.Status.CANCELLED_BY_OWNER, true, false);
         return new Page<>(List.of(card), 0, 10, 1L);
     }
 

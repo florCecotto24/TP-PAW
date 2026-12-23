@@ -857,7 +857,8 @@ public class ReservationJpaDao implements ReservationDao {
             cards.add(new ReservationCard(
                     r.getId(), c.getId(), r.getRiderId(), c.getOwnerId(),
                     r.getTotalPrice(), imageId,
-                    r.getStartDate(), r.getEndDate(), r.getStatus()));
+                    r.getStartDate(), r.getEndDate(), r.getStatus(),
+                    r.isPaymentRefundRequired(), r.getPaymentRefundReceiptFile().isPresent()));
         }
         return cards;
     }
