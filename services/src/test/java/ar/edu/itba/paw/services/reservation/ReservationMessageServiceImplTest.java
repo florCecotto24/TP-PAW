@@ -222,6 +222,8 @@ class ReservationMessageServiceImplTest {
                 1L, RESERVATION_ID, RIDER_ID,
                 "Hello", OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), false,
                 null, null, null, null);
+        Mockito.when(reservationService.getReservationById(RESERVATION_ID))
+                .thenReturn(Optional.of(reservation(Reservation.Status.ACCEPTED)));
         Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 0, 50))
                 .thenReturn(List.of(fromRider));
 

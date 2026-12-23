@@ -16,6 +16,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,6 +46,8 @@ class ReservationMessageListHttpTest {
     private static final String OWNER = "list-owner@example.com";
     private static final String RIDER = "list-rider@example.com";
     private static final String STRANGER = "list-stranger@example.com";
+    private static final String ADMIN = "list-admin@example.com";
+    private static final long MISSING_RESERVATION_ID = 987654L;
     private static final String PASSWORD = "secret-pass-12";
 
     @Autowired
@@ -70,6 +74,8 @@ class ReservationMessageListHttpTest {
         insertAccount(OWNER);
         insertAccount(RIDER);
         insertAccount(STRANGER);
+        insertAccount(ADMIN);
+        jdbcTemplate.update("UPDATE users SET user_role = 'ADMIN' WHERE email = ?", ADMIN);
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES ('Lister', TRUE)");
         jdbcTemplate.update(
                 "INSERT INTO car_models (brand_id, name, validated, type)"
@@ -185,6 +191,62 @@ class ReservationMessageListHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
         assertEquals(messageIds.size(), JdbcTestUtils.countRowsInTable(jdbcTemplate, "reservation_messages"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {RIDER, ADMIN})
+    void testTheChatOfAMissingReservationIsNotFound(final String viewer) throws Exception {
+        // 1.Arrange — no reservation has that id
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reservations/" + MISSING_RESERVATION_ID + "/messages",
+                VndMediaType.MESSAGE_LIST_V1_JSON, ApiHttpClient.basic(viewer, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {RIDER, ADMIN})
+    void testThePollOfAMissingReservationIsNotFound(final String viewer) throws Exception {
+        // 1.Arrange
+        final String after = "after=" + messageUrn(MISSING_RESERVATION_ID, messageIds.get(0));
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get("/reservations/" + MISSING_RESERVATION_ID + "/messages",
+                VndMediaType.MESSAGE_LIST_V1_JSON, ApiHttpClient.basic(viewer, PASSWORD),
+                request -> request.setQueryString(after));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {RIDER, ADMIN})
+    void testAMessageOfAMissingReservationIsNotFound(final String viewer) throws Exception {
+        // 1.Arrange — no reservation has that id
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/reservations/" + MISSING_RESERVATION_ID + "/messages/" + messageIds.get(0),
+                VndMediaType.MESSAGE_V1_JSON, ApiHttpClient.basic(viewer, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
+    @Test
+    void testNobodyWritesInTheChatOfAMissingReservation() throws Exception {
+        // 1.Arrange
+        final String body = "--chat\r\nContent-Disposition: form-data; name=\"body\"\r\n\r\nHello\r\n--chat--\r\n";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.post("/reservations/" + MISSING_RESERVATION_ID + "/messages",
+                "multipart/form-data; boundary=chat", body,
+                VndMediaType.MESSAGE_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
     }
 
     private MockHttpServletResponse list(final String query) throws Exception {

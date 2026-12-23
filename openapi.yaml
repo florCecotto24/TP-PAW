@@ -2017,6 +2017,7 @@ paths:
             Link: { $ref: "#/components/headers/Link-Pagination" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [reservations]
       summary: Enviar un mensaje (participantes)
