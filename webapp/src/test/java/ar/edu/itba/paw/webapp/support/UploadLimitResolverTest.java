@@ -22,7 +22,7 @@ import ar.edu.itba.paw.policy.ProfileDocumentUploadPolicy;
 import ar.edu.itba.paw.services.file.ImageService;
 
 @ExtendWith(MockitoExtension.class)
-class UploadLimitsTest {
+class UploadLimitResolverTest {
 
     @Mock
     private CarGalleryUploadPolicy carGalleryUploadPolicy;
@@ -36,7 +36,7 @@ class UploadLimitsTest {
     private ImageService imageService;
 
     @InjectMocks
-    private UploadLimits uploadLimits;
+    private UploadLimitResolver uploadLimitResolver;
 
     @ParameterizedTest
     @CsvSource({"video/mp4, clip.mp4", "application/octet-stream, clip.mov"})
@@ -46,7 +46,7 @@ class UploadLimitsTest {
         Mockito.when(carGalleryUploadPolicy.getMaxVideoMegabytesRoundedUp()).thenReturn(25);
 
         // 2.Act
-        final UploadLimit limit = uploadLimits.galleryMedia(part(contentType, fileName));
+        final UploadLimit limit = uploadLimitResolver.galleryMedia(part(contentType, fileName));
 
         // 3.Assert
         assertEquals(new UploadLimit(2500, "car.gallery.video.tooLarge", 25), limit);
@@ -60,7 +60,7 @@ class UploadLimitsTest {
         Mockito.when(carGalleryUploadPolicy.getMaxImageMegabytesRoundedUp()).thenReturn(20);
 
         // 2.Act
-        final UploadLimit limit = uploadLimits.galleryMedia(part(contentType, fileName));
+        final UploadLimit limit = uploadLimitResolver.galleryMedia(part(contentType, fileName));
 
         // 3.Assert
         assertEquals(new UploadLimit(2000, "image.file.tooLarge", 20), limit);
@@ -73,7 +73,7 @@ class UploadLimitsTest {
         Mockito.when(profileDocumentUploadPolicy.getMaxMegabytesRoundedUp()).thenReturn(5);
 
         // 2.Act
-        final UploadLimit limit = uploadLimits.carInsurance();
+        final UploadLimit limit = uploadLimitResolver.carInsurance();
 
         // 3.Assert
         assertEquals(new UploadLimit(500, "car.insurance.tooLarge", 5), limit);
@@ -88,7 +88,7 @@ class UploadLimitsTest {
         Mockito.when(profileDocumentUploadPolicy.getMaxBytes()).thenReturn(500);
 
         // 2.Act
-        final long maxBytes = uploadLimits.multipartMaxBytes(MultipartUpload.Kind.CAR_PUBLISH);
+        final long maxBytes = uploadLimitResolver.multipartMaxBytes(MultipartUpload.Kind.CAR_PUBLISH);
 
         // 3.Assert
         assertEquals(2_400_000_000L + 500 + 16 * 1024 + 10 * 4 * 1024, maxBytes);
@@ -101,7 +101,7 @@ class UploadLimitsTest {
         Mockito.when(carGalleryUploadPolicy.getMaxVideoBytes()).thenReturn(2500);
 
         // 2.Act
-        final long maxBytes = uploadLimits.multipartMaxBytes(MultipartUpload.Kind.CAR_PICTURE);
+        final long maxBytes = uploadLimitResolver.multipartMaxBytes(MultipartUpload.Kind.CAR_PICTURE);
 
         // 3.Assert
         assertEquals(2500 + 4 * 1024, maxBytes);
@@ -113,7 +113,7 @@ class UploadLimitsTest {
         Mockito.when(chatAttachmentUploadPolicy.getMaxBytes()).thenReturn(2500);
 
         // 2.Act
-        final long maxBytes = uploadLimits.multipartMaxBytes(MultipartUpload.Kind.CHAT_MESSAGE);
+        final long maxBytes = uploadLimitResolver.multipartMaxBytes(MultipartUpload.Kind.CHAT_MESSAGE);
 
         // 3.Assert
         assertEquals(2500 + 16 * 1024 + 2 * 4 * 1024, maxBytes);
@@ -125,7 +125,7 @@ class UploadLimitsTest {
         Mockito.when(imageService.getMaxImageBytes()).thenReturn(2000L);
 
         // 2.Act
-        final long maxBytes = uploadLimits.multipartMaxBytes(MultipartUpload.Kind.REVIEW);
+        final long maxBytes = uploadLimitResolver.multipartMaxBytes(MultipartUpload.Kind.REVIEW);
 
         // 3.Assert
         assertEquals(2000 + 16 * 1024 + 4 * 4 * 1024, maxBytes);

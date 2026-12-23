@@ -41,7 +41,7 @@ public final class CarPublishSupport {
     private final CarCreateRequestSupport carCreateRequestSupport;
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
     private final ObjectMapper objectMapper;
     private final CarGalleryUploadPolicy carGalleryUploadPolicy;
 
@@ -51,14 +51,14 @@ public final class CarPublishSupport {
             final CarCreateRequestSupport carCreateRequestSupport,
             final FormValidationSupport formValidationSupport,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final UploadLimits uploadLimits,
+            final UploadLimitResolver uploadLimitResolver,
             final ObjectMapper objectMapper,
             final CarGalleryUploadPolicy carGalleryUploadPolicy) {
         this.carPublishingService = carPublishingService;
         this.carCreateRequestSupport = carCreateRequestSupport;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
-        this.uploadLimits = uploadLimits;
+        this.uploadLimitResolver = uploadLimitResolver;
         this.objectMapper = objectMapper;
         this.carGalleryUploadPolicy = carGalleryUploadPolicy;
     }
@@ -86,7 +86,7 @@ public final class CarPublishSupport {
     }
 
     private CarCreateForm readCarCreateForm(final InputStream carPart) throws IOException {
-        final byte[] carJson = binaryPayloadSupport.readValidatedBody(carPart, uploadLimits.carForm());
+        final byte[] carJson = binaryPayloadSupport.readValidatedBody(carPart, uploadLimitResolver.carForm());
         final CarCreateForm form = objectMapper.readValue(carJson, CarCreateForm.class);
         if (form == null) {
             throw new BadRequestException(MessageKeys.ERROR_MALFORMED_JSON);
@@ -112,7 +112,7 @@ public final class CarPublishSupport {
             if (stream == null) {
                 continue;
             }
-            final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimits.galleryMedia(part));
+            final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimitResolver.galleryMedia(part));
             if (bytes.length == 0) {
                 continue;
             }
@@ -135,7 +135,8 @@ public final class CarPublishSupport {
         if (insuranceStream == null) {
             return OptionalInsurance.empty();
         }
-        final byte[] insuranceBytes = binaryPayloadSupport.readValidatedBody(insuranceStream, uploadLimits.carInsurance());
+        final byte[] insuranceBytes = binaryPayloadSupport.readValidatedBody(
+                insuranceStream, uploadLimitResolver.carInsurance());
         final String insuranceName = insurancePart.getContentDisposition() != null
                 ? insurancePart.getContentDisposition().getFileName()
                 : "insurance";

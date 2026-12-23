@@ -23,18 +23,18 @@ public final class ReviewSubmitSupport {
     private final FormValidationSupport formValidationSupport;
     private final ReviewService reviewService;
     private final BinaryPayloadSupport binaryPayloadSupport;
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
 
     @Autowired
     public ReviewSubmitSupport(
             final FormValidationSupport formValidationSupport,
             final ReviewService reviewService,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final UploadLimits uploadLimits) {
+            final UploadLimitResolver uploadLimitResolver) {
         this.formValidationSupport = formValidationSupport;
         this.reviewService = reviewService;
         this.binaryPayloadSupport = binaryPayloadSupport;
-        this.uploadLimits = uploadLimits;
+        this.uploadLimitResolver = uploadLimitResolver;
     }
 
     public Response submit(
@@ -83,7 +83,7 @@ public final class ReviewSubmitSupport {
         if (stream == null) {
             return OptionalReviewImage.empty();
         }
-        final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimits.image());
+        final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimitResolver.image());
         if (bytes.length == 0) {
             return OptionalReviewImage.empty();
         }

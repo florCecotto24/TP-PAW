@@ -51,7 +51,7 @@ import ar.edu.itba.paw.webapp.config.properties.AppSecurityOtpProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 import ar.edu.itba.paw.webapp.filter.RydenLocaleFilter;
 import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
-import ar.edu.itba.paw.webapp.support.UploadLimits;
+import ar.edu.itba.paw.webapp.support.UploadLimitResolver;
 
 /**
  * Root Spring configuration for the SPA + REST stack: JPA, validation, async mail, security, and services.
@@ -289,8 +289,8 @@ public class WebConfig {
     }
 
     @Bean
-    public MultipartSizeFilter multipartSizeFilter(final UploadLimits uploadLimits) {
-        return new MultipartSizeFilter(uploadLimits);
+    public MultipartSizeFilter multipartSizeFilter(final UploadLimitResolver uploadLimitResolver) {
+        return new MultipartSizeFilter(uploadLimitResolver);
     }
 
     @Bean(name = "taskScheduler")

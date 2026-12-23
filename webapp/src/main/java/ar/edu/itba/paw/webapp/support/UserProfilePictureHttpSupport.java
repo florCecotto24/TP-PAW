@@ -26,18 +26,18 @@ public final class UserProfilePictureHttpSupport {
 
     private final UserService userService;
     private final BinaryPayloadSupport binaryPayloadSupport;
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
     private final FormValidationSupport formValidationSupport;
 
     @Autowired
     public UserProfilePictureHttpSupport(
             final UserService userService,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final UploadLimits uploadLimits,
+            final UploadLimitResolver uploadLimitResolver,
             final FormValidationSupport formValidationSupport) {
         this.userService = userService;
         this.binaryPayloadSupport = binaryPayloadSupport;
-        this.uploadLimits = uploadLimits;
+        this.uploadLimitResolver = uploadLimitResolver;
         this.formValidationSupport = formValidationSupport;
     }
 
@@ -52,7 +52,7 @@ public final class UserProfilePictureHttpSupport {
     public Response upload(
             final long userId, final InputStream body, final HttpHeaders httpHeaders, final UriInfo uriInfo)
             throws IOException {
-        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimits.image());
+        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimitResolver.image());
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;

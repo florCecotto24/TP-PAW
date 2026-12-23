@@ -25,16 +25,16 @@ public final class UserDocumentHttpSupport {
 
     private final UserService userService;
     private final BinaryPayloadSupport binaryPayloadSupport;
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
 
     @Autowired
     public UserDocumentHttpSupport(
             final UserService userService,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final UploadLimits uploadLimits) {
+            final UploadLimitResolver uploadLimitResolver) {
         this.userService = userService;
         this.binaryPayloadSupport = binaryPayloadSupport;
-        this.uploadLimits = uploadLimits;
+        this.uploadLimitResolver = uploadLimitResolver;
     }
 
     public Response download(final long userId, final UserDocumentType type) {
@@ -50,7 +50,7 @@ public final class UserDocumentHttpSupport {
             final InputStream body,
             final HttpHeaders httpHeaders,
             final UriInfo uriInfo) throws IOException {
-        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimits.profileDocument());
+        final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimitResolver.profileDocument());
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
