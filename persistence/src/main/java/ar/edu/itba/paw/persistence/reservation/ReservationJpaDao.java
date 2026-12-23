@@ -645,34 +645,22 @@ public class ReservationJpaDao implements ReservationDao {
     public int applyAdminCarPauseCancellation(
             final long reservationId, final OffsetDateTime refundProofDeadlineIfPaid) {
         final Reservation r = findForUpdate(reservationId);
-        if (r == null) {
+        if (r == null
+                || (r.getStatus() != Reservation.Status.PENDING && r.getStatus() != Reservation.Status.ACCEPTED)) {
             return 0;
         }
-        switch (r.getStatus()) {
-            case PENDING -> {
-                if (r.getPaymentReceiptFileId().isPresent()) {
-                    return applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
-                }
-                r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
-                r.setPaymentRefundRequired(false);
-                r.setRefundProofDeadlineAt(null);
-                r.setPaymentRefundReceiptFile(null);
-                r.setPendingRefundEmailSent(false);
-            }
-            case ACCEPTED -> {
-                // Past its pickup the car is with the rider, even before the sweep marks it as started.
-                if (!OffsetDateTime.now(clock).isBefore(r.getStartDate())) {
-                    return 0;
-                }
-                final int updated = applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
-                if (updated == 0) {
-                    return 0;
-                }
-            }
-            default -> {
-                return 0;
-            }
+        // Past its pickup the car is with the rider, even before the sweep marks it as started.
+        if (r.getStatus() == Reservation.Status.ACCEPTED
+                && !OffsetDateTime.now(clock).isBefore(r.getStartDate())) {
+            return 0;
         }
+        // Decided on the locked, re-read row: the rider paid iff a receipt is attached.
+        final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
+        r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
+        r.setPaymentRefundRequired(refundRequired);
+        r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
+        r.setPaymentRefundReceiptFile(null);
+        r.setPendingRefundEmailSent(false);
         r.setUpdatedAt(OffsetDateTime.now(clock));
         return 1;
     }
@@ -688,18 +676,6 @@ public class ReservationJpaDao implements ReservationDao {
                 .setParameter("carId", carId)
                 .setParameter("statuses", List.of(Reservation.Status.PENDING, Reservation.Status.ACCEPTED))
                 .getResultList();
-    }
-
-    private static int applyConfirmedAdminPauseCancellation(
-            final Reservation r, final OffsetDateTime refundProofDeadlineIfPaid) {
-        // Decided on the locked, re-read row: the rider paid iff a receipt is attached.
-        final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
-        r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
-        r.setPaymentRefundRequired(refundRequired);
-        r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
-        r.setPaymentRefundReceiptFile(null);
-        r.setPendingRefundEmailSent(false);
-        return 1;
     }
 
     @Override

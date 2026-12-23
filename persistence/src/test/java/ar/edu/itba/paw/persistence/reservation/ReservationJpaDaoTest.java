@@ -430,6 +430,25 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     }
 
     @Test
+    void testApplyAdminCarPauseCancellationMovesTheUpdateTimeOfAPaidPending() {
+        // 1. Arrange
+        final OffsetDateTime before = OffsetDateTime.parse("2026-01-10T12:00:00Z");
+        final long reservationId = insertReservation("pending", false, null, null);
+        jdbcTemplate.update(
+                "UPDATE reservations SET payment_receipt_file_id = ?, updated_at = ? WHERE id = ?",
+                insertStoredFile("paid.pdf"), before, reservationId);
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-10T12:00:00Z"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertTrue(jdbcTemplate.queryForObject(
+                "SELECT updated_at FROM reservations WHERE id = ?", OffsetDateTime.class, reservationId)
+                .isAfter(before));
+    }
+
+    @Test
     void testUpdateParticipantCancellationWithRefundMetaNoOpWhenPendingHasReceipt() {
         // 1. Arrange
         final long receiptId = insertStoredFile("race.pdf");
