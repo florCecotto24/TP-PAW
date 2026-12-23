@@ -128,7 +128,7 @@ class UploadLimitsHttpTest {
     void testAPublishPartOverTheLimitOfItsTypeIsTooLarge(
             final String name, final String contentType, final int size, final String code) throws Exception {
         // 1.Arrange
-        final String body = part("car", "application/json", "{}") + part(name, contentType, "x".repeat(size));
+        final String body = part("car", VndMediaType.CAR_CREATE_V1_JSON, "{}") + part(name, contentType, "x".repeat(size));
 
         // 2.Act
         final MockHttpServletResponse response = publish(body);
@@ -141,7 +141,7 @@ class UploadLimitsHttpTest {
     @Test
     void testACarPartOverItsLimitIsTooLarge() throws Exception {
         // 1.Arrange
-        final String body = part("car", "application/json",
+        final String body = part("car", VndMediaType.CAR_CREATE_V1_JSON,
                 "{\"description\": \"" + "x".repeat(16 * KIB) + "\"}");
 
         // 2.Act
@@ -155,7 +155,7 @@ class UploadLimitsHttpTest {
     @Test
     void testAPublishWithMorePicturesThanTheGalleryTakesIsABadRequest() throws Exception {
         // 1.Arrange
-        final String body = part("car", "application/json", "{}") + part("pictures", "image/png", "x").repeat(9);
+        final String body = part("car", VndMediaType.CAR_CREATE_V1_JSON, "{}") + part("pictures", "image/png", "x").repeat(9);
 
         // 2.Act
         final MockHttpServletResponse response = publish(body);

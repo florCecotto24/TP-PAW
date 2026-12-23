@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.controller.car;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.List;
 
 import javax.validation.Valid;
@@ -94,7 +93,7 @@ public class CarController {
     @MultipartUpload(MultipartUpload.Kind.CAR_PUBLISH)
     @Produces(VndMediaType.CAR_PRIVATE_V1_JSON)
     public Response publishCar(
-            @FormDataParam("car") final InputStream carPart,
+            @FormDataParam("car") final FormDataBodyPart carPart,
             @FormDataParam("pictures") final List<FormDataBodyPart> pictureParts,
             @FormDataParam("insurance") final FormDataBodyPart insurancePart) throws IOException {
         return carPublishSupport.publish(

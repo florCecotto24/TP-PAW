@@ -141,7 +141,7 @@ export async function publishCar(
     {
       name: 'car',
       value: JSON.stringify(car),
-      contentType: MediaTypes.car,
+      contentType: MediaTypes.carCreate,
     },
     ...pictures.map((pic) => ({
       name: 'pictures',

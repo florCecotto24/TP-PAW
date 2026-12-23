@@ -1099,6 +1099,10 @@ paths:
                   description: >-
                     Opcional: PDF o imagen (JPEG, PNG, GIF o WebP). Otro archivo da 400
                     (`car.insurance.invalid`) y el auto no se crea.
+            encoding:
+              car: { contentType: application/vnd.paw.car.create.v1+json }
+              pictures: { contentType: "image/jpeg, image/png, image/gif, image/webp, video/mp4, video/webm, video/quicktime" }
+              insurance: { contentType: "application/pdf, image/jpeg, image/png, image/gif, image/webp" }
       responses:
         "201":
           description: Auto publicado.
@@ -1120,7 +1124,11 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
-        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "415":
+          description: El cuerpo no es `multipart/form-data`, o la parte `car` no es `application/vnd.paw.car.create.v1+json`.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /cars/{id}:
     parameters:
@@ -3620,7 +3628,7 @@ components:
           format: uri
           description: >
             URN canónica del modelo existente (`/brands/{id}/models/{modelId}`, su `links.self`).
-            Alternativa a brand/model name en el body de creación.
+            Reemplaza a `brandName`, `modelName` y `type`: con alguno de los tres además, 400.
 
     CarPatchDto:
       type: object

@@ -7,6 +7,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import javax.imageio.ImageIO;
@@ -106,6 +107,35 @@ class CarPublishHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         assertEquals(Map.of("year", yearMessage, "plate", plateMessage), errorsByField(response));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {VndMediaType.CAR_V1_JSON, "application/json", "text/plain"})
+    void testACarPartOfAnotherTypeIsUnsupported(final String type) throws Exception {
+        // 1.Arrange
+        final String body = part("car", type, CAR_WITHOUT_PLATE_NOR_MODEL) + "--" + BOUNDARY + "--\r\n";
+
+        // 2.Act
+        final MockHttpServletResponse response = api.post("/cars", "multipart/form-data; boundary=" + BOUNDARY, body,
+                VndMediaType.CAR_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, response.getStatus());
+    }
+
+    @Test
+    void testACarWithAModelUriAndANewModelIsRejectedOnEachRepeatedField() throws Exception {
+        // 1.Arrange
+        final String car = "{\"modelUri\": \"/brands/1/models/1\", \"brandName\": \"Fiat\", \"modelName\": \"Uno\","
+                + " \"type\": \"sedan\", \"plate\": \"AB123CD\", \"powertrain\": \"gasoline\","
+                + " \"transmission\": \"manual\"}";
+
+        // 2.Act
+        final MockHttpServletResponse response = publish(car, "en");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(Set.of("brandName", "modelName", "type"), errorsByField(response).keySet());
     }
 
     @Test
@@ -295,7 +325,7 @@ class CarPublishHttpTest {
         final ByteArrayOutputStream photo = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", photo);
         final ByteArrayOutputStream body = new ByteArrayOutputStream();
-        body.write((part("car", "application/json", car) + String.join("", otherParts)
+        body.write((part("car", VndMediaType.CAR_CREATE_V1_JSON, car) + String.join("", otherParts)
                 + "--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"pictures\"; filename=\"photo.png\"\r\n"
                 + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
         body.write(photo.toByteArray());
@@ -308,7 +338,7 @@ class CarPublishHttpTest {
         return api.post(
                 "/cars",
                 "multipart/form-data; boundary=" + BOUNDARY,
-                part("car", "application/json", car) + "--" + BOUNDARY + "--\r\n",
+                part("car", VndMediaType.CAR_CREATE_V1_JSON, car) + "--" + BOUNDARY + "--\r\n",
                 VndMediaType.CAR_PRIVATE_V1_JSON,
                 ApiHttpClient.basic(OWNER, PASSWORD),
                 request -> request.addHeader("Accept-Language", language));

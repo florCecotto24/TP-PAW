@@ -11,7 +11,10 @@ import javax.validation.Payload;
 
 import ar.edu.itba.paw.webapp.validation.car.CarCreateHasModelValidator;
 
-/** Without a {@code modelUri}, the body names the brand, the model and the type; each missing one is its own error. */
+/**
+ * Without a {@code modelUri}, the body names the brand, the model and the type; each missing one is its own error.
+ * With a {@code modelUri}, none of the three may come; each one that does is its own error.
+ */
 @Documented
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

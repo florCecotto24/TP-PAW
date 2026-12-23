@@ -95,7 +95,7 @@ public final class ApiIndexDto {
                 .queryParams("page", "pageSize", "q", "owner", "similarTo", "favoriteOf", "category", "transmission",
                         "powertrain", "priceMin", "priceMax", "priceMarket", "rating", "neighborhood", "from",
                         "until", "flexible", "flexMonth", "flexDays", "status", "sort")
-                .acceptsPart("car", VndMediaType.CAR_V1_JSON)
+                .acceptsPart("car", VndMediaType.CAR_CREATE_V1_JSON)
                 .acceptsPart("pictures", IMAGE_OR_VIDEO)
                 .acceptsPart("insurance", IMAGE_OR_PDF)
                 .accepts(HttpMethod.PATCH, VndMediaType.CAR_V1_JSON)

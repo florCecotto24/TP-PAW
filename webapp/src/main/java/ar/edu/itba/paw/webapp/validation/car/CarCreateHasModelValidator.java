@@ -10,10 +10,16 @@ public final class CarCreateHasModelValidator implements ConstraintValidator<Car
 
     @Override
     public boolean isValid(final CarCreateForm form, final ConstraintValidatorContext context) {
-        if (form == null || !isBlank(form.getModelUri())) {
+        if (form == null) {
             return true;
         }
         context.disableDefaultConstraintViolation();
+        if (!isBlank(form.getModelUri())) {
+            final boolean noBrand = requireBlank(context, "brandName", form.getBrandName());
+            final boolean noModel = requireBlank(context, "modelName", form.getModelName());
+            final boolean noType = requireBlank(context, "type", form.getType());
+            return noBrand && noModel && noType;
+        }
         final boolean hasBrand =
                 requireNotBlank(context, "brandName", form.getBrandName(), "{validation.brand.notBlank}");
         final boolean hasModel =
@@ -21,6 +27,17 @@ public final class CarCreateHasModelValidator implements ConstraintValidator<Car
         final boolean hasType =
                 requireNotBlank(context, "type", form.getType(), "{validation.type.notNull}");
         return hasBrand && hasModel && hasType;
+    }
+
+    /** The model of {@code modelUri} already has a brand, a name and a type. */
+    private static boolean requireBlank(
+            final ConstraintValidatorContext context, final String field, final String value) {
+        if (isBlank(value)) {
+            return true;
+        }
+        context.buildConstraintViolationWithTemplate("{validation.model.uriOrName}")
+                .addPropertyNode(field).addConstraintViolation();
+        return false;
     }
 
     private static boolean requireNotBlank(

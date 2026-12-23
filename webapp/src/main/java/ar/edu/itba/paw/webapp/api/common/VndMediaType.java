@@ -25,6 +25,8 @@ public final class VndMediaType {
     public static final String CAR_SUMMARY_V1_JSON = "application/vnd.paw.car.summary.v1+json";
     public static final String CAR_SUMMARY_LIST_V1_JSON = "application/vnd.paw.car.summary.list.v1+json";
     public static final String CAR_V1_JSON = "application/vnd.paw.car.v1+json";
+    /** The {@code car} part of {@code POST /cars}. */
+    public static final String CAR_CREATE_V1_JSON = "application/vnd.paw.car.create.v1+json";
     /** Owner/admin detail (includes licence plate). Same URN as {@link #CAR_V1_JSON}. */
     public static final String CAR_PRIVATE_V1_JSON = "application/vnd.paw.car.private.v1+json";
     public static final String CAR_PRIVATE_LIST_V1_JSON = "application/vnd.paw.car.private.list.v1+json";
