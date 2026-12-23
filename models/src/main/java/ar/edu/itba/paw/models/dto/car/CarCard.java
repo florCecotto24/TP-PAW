@@ -24,8 +24,8 @@ public final class CarCard {
     private final int minimumRentalDays;
     /** Optional manufacture year; {@code null} when the owner did not set one. */
     private final Integer year;
-    /** Optional: the user that owns the car. */
-    private final Long ownerId;
+    /** The user that owns the car. */
+    private final long ownerId;
 
     private CarCard(final Builder b) {
         this.carId = b.carId;
@@ -65,7 +65,7 @@ public final class CarCard {
         private BigDecimal ratingAvg;
         private int minimumRentalDays = 1;
         private Integer year;
-        private Long ownerId;
+        private long ownerId;
 
         public Builder carId(final long carId) {
             this.carId = carId;
@@ -122,7 +122,7 @@ public final class CarCard {
             return this;
         }
 
-        public Builder ownerId(final Long ownerId) {
+        public Builder ownerId(final long ownerId) {
             this.ownerId = ownerId;
             return this;
         }
@@ -177,8 +177,8 @@ public final class CarCard {
         return year;
     }
 
-    /** Owner user id when known; {@code null} when the producing DAO didn't surface it. */
-    public Long getOwnerId() {
+    /** Id of the user that owns the car. */
+    public long getOwnerId() {
         return ownerId;
     }
 }

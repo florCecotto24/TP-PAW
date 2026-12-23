@@ -20,8 +20,8 @@ public final class ReservationSummaryDto {
     private String endDate;
     private String status;
     private BigDecimal totalPrice;
-    private Boolean paymentRefundRequired;
-    private Boolean hasRefundReceipt;
+    private boolean paymentRefundRequired;
+    private boolean hasRefundReceipt;
     private ReservationLinksDto links;
 
     public ReservationSummaryDto() {
@@ -71,19 +71,19 @@ public final class ReservationSummaryDto {
         this.totalPrice = totalPrice;
     }
 
-    public Boolean getPaymentRefundRequired() {
+    public boolean getPaymentRefundRequired() {
         return paymentRefundRequired;
     }
 
-    public void setPaymentRefundRequired(final Boolean paymentRefundRequired) {
+    public void setPaymentRefundRequired(final boolean paymentRefundRequired) {
         this.paymentRefundRequired = paymentRefundRequired;
     }
 
-    public Boolean getHasRefundReceipt() {
+    public boolean getHasRefundReceipt() {
         return hasRefundReceipt;
     }
 
-    public void setHasRefundReceipt(final Boolean hasRefundReceipt) {
+    public void setHasRefundReceipt(final boolean hasRefundReceipt) {
         this.hasRefundReceipt = hasRefundReceipt;
     }
 

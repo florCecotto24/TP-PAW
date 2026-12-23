@@ -27,8 +27,8 @@ public final class BookableSegmentProjection {
     private final LocalTime checkOutTime;
     private final String publicLocation;
     private final Long neighborhoodId;
-    private final Long availabilityId;
-    private final Long carId;
+    private final long availabilityId;
+    private final long carId;
 
     public BookableSegmentProjection(
             final LocalDate from,
@@ -38,8 +38,8 @@ public final class BookableSegmentProjection {
             final LocalTime checkOutTime,
             final String publicLocation,
             final Long neighborhoodId,
-            final Long availabilityId,
-            final Long carId) {
+            final long availabilityId,
+            final long carId) {
         this.from = Objects.requireNonNull(from, "from");
         this.to = Objects.requireNonNull(to, "to");
         this.dayPrice = dayPrice;
@@ -82,11 +82,11 @@ public final class BookableSegmentProjection {
         return neighborhoodId;
     }
 
-    public Long getAvailabilityId() {
+    public long getAvailabilityId() {
         return availabilityId;
     }
 
-    public Long getCarId() {
+    public long getCarId() {
         return carId;
     }
 

@@ -25,7 +25,7 @@ public final class UserPrivateDto {
     private String cbu;
     private String memberSince;
     private String latestLocale;
-    private Boolean emailVerified;
+    private boolean emailVerified;
     private boolean licenseValidated;
     private boolean identityValidated;
     private boolean licenseUploaded;
@@ -157,7 +157,7 @@ public final class UserPrivateDto {
         return latestLocale;
     }
 
-    public Boolean getEmailVerified() {
+    public boolean getEmailVerified() {
         return emailVerified;
     }
 

@@ -20,13 +20,13 @@ public final class ReservationDto {
     private String endDate;
     private String status;
     private BigDecimal totalPrice;
-    private Boolean carReturned;
+    private boolean carReturned;
     private String carReturnedAt;
     private String paymentProofDeadlineAt;
     private String refundProofDeadlineAt;
-    private Boolean paymentRefundRequired;
-    private Boolean hasPaymentReceipt;
-    private Boolean hasRefundReceipt;
+    private boolean paymentRefundRequired;
+    private boolean hasPaymentReceipt;
+    private boolean hasRefundReceipt;
     private String createdAt;
     private ReservationLinksDto links;
 
@@ -134,11 +134,11 @@ public final class ReservationDto {
         this.totalPrice = totalPrice;
     }
 
-    public Boolean getCarReturned() {
+    public boolean getCarReturned() {
         return carReturned;
     }
 
-    public void setCarReturned(final Boolean carReturned) {
+    public void setCarReturned(final boolean carReturned) {
         this.carReturned = carReturned;
     }
 
@@ -166,11 +166,11 @@ public final class ReservationDto {
         this.refundProofDeadlineAt = refundProofDeadlineAt;
     }
 
-    public Boolean getPaymentRefundRequired() {
+    public boolean getPaymentRefundRequired() {
         return paymentRefundRequired;
     }
 
-    public void setPaymentRefundRequired(final Boolean paymentRefundRequired) {
+    public void setPaymentRefundRequired(final boolean paymentRefundRequired) {
         this.paymentRefundRequired = paymentRefundRequired;
     }
 
@@ -190,19 +190,19 @@ public final class ReservationDto {
         this.links = links;
     }
 
-    public Boolean getHasPaymentReceipt() {
+    public boolean getHasPaymentReceipt() {
         return hasPaymentReceipt;
     }
 
-    public void setHasPaymentReceipt(final Boolean hasPaymentReceipt) {
+    public void setHasPaymentReceipt(final boolean hasPaymentReceipt) {
         this.hasPaymentReceipt = hasPaymentReceipt;
     }
 
-    public Boolean getHasRefundReceipt() {
+    public boolean getHasRefundReceipt() {
         return hasRefundReceipt;
     }
 
-    public void setHasRefundReceipt(final Boolean hasRefundReceipt) {
+    public void setHasRefundReceipt(final boolean hasRefundReceipt) {
         this.hasRefundReceipt = hasRefundReceipt;
     }
 }

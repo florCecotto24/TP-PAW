@@ -108,8 +108,8 @@ public final class CarAvailabilityCalendarMath {
                     && Objects.equals(cur.getCheckOutTime(), next.getCheckOutTime())
                     && cur.getPublicLocation().equals(next.getPublicLocation())
                     && Objects.equals(cur.getNeighborhoodId(), next.getNeighborhoodId())
-                    && Objects.equals(cur.getAvailabilityId(), next.getAvailabilityId())
-                    && Objects.equals(cur.getCarId(), next.getCarId());
+                    && cur.getAvailabilityId() == next.getAvailabilityId()
+                    && cur.getCarId() == next.getCarId();
             if (contiguous && sameProjection) {
                 cur = new BookableSegmentProjection(
                         cur.getFrom(), next.getTo(),
