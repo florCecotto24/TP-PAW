@@ -1371,15 +1371,21 @@ paths:
       responses:
         "200":
           description: Período.
+          headers:
+            ETag:
+              description: Versión de la representación (`availability-{id}-{public|private}-{updatedAtMillis}`).
+              schema: { type: string }
           content:
             application/vnd.paw.availability.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityDto" }
             application/vnd.paw.availability.private.v1+json:
               schema: { $ref: "#/components/schemas/AvailabilityPrivateDto" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     patch:
       tags: [cars]
       summary: Editar un período (owner)
@@ -1883,15 +1889,21 @@ paths:
       responses:
         "200":
           description: Reserva.
+          headers:
+            ETag:
+              description: Versión del detalle completo (`reservation-{id}-{updatedAtMillis}`); el teaser no lo trae.
+              schema: { type: string }
           content:
             application/vnd.paw.reservation.v1+json:
               schema: { $ref: "#/components/schemas/ReservationDto" }
             application/vnd.paw.reservation.summary.v1+json:
               schema: { $ref: "#/components/schemas/ReservationSummaryDto" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     patch:
       tags: [reservations]
       summary: Confirmar el pago, cancelar, marcar el auto devuelto o editar fechas

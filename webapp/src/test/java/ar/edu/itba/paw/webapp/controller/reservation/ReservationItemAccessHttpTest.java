@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller.reservation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -165,6 +166,33 @@ class ReservationItemAccessHttpTest {
     }
 
     @Test
+    void testAnUnchangedReservationIsNotModified() throws Exception {
+        // 1.Arrange — the ETag of a first read
+        final String etag = getReservation(null).getHeader("ETag");
+
+        // 2.Act
+        final MockHttpServletResponse response = getReservation(etag);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_MODIFIED, response.getStatus());
+    }
+
+    @Test
+    void testACancelledReservationIsSentAgain() throws Exception {
+        // 1.Arrange — the rider cancels after the first read
+        final String etag = getReservation(null).getHeader("ETag");
+        api.patch("/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON, CANCEL_BODY,
+                VndMediaType.RESERVATION_V1_JSON, ApiHttpClient.basic(RIDER, PASSWORD));
+
+        // 2.Act
+        final MockHttpServletResponse response = getReservation(etag);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertTrue(response.getContentAsString().contains("cancelled_by_rider"), response.getContentAsString());
+    }
+
+    @Test
     void testAWildcardAcceptGetsTheFullRepresentation() throws Exception {
         // 2.Act
         final MockHttpServletResponse response = api.get(
@@ -248,6 +276,15 @@ class ReservationItemAccessHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+    }
+
+    private MockHttpServletResponse getReservation(final String ifNoneMatch) throws Exception {
+        return api.get("/reservations/" + reservationId, VndMediaType.RESERVATION_V1_JSON,
+                ApiHttpClient.basic(RIDER, PASSWORD), request -> {
+                    if (ifNoneMatch != null) {
+                        request.addHeader("If-None-Match", ifNoneMatch);
+                    }
+                });
     }
 
     private void acceptReservationThatEnded() {

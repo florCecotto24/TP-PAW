@@ -11,6 +11,7 @@ import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -72,8 +73,8 @@ public class ReservationController {
     @Path("/{id}")
     @Produces(VndMediaType.RESERVATION_V1_JSON)
     @PreAuthorize("@reservationResourceAccess.canViewReservation(#id, @currentUserResolver.currentPrincipalOrNull())")
-    public Response getReservation(@P("id") @PathParam("id") final long id) {
-        return reservationItemSupport.getItem(id, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+    public Response getReservation(@P("id") @PathParam("id") final long id, @Context final Request request) {
+        return reservationItemSupport.getItem(id, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
     }
 
     // The lower qs keeps a wildcard or missing Accept on getReservation: without it both methods tie.

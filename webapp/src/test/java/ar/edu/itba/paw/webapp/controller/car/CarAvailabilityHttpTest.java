@@ -36,6 +36,36 @@ import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
  */
 class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
 
+    @ParameterizedTest
+    @ValueSource(strings = {VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON})
+    void testAnUnchangedPeriodIsNotModified(final String representation) throws Exception {
+        // 1.Arrange — the ETag of a first read
+        final long periodId = insertPeriod(1, 10, 0, neighborhoodId());
+        final String etag = getPeriod(periodId, representation, null).getHeader("ETag");
+
+        // 2.Act
+        final MockHttpServletResponse response = getPeriod(periodId, representation, etag);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_MODIFIED, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON})
+    void testAnEditedPeriodIsSentAgain(final String representation) throws Exception {
+        // 1.Arrange — the owner changes the price after the first read
+        final long periodId = insertPeriod(1, 10, 0, neighborhoodId());
+        final String etag = getPeriod(periodId, representation, null).getHeader("ETag");
+        patch(availabilityPath(periodId), "{\"dayPrice\": 250}");
+
+        // 2.Act
+        final MockHttpServletResponse response = getPeriod(periodId, representation, etag);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(250, JSON.readTree(response.getContentAsString()).get("dayPrice").asInt());
+    }
+
     @Test
     void testTheListHasOnlyTheCurrentPeriodsEachWithItsUrn() throws Exception {
         // 1.Arrange - the newer period covers the first one entirely
@@ -759,6 +789,15 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
     private MockHttpServletResponse patch(final String path, final String body) throws Exception {
         return api.patch(path, VndMediaType.AVAILABILITY_V1_JSON, body,
                 VndMediaType.AVAILABILITY_PRIVATE_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+    }
+
+    private MockHttpServletResponse getPeriod(
+            final long periodId, final String representation, final String ifNoneMatch) throws Exception {
+        return api.get(availabilityPath(periodId), representation, ApiHttpClient.basic(OWNER, PASSWORD), request -> {
+            if (ifNoneMatch != null) {
+                request.addHeader("If-None-Match", ifNoneMatch);
+            }
+        });
     }
 
     private void givenOwnerCanPublish(final int minimumRentalDays) {

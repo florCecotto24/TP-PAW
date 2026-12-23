@@ -13,6 +13,7 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -80,9 +81,10 @@ public class CarAvailabilityController {
     @Produces(VndMediaType.AVAILABILITY_V1_JSON)
     public Response getAvailability(
             @PathParam("id") final long carId,
-            @PathParam("availabilityId") final long availabilityId) {
+            @PathParam("availabilityId") final long availabilityId,
+            @Context final Request request) {
         return carAvailabilityHttpSupport.get(
-                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
     }
 
     // The lower qs keeps a wildcard or missing Accept on getAvailability.
@@ -91,9 +93,10 @@ public class CarAvailabilityController {
     @Produces(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON + ";qs=0.5")
     public Response getPrivateAvailability(
             @PathParam("id") final long carId,
-            @PathParam("availabilityId") final long availabilityId) {
+            @PathParam("availabilityId") final long availabilityId,
+            @Context final Request request) {
         return carAvailabilityHttpSupport.getPrivate(
-                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), uriInfo);
+                carId, availabilityId, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
     }
 
     @PATCH

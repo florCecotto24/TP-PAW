@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import javax.ws.rs.core.GenericEntity;
+import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -102,12 +103,17 @@ public final class CarAvailabilityHttpSupport {
             final long carId,
             final long availabilityId,
             final RydenUserDetails viewer,
+            final Request request,
             final UriInfo uriInfo) {
         final Car car = carResourceAccess.requireViewableCar(carId, viewer);
         final CarAvailability availability = carResourceAccess.canReadStoredAvailability(car, availabilityId, viewer)
                 ? carAvailabilityService.getStoredForCar(carId, availabilityId)
                 : carAvailabilityService.getCurrentForCar(carId, availabilityId);
-        return Response.ok(AvailabilityDto.fromPublic(availability, uriInfo)).build();
+        return ConditionalJsonResponses.okOrNotModified(
+                request,
+                etagValue(availability, "public"),
+                VndMediaType.AVAILABILITY_V1_JSON,
+                () -> AvailabilityDto.fromPublic(availability, uriInfo));
     }
 
     /** The period with its street number: whoever can see the car but not that number gets a 403. */
@@ -115,15 +121,24 @@ public final class CarAvailabilityHttpSupport {
             final long carId,
             final long availabilityId,
             final RydenUserDetails viewer,
+            final Request request,
             final UriInfo uriInfo) {
         final Car car = carResourceAccess.requireViewableCar(carId, viewer);
         if (!carResourceAccess.canViewPrivateAvailability(car, availabilityId, viewer)) {
             throw new AccessDeniedException("You do not have permission to perform this action.");
         }
-        return Response.ok(AvailabilityPrivateDto.from(
-                        carAvailabilityService.getStoredForCar(carId, availabilityId), uriInfo))
-                .type(VndMediaType.AVAILABILITY_PRIVATE_V1_JSON)
-                .build();
+        final CarAvailability availability = carAvailabilityService.getStoredForCar(carId, availabilityId);
+        return ConditionalJsonResponses.okOrNotModified(
+                request,
+                etagValue(availability, "private"),
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
+                () -> AvailabilityPrivateDto.from(availability, uriInfo));
+    }
+
+    /** A period only changes with {@link CarAvailability#change}, which moves its {@code updatedAt}. */
+    private static String etagValue(final CarAvailability availability, final String representationKey) {
+        return "availability-" + availability.getId() + "-" + representationKey
+                + "-" + availability.getUpdatedAt().toInstant().toEpochMilli();
     }
 
     public Response patch(

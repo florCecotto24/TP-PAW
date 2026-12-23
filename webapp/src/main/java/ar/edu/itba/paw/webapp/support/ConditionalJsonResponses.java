@@ -10,7 +10,8 @@ import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
 
 /**
- * Conditional GET for vendor-JSON item representations ({@code GET /cars/{id}}, …).
+ * Conditional GET for vendor-JSON item representations ({@code GET /cars/{id}}, {@code GET /reservations/{id}},
+ * {@code GET /cars/{id}/availabilities/{availabilityId}}).
  *
  * Uses a caller-supplied version token (typically derived from {@code updatedAt}) so clients
  * can revalidate with {@code If-None-Match} and receive {@code 304 Not Modified} without
