@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.config;
 
 import java.util.Locale;
+import javax.ws.rs.HttpMethod;
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerResponseContext;
 import javax.ws.rs.container.ContainerResponseFilter;
@@ -10,7 +11,6 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.ext.Provider;
 
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -68,7 +68,7 @@ public final class ApiCacheHeadersFilter implements ContainerResponseFilter {
 
     private static boolean needsDefaultJsonPolicy(
             final ContainerRequestContext requestContext, final ContainerResponseContext responseContext) {
-        return HttpMethod.GET.matches(requestContext.getMethod())
+        return HttpMethod.GET.equals(requestContext.getMethod())
                 && !responseContext.getHeaders().containsKey(HttpHeaders.CACHE_CONTROL)
                 && !responseContext.getHeaders().containsKey(HttpHeaders.ETAG)
                 && isJsonFamily(responseContext.getMediaType());

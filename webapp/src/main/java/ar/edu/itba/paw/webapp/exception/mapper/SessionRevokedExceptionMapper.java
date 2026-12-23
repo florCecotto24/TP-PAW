@@ -1,11 +1,11 @@
 package ar.edu.itba.paw.webapp.exception.mapper;
 
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.ext.ExceptionMapper;
 import javax.ws.rs.ext.Provider;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.exception.user.SessionRevokedException;
