@@ -233,7 +233,6 @@ class JwtAuthenticationFilterTest {
         // 1.Arrange
         final String refresh = issueRefresh(2);
         Mockito.when(userService.getUserById(42L)).thenReturn(Optional.of(dbUser(true, 2)));
-        Mockito.when(userService.findRolesForUser(42L)).thenReturn(List.of(UserRole.USER));
 
         final MockHttpServletRequest request = bearerRequest(refresh);
         final MockHttpServletResponse response = new MockHttpServletResponse();
@@ -253,6 +252,31 @@ class JwtAuthenticationFilterTest {
                 tokenService.parseToken(response.getHeader(JwtTokenService.REFRESH_TOKEN_HEADER));
         assertNotNull(rotated);
         assertEquals(2, rotated.passwordVersion());
+    }
+
+    @Test
+    void testBearerGrantsTheRoleOfTheStoredAccount() throws Exception {
+        // 1.Arrange
+        final User admin = User.builder()
+                .id(42L)
+                .email("ana@example.com")
+                .forename("Ana")
+                .surname("Beltran")
+                .emailValidated(true)
+                .passwordVersion(2)
+                .userRole(UserRole.ADMIN)
+                .build();
+        Mockito.when(userService.getUserById(42L)).thenReturn(Optional.of(admin));
+        final MockHttpServletRequest request = bearerRequest(issueAccess(2));
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        // 3.Assert
+        assertEquals(
+                List.of("ROLE_ADMIN"),
+                chain.capturedAuthentication().getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
     }
 
     @Test

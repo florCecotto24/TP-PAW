@@ -238,8 +238,7 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         return Optional.of(RydenUserDetails.builder()
                 .userId(user.getId())
                 .email(user.getEmail())
-                .authorities(new ArrayList<>(
-                        UserRoleAuthorities.fromUserRoles(userService.findRolesForUser(user.getId()))))
+                .authorities(new ArrayList<>(UserRoleAuthorities.fromUserRole(user.getUserRole())))
                 .passwordVersion(user.getPasswordVersion())
                 .build());
     }

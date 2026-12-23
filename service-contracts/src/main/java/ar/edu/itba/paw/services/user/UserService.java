@@ -61,10 +61,8 @@ public interface UserService {
     Optional<User> findByEmailForAuthentication(final String email);
 
     /**
-     * Roles assigned to {@code userId}, decoded as the typed enum. Auth-tier callers should use
-     * {@link ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities#fromUserRoles}
-     * (or equivalent) to map each role to its Spring authority — the previous {@code List<String>}
-     * shape forced every caller to re-parse strings into roles.
+     * The roles of {@code userId}, empty for an unknown id. A caller that already holds the {@link User} reads
+     * {@link User#getUserRole()} instead.
      */
     List<UserRole> findRolesForUser(long userId);
 
