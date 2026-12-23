@@ -29,8 +29,7 @@ public interface ReservationRefundProofDao {
     List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(OffsetDateTime now);
 
     /**
-     * Maps each owner id to the
-     * ordered list of overdue refund-proof reservation ids (same ordering as the single-owner query).
+     * Maps each owner id to the ids of its overdue refund-proof reservations, oldest deadline first.
      */
     Map<Long, List<Long>> findOverdueRefundProofReservationIdsByOwnerIds(
             Collection<Long> ownerUserIds, OffsetDateTime now);

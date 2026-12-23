@@ -160,10 +160,8 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             final long reservationId,
             final String fromDateTime,
             final String untilDateTime) {
-        // Defense in depth: the security filter chain enforces that only the rider on a
-        // still-unpaid PENDING reservation can reach this endpoint, but we re-check here so
-        // a programmatic caller cannot bypass the same invariants.
-        // Only the rider changes the dates: the owner asking for it may not, whatever the state.
+        // The security rule of PATCH only asks to see the reservation, so who may edit it and in which state
+        // is decided here. Only the rider changes the dates: the owner asking for it may not, whatever the state.
         final Reservation reservation = reservationService.getRiderReservationById(riderId, reservationId)
                 .orElseThrow(() -> ReservationAccessDeniedException.withCode(MessageKeys.RESERVATION_EDIT_NOT_ALLOWED));
         if (reservation.getStatus() != Reservation.Status.PENDING

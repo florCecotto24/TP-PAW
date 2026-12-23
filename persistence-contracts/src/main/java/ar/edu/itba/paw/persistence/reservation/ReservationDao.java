@@ -153,7 +153,10 @@ public interface ReservationDao {
             OffsetDateTime newEndDate,
             BigDecimal newTotalPrice);
 
-    /** Sets {@code car_returned} and stamps {@code car_returned_at = now()}; transitions {@code status} to {@code finished} when the car is marked returned. */
+    /**
+     * Sets {@code car_returned} and stamps {@code car_returned_at} on an ended reservation of a car of
+     * {@code ownerUserId}; the status does not change. Returns 0 when the reservation does not qualify.
+     */
     int markCarReturned(long reservationId, long ownerUserId);
 
     /** Locks the reservation row until the transaction ends and re-reads it. */
@@ -233,7 +236,6 @@ public interface ReservationDao {
      */
     boolean hasActiveReservationsOrPendingRefunds(long userId);
 
-    /** All reservations paginated for admin view; ordered by creation date descending. */
     /**
      * Admin-only: paginated reservation cards across the whole system, with the same filters/sort
      * as rider/owner hubs ({@link ReservationSearchCriteria}).

@@ -297,7 +297,7 @@ public interface ReservationService {
      */
     List<Reservation> findReservationsCancelledByAdminPause(long carId);
 
-    /** Marks the car as returned and transitions status to {@code finished} when the gate holds. */
+    /** Marks the car of an ended reservation as returned; the status does not change. */
     int markCarReturned(long reservationId, long ownerUserId);
 
     /** Stores or replaces the payment receipt of a pending reservation; the status does not change. */

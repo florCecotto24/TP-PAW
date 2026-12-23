@@ -38,11 +38,11 @@ import ar.edu.itba.paw.util.format.MoneyFormat;
 /**
  * Builds and dispatches every reservation-related email, for the workflow, payment and scheduler services.
  *
- * Each public method swallows {@link RuntimeException} from the mail layer so a transient
- * mail failure never aborts the surrounding transaction. Interactive flows inject
- * {@link EmailService}, whose dispatches run in {@code afterCommit}, so a rolled-back reservation write never leaves a confirmation/cancel mail.
- * CBU lookups that fail return early — the underlying confirmation/reminder is harmless if we
- * cannot embed the owner's account details on the rider's side.
+ * The mails of a reservation write are sent by methods that log and swallow {@link RuntimeException}, so a
+ * mail failure never aborts the surrounding transaction. The {@code build*} and {@code send*} pairs of the
+ * scheduled mails let it through: each sweep catches it per reservation.
+ * {@link EmailService} dispatches after the commit, so a rolled-back write never leaves a mail behind.
+ * A mail that asks the rider to pay is skipped when the owner has no CBU.
  */
 @Component
 public final class ReservationMailComposer {

@@ -596,7 +596,7 @@ public class ReservationJpaDao implements ReservationDao {
         }
         final Reservation.Status current = r.getStatus();
         if (current == Reservation.Status.PENDING) {
-            // A PENDING row with a receipt is being accepted: not cancellable through this path.
+            // With a receipt it waits for the rider to confirm the payment, or for the deadline to accept it.
             if (r.getPaymentReceiptFileId().isPresent()) {
                 return 0;
             }
