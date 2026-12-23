@@ -169,6 +169,79 @@ class ReservationNotificationJpaDaoTest extends ReservationDaoTestSupport {
         Assertions.assertFalse(ids.contains(reservationId));
     }
 
+    @Test
+    void testGetReminderReservationsListsOnlyTheAcceptedPickupsOfTheWindowStillUnreminded() {
+        // 1. Arrange
+        final OffsetDateTime from = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final OffsetDateTime to = from.plusDays(1);
+        final long dueId = insertDatedReservation("accepted", from.plusHours(2), from.plusDays(3), null, null);
+        final long remindedId = insertDatedReservation("accepted", from.plusHours(3), from.plusDays(3), null, null);
+        jdbcTemplate.update("UPDATE reservations SET pickup_reminder_email_sent = TRUE WHERE id = ?", remindedId);
+        insertDatedReservation("pending", from.plusHours(2), from.plusDays(3), null, null);
+        insertDatedReservation("accepted", to, to.plusDays(3), null, null);
+
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.getReminderReservations(from, to));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(dueId), ids);
+    }
+
+    @Test
+    void testFindPendingPaymentPastDeadlineListsOnlyThePendingOnesWhoseDeadlinePassed() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final OffsetDateTime pickup = now.plusDays(5);
+        final long overdueId =
+                insertDatedReservation("pending", pickup, pickup.plusDays(2), now.minusMinutes(1), null);
+        insertDatedReservation("pending", pickup, pickup.plusDays(2), now.plusMinutes(1), null);
+        insertDatedReservation("accepted", pickup, pickup.plusDays(2), now.minusMinutes(1), null);
+
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findPendingPaymentPastDeadline(now));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(overdueId), ids);
+    }
+
+    @Test
+    void testFindReservationsForReturnReminderEmailListsOnlyTheReturnsWithinTheLead() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final OffsetDateTime pickup = now.minusDays(2);
+        final long dueId = insertDatedReservation("started", pickup, now.plusHours(3), null, null);
+        insertDatedReservation("started", pickup, now.plusHours(30), null, null);
+        insertDatedReservation("started", pickup, now.minusHours(1), null, null);
+        insertDatedReservation("cancelled_by_rider", pickup, now.plusHours(3), null, null);
+        final long remindedId = insertDatedReservation("started", pickup, now.plusHours(3), null, null);
+        jdbcTemplate.update("UPDATE reservations SET return_reminder_email_sent = TRUE WHERE id = ?", remindedId);
+
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findReservationsForReturnReminderEmail(now, 24));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(dueId), ids);
+    }
+
+    @Test
+    void testFindReservationsForReturnCheckoutEmailListsOnlyTheEndedOnesStillNotReturned() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        final OffsetDateTime pickup = now.minusDays(2);
+        final long dueId = insertDatedReservation("started", pickup, now.minusHours(1), null, null);
+        insertDatedReservation("started", pickup, now.plusHours(1), null, null);
+        final long returnedId = insertDatedReservation("started", pickup, now.minusHours(1), null, null);
+        jdbcTemplate.update("UPDATE reservations SET car_returned = TRUE WHERE id = ?", returnedId);
+        final long askedId = insertDatedReservation("started", pickup, now.minusHours(1), null, null);
+        jdbcTemplate.update("UPDATE reservations SET return_checkout_email_sent = TRUE WHERE id = ?", askedId);
+
+        // 2. Act
+        final List<Long> ids = ids(notificationDao.findReservationsForReturnCheckoutEmail(now));
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(dueId), ids);
+    }
+
     private static List<Long> ids(final List<Reservation> reservations) {
         return reservations.stream().map(Reservation::getId).toList();
     }

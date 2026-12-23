@@ -1038,6 +1038,89 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
                 page.getContent().stream().map(ReservationCard::getReservationId).toList());
     }
 
+    @Test
+    void testMarkCarReturnedStoresTheReturnOfAnEndedReservation() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-25T12:00:00Z");
+        clock.fixAt(now.toInstant());
+        final long reservationId = insertDatedReservation("started", TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        dao.markCarReturned(reservationId, ownerId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM reservations WHERE id = ? AND car_returned = TRUE AND car_returned_at = ?",
+                Integer.class, reservationId, now));
+    }
+
+    @Test
+    void testMarkCarReturnedIgnoresSomeoneWhoDoesNotOwnTheCar() {
+        // 1. Arrange
+        clock.fixAt(Instant.parse("2026-06-25T12:00:00Z"));
+        final long reservationId = insertDatedReservation("started", TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        dao.markCarReturned(reservationId, riderId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT car_returned FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testUpdateReservationStatusStoresTheNewStatus() {
+        // 1. Arrange
+        final long reservationId = insertDatedReservation("started", TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        dao.updateReservationStatus(reservationId, Reservation.Status.FINISHED);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals("finished", statusOf(reservationId));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"150, 250, 200", "200, 200, 200"})
+    void testFindAllReservationCardsKeepsOnlyTheTotalsInsideThePriceRange(
+            final BigDecimal min, final BigDecimal max, final BigDecimal expected) {
+        // 1. Arrange
+        insertPricedReservation("100");
+        final long inRange = insertPricedReservation(expected.toPlainString());
+        insertPricedReservation("300");
+        final ReservationSearchCriteria criteria = ReservationSearchCriteria.builder()
+                .pageSize(10).minPrice(min).maxPrice(max).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.findAllReservationCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(inRange), page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testFindAllReservationCardsKeepsOnlyTheReservationsOfTheCar() {
+        // 1. Arrange
+        final long reservationId = insertReservation("accepted", false, null, null);
+        final ReservationSearchCriteria ofTheCar =
+                ReservationSearchCriteria.builder().pageSize(10).carId(carId).build();
+        final ReservationSearchCriteria ofAnotherCar =
+                ReservationSearchCriteria.builder().pageSize(10).carId(carId + 9999L).build();
+
+        // 2. Act
+        final Page<ReservationCard> own = dao.findAllReservationCards(ofTheCar);
+        final Page<ReservationCard> other = dao.findAllReservationCards(ofAnotherCar);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(reservationId), own.getContent().stream().map(ReservationCard::getReservationId).toList());
+        Assertions.assertEquals(0, other.getTotalItems());
+    }
+
     private long insertPricedReservation(final String totalPrice) {
         final long reservationId = insertReservation("pending", false, null, null);
         jdbcTemplate.update(
