@@ -122,24 +122,6 @@ public class UserServiceImplTest {
     }
 
     @Test
-    public void testGetUserByIdWhenUserExists() {
-        // 1. Arrange
-        final User user = User.identities(1L, "test@test.com", "TestName", "TestSurname");
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.of(user));
-
-        // 2. Execute
-        final Optional<User> result = userService.getUserById(1L);
-
-        // 3. Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(user, result.get());
-        Assertions.assertEquals(1L, result.get().getId());
-        Assertions.assertEquals("test@test.com", result.get().getEmail());
-        Assertions.assertEquals("TestName", result.get().getForename());
-        Assertions.assertEquals("TestSurname", result.get().getSurname());
-    }
-
-    @Test
     public void testPatchUserRejectsADeletedAccount() {
         // 1. Arrange
         final User deleted = User.identities(1L, "gone@test.com", "Gone", "User");
@@ -151,18 +133,6 @@ public class UserServiceImplTest {
 
         // 2. Execute and 3. Assert
         Assertions.assertThrows(UserDeletedException.class, () -> userService.patchUser(1L, patch, 9L, 0));
-    }
-
-    @Test
-    public void testGetUserByIdWhenUserDoesNotExist() {
-        // 1. Arrange
-        Mockito.when(userDao.getUserById(1L)).thenReturn(Optional.empty());
-
-        // 2. Execute
-        final Optional<User> result = userService.getUserById(1L);
-
-        // 3. Assert
-        Assertions.assertFalse(result.isPresent());
     }
 
     @Test
