@@ -189,6 +189,9 @@ public final class MessageKeys {
 
     /** Generic forbidden (no raw Spring/Jersey message to clients). */
     public static final String ERROR_FORBIDDEN = "error.forbidden";
+    public static final String ERROR_METHOD_NOT_ALLOWED = "error.methodNotAllowed";
+    public static final String ERROR_NOT_ACCEPTABLE = "error.notAcceptable";
+    public static final String ERROR_UNSUPPORTED_MEDIA_TYPE = "error.unsupportedMediaType";
 
     /** Generic not found when the framework exception carries no i18n code. */
     public static final String ERROR_NOT_FOUND = "error.notFound";
