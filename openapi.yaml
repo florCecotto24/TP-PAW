@@ -680,11 +680,13 @@ paths:
     delete:
       tags: [users]
       summary: Quitar de favoritos (idempotente)
+      description: >
+        `204` también si el auto no estaba en favoritos, exista o no: así la respuesta no revela
+        un auto oculto.
       responses:
         "204": { description: Quitado (o no estaba). }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
 
   # --- Reviews canónicas ---
   /reviews:

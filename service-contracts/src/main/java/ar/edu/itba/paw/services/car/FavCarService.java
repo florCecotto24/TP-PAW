@@ -32,9 +32,8 @@ public interface FavCarService {
     Page<FavCar> findFavorites(long userId, int page, int pageSize);
 
     /**
-     * Idempotently removes the favorite mark for the (car, user) pair.
-     *
-     * @throws FavoriteValidationException when the car does not exist or {@code userId} owns it.
+     * Idempotently removes the favorite mark for the (car, user) pair. Without a mark it does nothing, whether the
+     * car exists or not, so it never tells that a hidden car exists.
      */
     void removeFavorite(long carId, long userId);
 

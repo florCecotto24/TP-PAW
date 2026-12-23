@@ -196,28 +196,4 @@ class FavCarServiceImplTest {
         Assertions.assertTrue(result.isPresent());
         Assertions.assertSame(expected, result.get());
     }
-
-    @Test
-    void testRemoveFavoriteRemovesExistingFavoriteOfPausedCar() {
-        // 1. Arrange
-        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(true);
-
-        // 2. Act + 3. Assert
-        Assertions.assertDoesNotThrow(() -> service.removeFavorite(CAR_ID, OTHER_USER_ID));
-    }
-
-    @Test
-    void testRemoveFavoriteThrowsNotFoundWhenFavoriteAndCarAreMissing() {
-        // 1. Arrange
-        Mockito.when(favCarDao.isFavorited(CAR_ID, OTHER_USER_ID)).thenReturn(false);
-        Mockito.when(carService.getCarById(CAR_ID)).thenReturn(Optional.empty());
-
-        // 2. Act
-        final FavoriteValidationException ex = Assertions.assertThrows(
-                FavoriteValidationException.class,
-                () -> service.removeFavorite(CAR_ID, OTHER_USER_ID));
-
-        // 3. Assert
-        Assertions.assertEquals(MessageKeys.FAV_CAR_NOT_FOUND, ex.getMessageCode());
-    }
 }
