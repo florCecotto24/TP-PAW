@@ -50,7 +50,8 @@ public final class UserProfilePictureHttpSupport {
 
     /** Profile picture bytes; {@code size} picks a reduced copy ({@code null}: the original). */
     public Response download(final long userId, final ImageSize size, final Request request) {
-        final User user = requireUser(userId);
+        final User user = userService.getUserById(userId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         final Long imageId = user.getProfilePictureId()
                 .orElseThrow(NotFoundException::new);
         return imageService.getImageContent(imageId, size)
@@ -62,7 +63,6 @@ public final class UserProfilePictureHttpSupport {
     public Response upload(
             final long userId, final InputStream body, final HttpHeaders httpHeaders, final UriInfo uriInfo)
             throws IOException {
-        requireUser(userId);
         final byte[] bytes = binaryPayloadSupport.readValidatedBody(body, uploadLimits.image());
         final String contentType = httpHeaders.getMediaType() != null
                 ? httpHeaders.getMediaType().toString()
@@ -73,13 +73,7 @@ public final class UserProfilePictureHttpSupport {
     }
 
     public Response delete(final long userId) {
-        requireUser(userId);
         userService.clearProfilePicture(userId);
         return Response.noContent().build();
-    }
-
-    private User requireUser(final long userId) {
-        return userService.getUserById(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
     }
 }
