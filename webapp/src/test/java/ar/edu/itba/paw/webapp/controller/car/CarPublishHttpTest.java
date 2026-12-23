@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -212,6 +213,51 @@ class CarPublishHttpTest {
                 jdbcTemplate, "cars", "status = 'active' AND insurance_file_id IS NOT NULL"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"AB123CD", "ab123cd", " ab 123 cd "})
+    void testThePlateIsKeptInCapitalsAndWithoutSpaces(final String plate) throws Exception {
+        // 1.Arrange
+        completeTheOwner();
+        insertTheModel();
+
+        // 2.Act
+        final MockHttpServletResponse response = publishWithAPhoto(publishedCar(plate));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
+        assertEquals("AB123CD", jdbcTemplate.queryForObject("SELECT plate FROM cars", String.class));
+    }
+
+    @Test
+    void testThePlateOfAnotherCarOfTheOwnerIsAConflictHoweverItIsWritten() throws Exception {
+        // 1.Arrange
+        completeTheOwner();
+        insertTheModel();
+        publishWithAPhoto(publishedCar("ABC123"));
+
+        // 2.Act
+        final MockHttpServletResponse response = publishWithAPhoto(publishedCar("abc 123"));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("car.plate.alreadyExists", json(response).path("code").asText());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "cars"));
+    }
+
+    @Test
+    void testASpaceDoesNotCountForTheLengthOfAPlate() throws Exception {
+        // 1.Arrange
+        completeTheOwner();
+        insertTheModel();
+
+        // 2.Act
+        final MockHttpServletResponse response = publishWithAPhoto(publishedCar("A    1"));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertTrue(errorsByField(response).containsKey("plate"));
+    }
+
     /** The CBU and the identity document that publishing asks for. */
     private void completeTheOwner() {
         jdbcTemplate.update(
@@ -230,7 +276,11 @@ class CarPublishHttpTest {
     }
 
     private static String publishedCar() {
-        return "{\"modelUri\": \"/brands/" + MODEL_ID + "/models/" + MODEL_ID + "\", \"plate\": \"ABC123\","
+        return publishedCar("ABC123");
+    }
+
+    private static String publishedCar(final String plate) {
+        return "{\"modelUri\": \"/brands/" + MODEL_ID + "/models/" + MODEL_ID + "\", \"plate\": \"" + plate + "\","
                 + " \"year\": 2020, \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}";
     }
 

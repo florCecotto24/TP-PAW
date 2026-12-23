@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.form.car;
 
+import java.util.Locale;
+
 import javax.validation.constraints.NotBlank;
 
 import ar.edu.itba.paw.webapp.validation.ValidationGroups;
@@ -17,12 +19,6 @@ import ar.edu.itba.paw.webapp.validation.constraint.user.NoPunctuation;
 @CarCreateHasModel(groups = ValidationGroups.OnPublishCar.class)
 public final class CarCreateForm {
 
-    @NotBlank(message = "{validation.plate.notBlank}", groups = ValidationGroups.OnPublishCar.class)
-    @CarValidationSize(
-            kind = CarValidationSize.Kind.PLATE,
-            messageKey = "validation.plate.size",
-            groups = ValidationGroups.OnPublishCar.class)
-    @NoPunctuation(groups = ValidationGroups.OnPublishCar.class)
     private String plate;
 
     @ValidCarYear(groups = ValidationGroups.OnPublishCar.class)
@@ -64,8 +60,18 @@ public final class CarCreateForm {
     @ValidModelUri(groups = ValidationGroups.OnPublishCar.class)
     private String modelUri;
 
+    /**
+     * In capitals and without spaces, so the same plate is one car however it was written. Its constraints are here
+     * and not in the field: they check the plate that is stored.
+     */
+    @NotBlank(message = "{validation.plate.notBlank}", groups = ValidationGroups.OnPublishCar.class)
+    @CarValidationSize(
+            kind = CarValidationSize.Kind.PLATE,
+            messageKey = "validation.plate.size",
+            groups = ValidationGroups.OnPublishCar.class)
+    @NoPunctuation(groups = ValidationGroups.OnPublishCar.class)
     public String getPlate() {
-        return plate;
+        return plate == null ? null : plate.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
     }
 
     public void setPlate(final String plate) {

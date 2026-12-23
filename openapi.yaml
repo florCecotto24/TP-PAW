@@ -3359,7 +3359,10 @@ components:
       type: object
       required: [plate, transmission, powertrain]
       properties:
-        plate: { type: string }
+        plate:
+          type: string
+          description: >-
+            Se guarda en mayúsculas y sin espacios: `ab 123 cd` es la misma patente que `AB123CD`.
         year: { type: integer, minimum: 1886, description: Hasta el año en curso. }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
