@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import javax.ws.rs.core.HttpHeaders;
-import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
@@ -25,7 +23,6 @@ import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.services.user.UserService;
-import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.dto.rest.LinkRelations;
 import ar.edu.itba.paw.webapp.dto.rest.UserDto;
 import ar.edu.itba.paw.webapp.dto.rest.UserPrivateDto;
@@ -48,16 +45,13 @@ class UserRepresentationSupportTest {
     private ReservationService reservationService;
     @Mock
     private UriInfo uriInfo;
-    @Mock
-    private HttpHeaders headers;
 
     private UserRepresentationSupport support;
 
     @BeforeEach
     void setUp() {
         support = new UserRepresentationSupport(
-                userService, reviewService, reservationService,
-                new UserResourceAccess(reservationService, userService));
+                userService, reviewService, reservationService);
     }
 
     @Test
@@ -66,7 +60,7 @@ class UserRepresentationSupportTest {
         arrangeDeletedUserRequest();
 
         // 2.Act
-        final Response response = support.getUserResponse(DELETED_USER_ID, uriInfo, null, headers);
+        final Response response = support.getPublicResponse(DELETED_USER_ID, uriInfo);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
@@ -79,7 +73,7 @@ class UserRepresentationSupportTest {
         arrangeDeletedUserRequest();
 
         // 2.Act
-        final Response response = support.getUserResponse(DELETED_USER_ID, uriInfo, null, headers);
+        final Response response = support.getPublicResponse(DELETED_USER_ID, uriInfo);
 
         // 3.Assert
         Assertions.assertEquals(
@@ -128,8 +122,6 @@ class UserRepresentationSupportTest {
         final User deleted = User.identities(DELETED_USER_ID, "ada@example.com", "Ada", "Lovelace");
         deleted.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
         Mockito.when(userService.getUserById(DELETED_USER_ID)).thenReturn(Optional.of(deleted));
-        Mockito.when(headers.getAcceptableMediaTypes())
-                .thenReturn(List.of(MediaType.valueOf(VndMediaType.USER_V1_JSON)));
         Mockito.when(uriInfo.getBaseUriBuilder())
                 .thenAnswer(invocation -> UriBuilder.fromUri("http://localhost/paw-2026a-08/api/"));
     }

@@ -15,7 +15,6 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.Context;
-import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -62,9 +61,6 @@ public class UserController {
 
     @Context
     private UriInfo uriInfo;
-
-    @Context
-    private HttpHeaders httpHeaders;
 
     @Context
     private HttpServletRequest servletRequest;
@@ -138,19 +134,26 @@ public class UserController {
 
     @GET
     @Path("/{id}")
-    @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
+    @Produces(VndMediaType.USER_V1_JSON)
     public Response getUser(@PathParam("id") final long id) {
-        return userRepresentationSupport.getUserResponse(
-                id, uriInfo, currentUserResolver.currentPrincipalOrNull(), httpHeaders);
+        return userRepresentationSupport.getPublicResponse(id, uriInfo);
     }
 
-    // The lower qs keeps a wildcard or missing Accept on getUser: without it both methods tie.
+    // The lower qs of the next two keeps a wildcard or missing Accept on getUser: without it the three tie.
     @GET
     @Path("/{id}")
     @Produces(VndMediaType.USER_CONTACT_V1_JSON + ";qs=0.5")
     @PreAuthorize("@userResourceAccess.canViewContact(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response getUserContact(@P("id") @PathParam("id") final long id) {
         return userRepresentationSupport.getContactResponse(id, uriInfo);
+    }
+
+    @GET
+    @Path("/{id}")
+    @Produces(VndMediaType.USER_PRIVATE_V1_JSON + ";qs=0.4")
+    @PreAuthorize("@userResourceAccess.canViewPrivate(#id, @currentUserResolver.currentPrincipalOrNull())")
+    public Response getUserPrivate(@P("id") @PathParam("id") final long id) {
+        return userRepresentationSupport.getPrivateResponse(id, uriInfo);
     }
 
     @DELETE
@@ -161,11 +164,12 @@ public class UserController {
     }
 
     // Self covers the holder of a mailed reset or verification code too (Basic email:code, only for its own account).
-    // Which fields each caller may change is enforced in UserService#patchUser.
+    // Which fields each caller may change is enforced in UserService#patchUser. Every caller let in may read the
+    // private view, so it is the only answer.
     @PATCH
     @Path("/{id}")
     @Consumes(VndMediaType.USER_V1_JSON)
-    @Produces({VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON})
+    @Produces(VndMediaType.USER_PRIVATE_V1_JSON)
     @PreAuthorize("@userResourceAccess.isSelfOrAdmin(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response patchUser(
             @P("id") @PathParam("id") final long id, @NotNull @Valid final UserPatchForm patch) {
@@ -174,7 +178,6 @@ public class UserController {
                 patch,
                 currentUserResolver.currentPrincipalOrNull(),
                 uriInfo,
-                httpHeaders,
                 servletRequest,
                 servletResponse);
     }

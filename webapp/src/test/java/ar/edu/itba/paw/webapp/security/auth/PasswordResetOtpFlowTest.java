@@ -50,6 +50,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.security.UserRole;
+import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.review.ReviewService;
 import ar.edu.itba.paw.services.user.EmailVerificationService;
 import ar.edu.itba.paw.services.user.PasswordResetService;
@@ -121,7 +122,8 @@ class PasswordResetOtpFlowTest {
                 new SecurityErrorWriter(new JacksonConfig().objectMapper(), new LocaleMessages(new StaticMessageSource())));
         userPatchSupport = new UserPatchSupport(
                 userService, passwordResetService, null, tokenService, formValidationSupport(),
-                new UserRepresentationSupport(userService, Mockito.mock(ReviewService.class), null, null));
+                new UserRepresentationSupport(
+                        userService, Mockito.mock(ReviewService.class), Mockito.mock(ReservationService.class)));
 
         // POST /users with the password-reset type, no session.
         passwordResetService.requestPasswordReset(EMAIL, Locale.ENGLISH);
@@ -282,7 +284,7 @@ class PasswordResetOtpFlowTest {
         public void doFilter(final ServletRequest request, final ServletResponse response) {
             if (patch != null) {
                 userPatchSupport.apply(USER_ID, patch, new CurrentUserResolver().currentPrincipalOrNull(),
-                        uriInfo(), null, (HttpServletRequest) request, (HttpServletResponse) response);
+                        uriInfo(), (HttpServletRequest) request, (HttpServletResponse) response);
             }
         }
     }

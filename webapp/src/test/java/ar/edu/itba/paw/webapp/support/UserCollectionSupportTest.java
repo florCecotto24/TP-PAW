@@ -40,9 +40,8 @@ class UserCollectionSupportTest {
 
     @BeforeEach
     void setUp() {
-        final UserResourceAccess access = new UserResourceAccess(reservationService, userService);
         final UserRepresentationSupport representation =
-                new UserRepresentationSupport(userService, reviewService, reservationService, access);
+                new UserRepresentationSupport(userService, reviewService, reservationService);
         support = new UserCollectionSupport(userService, null, null, null, null, null, representation);
     }
 

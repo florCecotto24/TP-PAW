@@ -13,14 +13,10 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 /**
  * Authorization predicates for user profile resources.
  *
- * The {@code is*} boolean methods are the primary API: they back {@code @PreAuthorize} on the
- * JAX-RS resources, so Spring Security's method-security interceptor enforces them declaratively
- * before the resource method runs, throwing {@link AccessDeniedException} on denial (mapped to a
- * 401/403 {@code vnd.paw.error} body by {@code AccessDeniedExceptionMapper}). The {@code require*}
- * methods remain only for the checks that are conditional on parsed request-body content — e.g.
- * {@code UserController#patchUser} routes password/profile/admin fields to different checks
- * depending on which fields the caller actually sent, which cannot be a single method-level
- * precondition.
+ * They back the {@code @PreAuthorize} of the JAX-RS resources, so Spring Security checks them before the
+ * resource method runs; {@code AccessDeniedExceptionMapper} turns a denial into a 401 without a session and a
+ * 403 with one. Which fields of a user each caller may change depends on the PATCH body, so
+ * {@code UserService#patchUser} checks it.
  */
 @Component
 public final class UserResourceAccess {
@@ -49,6 +45,15 @@ public final class UserResourceAccess {
 
     public boolean isSelfOrAdmin(final long userId, final RydenUserDetails viewer) {
         return isSelf(userId, viewer) || isAdmin();
+    }
+
+    /**
+     * The private view of a user: themselves or an admin. A signed-in viewer passes for a user that does not
+     * exist, so the resource's own lookup answers the 404.
+     */
+    public boolean canViewPrivate(final long userId, final RydenUserDetails viewer) {
+        return isSelfOrAdmin(userId, viewer)
+                || (viewer != null && userService.getUserById(userId).isEmpty());
     }
 
     /**

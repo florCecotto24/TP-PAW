@@ -399,10 +399,8 @@ paths:
             schema: { $ref: "#/components/schemas/UserPatchDto" }
       responses:
         "200":
-          description: Usuario actualizado.
+          description: Usuario actualizado, en su vista privada (solo lo cambian él mismo o un admin).
           content:
-            application/vnd.paw.user.v1+json:
-              schema: { $ref: "#/components/schemas/UserDto" }
             application/vnd.paw.user.private.v1+json:
               schema: { $ref: "#/components/schemas/UserPrivateDto" }
         "400": { $ref: "#/components/responses/ValidationError" }
@@ -752,19 +750,19 @@ paths:
         required: true
         schema: { type: integer, format: int64 }
     get:
+      tags: [reviews]
+      summary: Reseña individual por id (URN canónica)
       description: >
         Una reseña con puntaje es pública. Una omitida (sin puntaje) la ven solo los participantes de la reserva y
         los admins: sin sesión es un `401`, con otra cuenta un `403`.
-      tags: [reviews]
-      summary: Reseña individual por id (URN canónica)
       security: []
       responses:
         "200":
           description: La reseña.
           content:
-        "401": { $ref: "#/components/responses/Unauthorized" }
             application/vnd.paw.review.v1+json:
               schema: { $ref: "#/components/schemas/ReviewDto" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -784,12 +782,12 @@ paths:
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
-        "401": { $ref: "#/components/responses/Unauthorized" }
         "200":
           $ref: "#/components/responses/BinaryImage"
-        "406": { $ref: "#/components/responses/NotAcceptable" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
 
   #############################################################################
   # CARS

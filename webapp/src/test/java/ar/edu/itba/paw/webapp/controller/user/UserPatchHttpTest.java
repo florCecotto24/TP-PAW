@@ -279,7 +279,7 @@ class UserPatchHttpTest {
                 "/users/" + userColumn(target, "id"),
                 VndMediaType.USER_V1_JSON,
                 body,
-                VndMediaType.USER_PRIVATE_V1_JSON + ", " + VndMediaType.USER_V1_JSON,
+                VndMediaType.USER_PRIVATE_V1_JSON,
                 ApiHttpClient.basic(signedInAs, PASSWORD));
     }
 

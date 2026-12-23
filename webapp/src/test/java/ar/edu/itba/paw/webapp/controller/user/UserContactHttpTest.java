@@ -271,6 +271,18 @@ class UserContactHttpTest {
         assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
     }
 
+    @Test
+    void testPrivateOfAMissingUserIsNotFound() throws Exception {
+        // 1.Arrange — no user has MISSING_USER_ID
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                api.get("/users/" + MISSING_USER_ID, VndMediaType.USER_PRIVATE_V1_JSON, basic(ADMIN));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {OWNER, ADMIN})
     void testPrivateIsAnsweredToThemselvesAndAnAdmin(final String viewer) throws Exception {
