@@ -20,11 +20,9 @@ import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
-import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.dto.car.CarPatchCommand;
-import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.models.security.UserRole;
 
 /** Every change of status of a car: pauses, resumes, deactivation and what a missing requirement does to it. */
@@ -496,9 +494,7 @@ public class CarServiceImplStatusTest extends CarServiceImplTestSupport {
     public void testDeactivateCarRejectsACarWithActiveReservations() {
         // 1. Arrange — a rider still holds an accepted booking on the car
         Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 1L)));
-        Mockito.when(reservationService.findBlockingReservationsByCarId(5L)).thenReturn(List.of(
-                new BlockingReservationProjection(90L, 5L, OffsetDateTime.parse("2030-01-01T10:00:00Z"),
-                        OffsetDateTime.parse("2030-01-03T10:00:00Z"), Reservation.Status.ACCEPTED)));
+        Mockito.when(reservationService.hasBlockingReservations(5L)).thenReturn(true);
 
         // 2. Act / 3. Assert
         Assertions.assertThrows(CarHasActiveReservationsException.class, () -> carService.deactivateCar(1L, 5L));
@@ -508,7 +504,7 @@ public class CarServiceImplStatusTest extends CarServiceImplTestSupport {
     public void testDeactivateCarDeactivatesACarWithoutActiveReservations() {
         // 1. Arrange
         Mockito.when(carDao.getCarById(5L)).thenReturn(Optional.of(ownedCar(5L, 1L)));
-        Mockito.when(reservationService.findBlockingReservationsByCarId(5L)).thenReturn(List.of());
+        Mockito.when(reservationService.hasBlockingReservations(5L)).thenReturn(false);
 
         // 2. Act / 3. Assert
         Assertions.assertDoesNotThrow(() -> carService.deactivateCar(1L, 5L));

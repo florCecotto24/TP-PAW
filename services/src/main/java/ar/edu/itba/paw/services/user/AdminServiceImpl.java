@@ -176,7 +176,7 @@ public class AdminServiceImpl implements AdminService {
         assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
         // Locks the owner before reading their refunds, as the sweep that blocks them does.
         userService.getUserByIdForUpdate(targetUserId);
-        if (!reservationService.findOverdueRefundProofReservationIdsForOwner(targetUserId).isEmpty()) {
+        if (reservationService.hasOverdueRefundProofs(targetUserId)) {
             throw new AdminCannotUnblockRefundDebtorException();
         }
         userService.unblockUser(targetUserId);

@@ -1196,6 +1196,44 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
         Assertions.assertEquals(expected, blocked);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "pending, true",
+        "accepted, true",
+        "started, true",
+        "finished, false",
+        "cancelled_by_rider, false"
+    })
+    void testHasBlockingByCarIdIsTrueWhileAReservationHoldsTheCar(final String status, final boolean expected) {
+        // 1. Arrange
+        insertReservation(status, false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasBlockingByCarId(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(expected, blocked);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "pending, true",
+        "accepted, false",
+        "started, false",
+        "cancelled_by_rider, false"
+    })
+    void testHasPendingByCarIdIsTrueOnlyForAReservationWaitingForItsPayment(
+            final String status, final boolean expected) {
+        // 1. Arrange
+        insertReservation(status, false, null, null);
+
+        // 2. Act
+        final boolean pending = dao.hasPendingByCarId(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(expected, pending);
+    }
+
     @Test
     void testLockReservationRereadsAStatusChangedAfterLoading() {
         // 1. Arrange

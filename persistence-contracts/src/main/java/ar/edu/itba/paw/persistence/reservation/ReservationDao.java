@@ -31,6 +31,12 @@ public interface ReservationDao {
     /** Blocking reservations ({@code pending}, {@code accepted}, {@code started}) for a car. */
     List<BlockingReservationProjection> findBlockingByCarId(long carId);
 
+    /** Whether the car has a {@code pending}, {@code accepted} or {@code started} reservation. One {@code COUNT} query. */
+    boolean hasBlockingByCarId(long carId);
+
+    /** Whether the car has a {@code pending} reservation, still waiting for its payment. One {@code COUNT} query. */
+    boolean hasPendingByCarId(long carId);
+
     /**
      * Batch variant of {@link #findBlockingByCarId} for many cars at once: same {@code pending},
      * {@code accepted}, {@code started} status filter, scoped to {@code carIds}. The caller is

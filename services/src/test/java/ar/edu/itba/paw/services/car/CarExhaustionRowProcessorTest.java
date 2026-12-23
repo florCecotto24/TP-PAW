@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.services.car;
 
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,9 +17,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.models.domain.user.User;
-import ar.edu.itba.paw.models.dto.reservation.BlockingReservationProjection;
 import ar.edu.itba.paw.persistence.car.CarDao;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 
@@ -51,7 +48,7 @@ class CarExhaustionRowProcessorTest {
     @Test
     void testMarkUnavailableIfExhaustedTakesACarWithoutBookableDays() {
         // 1.Arrange
-        givenActiveCar(false, Reservation.Status.ACCEPTED);
+        givenActiveCar(false, false);
 
         // 2.Act
         final boolean marked = rowProcessor.markUnavailableIfExhausted(CAR_ID, NOW);
@@ -63,7 +60,7 @@ class CarExhaustionRowProcessorTest {
     @Test
     void testMarkUnavailableIfExhaustedSkipsACarWithAPeriodPublishedMeanwhile() {
         // 1.Arrange
-        givenActiveCar(true, Reservation.Status.ACCEPTED);
+        givenActiveCar(true, false);
 
         // 2.Act
         final boolean marked = rowProcessor.markUnavailableIfExhausted(CAR_ID, NOW);
@@ -75,7 +72,7 @@ class CarExhaustionRowProcessorTest {
     @Test
     void testMarkUnavailableIfExhaustedSkipsACarWithAReservationToPay() {
         // 1.Arrange
-        givenActiveCar(false, Reservation.Status.PENDING);
+        givenActiveCar(false, true);
 
         // 2.Act
         final boolean marked = rowProcessor.markUnavailableIfExhausted(CAR_ID, NOW);
@@ -85,12 +82,10 @@ class CarExhaustionRowProcessorTest {
     }
 
     /** Lenient: only the condition each test names must decide. */
-    private void givenActiveCar(final boolean bookable, final Reservation.Status reservationStatus) {
+    private void givenActiveCar(final boolean bookable, final boolean reservationToPay) {
         Mockito.when(carAvailabilityService.hasRiderBookableSegmentsByCarIds(List.of(CAR_ID), NOW))
                 .thenReturn(Map.of(CAR_ID, bookable));
-        Mockito.lenient().when(reservationService.findBlockingReservationsByCarId(CAR_ID)).thenReturn(List.of(
-                new BlockingReservationProjection(90L, CAR_ID, OffsetDateTime.parse("2026-05-10T10:00:00Z"),
-                        OffsetDateTime.parse("2026-05-12T10:00:00Z"), reservationStatus)));
+        Mockito.lenient().when(reservationService.hasPendingReservations(CAR_ID)).thenReturn(reservationToPay);
         Mockito.lenient().when(carDao.updateCarStatusIfCurrent(CAR_ID, Car.Status.UNAVAILABLE, Car.Status.ACTIVE))
                 .thenReturn(true);
     }

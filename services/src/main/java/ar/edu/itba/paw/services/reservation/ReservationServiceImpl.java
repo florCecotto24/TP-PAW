@@ -148,6 +148,18 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean hasBlockingReservations(final long carId) {
+        return reservationDao.hasBlockingByCarId(carId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasPendingReservations(final long carId) {
+        return reservationDao.hasPendingByCarId(carId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<Long, List<BlockingReservationProjection>> findBlockingReservationsByCarIds(
             final Collection<Long> carIds) {
         if (carIds == null || carIds.isEmpty()) {
@@ -188,6 +200,12 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationRefundProofDao.findOverdueRefundProofReservationIdsByOwnerIds(
                         List.of(ownerUserId), OffsetDateTime.now(clock))
                 .getOrDefault(ownerUserId, List.of());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasOverdueRefundProofs(final long ownerUserId) {
+        return reservationRefundProofDao.countOverdueRefundProofsForOwner(ownerUserId, OffsetDateTime.now(clock)) > 0L;
     }
 
     @Override

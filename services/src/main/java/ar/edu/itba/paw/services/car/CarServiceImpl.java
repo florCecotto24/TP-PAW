@@ -329,7 +329,7 @@ public class CarServiceImpl implements CarService {
                 || carOpt.get().getStatus() == Car.Status.DEACTIVATED) {
             throw new CarNotFoundException(carId);
         }
-        if (!reservationService.findBlockingReservationsByCarId(carId).isEmpty()) {
+        if (reservationService.hasBlockingReservations(carId)) {
             throw new CarHasActiveReservationsException(carId);
         }
         carDao.setCarStatus(carId, Car.Status.DEACTIVATED);

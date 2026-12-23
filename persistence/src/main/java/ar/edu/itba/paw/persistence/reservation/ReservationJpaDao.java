@@ -131,6 +131,25 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public boolean hasBlockingByCarId(final long carId) {
+        return hasReservationOfCarIn(carId, BLOCKING_STATUSES);
+    }
+
+    @Override
+    public boolean hasPendingByCarId(final long carId) {
+        return hasReservationOfCarIn(carId, List.of(Reservation.Status.PENDING));
+    }
+
+    private boolean hasReservationOfCarIn(final long carId, final List<Reservation.Status> statuses) {
+        return em.createQuery(
+                        "SELECT COUNT(r) FROM Reservation r WHERE r.car.id = :carId AND r.status IN :statuses",
+                        Long.class)
+                .setParameter("carId", carId)
+                .setParameter("statuses", statuses)
+                .getSingleResult() > 0L;
+    }
+
+    @Override
     public List<BlockingReservationProjection> findBlockingByCarIds(final Collection<Long> carIds) {
         if (carIds == null || carIds.isEmpty()) {
             return List.of();

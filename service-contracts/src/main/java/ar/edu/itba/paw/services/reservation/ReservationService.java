@@ -182,6 +182,12 @@ public interface ReservationService {
      */
     List<BlockingReservationProjection> findBlockingReservationsByCarId(long carId);
 
+    /** Whether the car has a {@code pending}, {@code accepted} or {@code started} reservation. */
+    boolean hasBlockingReservations(long carId);
+
+    /** Whether the car has a {@code pending} reservation, still waiting for its payment. */
+    boolean hasPendingReservations(long carId);
+
     /**
      * Batch variant of {@link #findBlockingReservationsByCarId(long)} returning blocking
      * reservations for many cars at once, indexed by car id. Cars without any blocking
@@ -223,6 +229,9 @@ public interface ReservationService {
      * is pending. Ordered by deadline ascending (most overdue first).
      */
     List<Long> findOverdueRefundProofReservationIdsForOwner(long ownerUserId);
+
+    /** Whether {@code ownerUserId} has a refund-proof deadline lapsed with no receipt yet. */
+    boolean hasOverdueRefundProofs(long ownerUserId);
 
     /**
      * Batch variant of {@link #findOverdueRefundProofReservationIdsForOwner} for admin user pages.
