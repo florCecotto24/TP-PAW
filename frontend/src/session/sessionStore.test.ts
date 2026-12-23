@@ -392,6 +392,59 @@ describe('sessionStore', () => {
     expect(JSON.parse(localStorage.getItem('ryden.session') ?? '{}').refreshToken).toBe('new-refresh');
   });
 
+  it.each([
+    ['signs out', null],
+    ['signs in with another account', '/users/7'],
+  ])('testThisTabLosesItsSessionWhenAnotherOne_%s', (_case, otherUserUri) => {
+    // 1.Arrange — what the other tab left stored
+    useSessionStore.setState({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      currentUserUri: '/users/42',
+      status: 'authenticated',
+    });
+    const stored = otherUserUri
+      && JSON.stringify({ schemaVersion: 1, accessToken: 'a', refreshToken: 'r', currentUserUri: otherUserUri });
+    if (stored) localStorage.setItem('ryden.session', stored);
+
+    // 2.Act
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ryden.session' }));
+
+    // 3.Assert — and what that tab stored stays
+    expect(useSessionStore.getState().status).toBe('anonymous');
+    expect(useSessionStore.getState().accessToken).toBeNull();
+    expect(localStorage.getItem('ryden.session')).toBe(stored);
+  });
+
+  it('testARenewedPairOfTheSameAccountInAnotherTabKeepsTheSession', () => {
+    // 1.Arrange
+    useSessionStore.setState({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      currentUserUri: '/users/42',
+      status: 'authenticated',
+    });
+    const renewed = { schemaVersion: 1, accessToken: 'a', refreshToken: 'r', currentUserUri: '/users/42' };
+    localStorage.setItem('ryden.session', JSON.stringify(renewed));
+
+    // 2.Act
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ryden.session' }));
+
+    // 3.Assert
+    expect(useSessionStore.getState().status).toBe('authenticated');
+  });
+
+  it('testTokensWhoseUserIsNotKnownYetLeaveTheStoredSession', () => {
+    // 1.Arrange — another tab is signed in; this one is signing in and has no user URN yet
+    localStorage.setItem('ryden.session', 'the other tab');
+
+    // 2.Act
+    useSessionStore.getState().applyTokens('access', 'refresh');
+
+    // 3.Assert
+    expect(localStorage.getItem('ryden.session')).toBe('the other tab');
+  });
+
   it('testExpiredSessionDropsTheQueriesNoScreenShows', async () => {
     // 1.Arrange — data cached for the session that is about to die, with no observer
     queryClient.setQueryData(['reservations', 'mine'], ['cached-for-the-old-user']);

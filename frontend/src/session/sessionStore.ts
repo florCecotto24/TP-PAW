@@ -107,6 +107,15 @@ function clearCachedData(): void {
 /** Invalidates in-flight {@link fetchCurrentUser} calls (login/logout must win over boot rehydration). */
 let userFetchSeq = 0;
 
+const SIGNED_OUT = {
+  accessToken: null,
+  refreshToken: null,
+  currentUserUri: null,
+  currentUser: null,
+  status: 'anonymous',
+  error: null,
+} as const;
+
 /**
  * The server rejected the refresh token: drop the credentials and go on as a visitor. Unlike
  * {@link SessionState.logout} it only removes the queries no screen is showing: clearing the mounted
@@ -116,17 +125,26 @@ let userFetchSeq = 0;
 function expireSession(rejectedRefresh: string): void {
   userFetchSeq++;
   queryClient.removeQueries({ type: 'inactive' });
-  useSessionStore.setState({
-    accessToken: null,
-    refreshToken: null,
-    currentUserUri: null,
-    currentUser: null,
-    status: 'anonymous',
-  });
+  useSessionStore.setState(SIGNED_OUT);
   // Another tab may already have stored a newer session (e.g. after a password change there).
   if (readStorage()?.refreshToken === rejectedRefresh) {
     writeStorage({ accessToken: null, refreshToken: null, currentUserUri: null });
   }
+}
+
+/**
+ * Another tab signed out, or signed in with another account: this one drops the pair it holds in memory,
+ * or it would go on acting as whoever left. The storage stays as that tab wrote it.
+ */
+function dropSessionEndedInAnotherTab(event: StorageEvent): void {
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  const { accessToken, currentUserUri, status } = useSessionStore.getState();
+  if (!accessToken || status === 'authenticating') return;
+  const storedUri = readStorage()?.currentUserUri;
+  if (storedUri && canonicalApiUserPath(storedUri) === currentUserUri) return;
+  userFetchSeq++;
+  clearCachedData();
+  useSessionStore.setState(SIGNED_OUT);
 }
 
 function fetchCurrentUser(
@@ -202,11 +220,11 @@ export const useSessionStore = create<SessionState>((set, get) => {
 
   applyTokens: (access, refresh) => {
     set({ accessToken: access, refreshToken: refresh });
-    writeStorage({
-      accessToken: access,
-      refreshToken: refresh,
-      currentUserUri: get().currentUserUri,
-    });
+    // A sign-in learns its user right after: until then the storage keeps what another tab stored.
+    const userUri = get().currentUserUri;
+    if (userUri) {
+      writeStorage({ accessToken: access, refreshToken: refresh, currentUserUri: userUri });
+    }
   },
 
   login: async (email, password) => {
@@ -269,13 +287,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
   logout: () => {
     userFetchSeq++;
     clearCachedData();
-    set({
-      accessToken: null,
-      refreshToken: null,
-      currentUserUri: null,
-      currentUser: null,
-      status: 'anonymous',
-    });
+    set(SIGNED_OUT);
     writeStorage({ accessToken: null, refreshToken: null, currentUserUri: null });
   },
 
@@ -345,4 +357,5 @@ export async function persistLocaleToServer(locale: Locale): Promise<void> {
 
 if (typeof window !== 'undefined') {
   queueMicrotask(refreshCurrentUser);
+  window.addEventListener('storage', dropSessionEndedInAnotherTab);
 }
