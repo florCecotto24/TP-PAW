@@ -572,7 +572,11 @@ public class CarServiceImpl implements CarService {
         }
         for (final Car car : toResume) {
             carDao.lockForReservationWrite(car.getId());
-            if (carListingPolicyService.findMissingActivationRequirement(car, owner).isEmpty()) {
+        }
+        final Map<Long, CarActivationRequirement> missing =
+                carListingPolicyService.findMissingActivationRequirements(toResume, owner);
+        for (final Car car : toResume) {
+            if (!missing.containsKey(car.getId())) {
                 carDao.updateCarStatusIfCurrent(car.getId(), Car.Status.ACTIVE, Car.Status.LACK_DOC);
             }
         }

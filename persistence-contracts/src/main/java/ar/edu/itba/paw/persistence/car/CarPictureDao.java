@@ -22,6 +22,11 @@ public interface CarPictureDao {
     long countPhotosByCarId(long carId);
 
     /**
+     * Photo counts of several cars in one query. A car with no photos is absent from the map.
+     */
+    Map<Long, Long> countPhotosByCarIds(Collection<Long> carIds);
+
+    /**
      * Metadata-only projection of a gallery page (no blobs materialized). Used by the paginated list
      * endpoint, which only needs id/order/content-type. The bytes are served separately per picture.
      */

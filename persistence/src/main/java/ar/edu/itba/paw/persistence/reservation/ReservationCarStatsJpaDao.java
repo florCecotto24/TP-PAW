@@ -28,17 +28,9 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
 
     @Override
     public Map<Reservation.Status, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
-        final List<Object[]> rows = em.createQuery(
-                        "SELECT r.status, COUNT(r) FROM Reservation r "
-                                + "WHERE r.car.id = :carId AND r.car.owner.id = :ownerId "
-                                + "GROUP BY r.status",
-                        Object[].class)
-                .setParameter("ownerId", ownerId)
-                .setParameter("carId", carId)
-                .getResultList();
         final Map<Reservation.Status, Long> result = new EnumMap<>(Reservation.Status.class);
-        for (final Object[] row : rows) {
-            result.put((Reservation.Status) row[0], ((Number) row[1]).longValue());
+        for (final Reservation reservation : findCarReservations(ownerId, carId)) {
+            result.merge(reservation.getStatus(), 1L, Long::sum);
         }
         return result;
     }
@@ -49,16 +41,13 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
         if (statuses == null || statuses.isEmpty()) {
             return BigDecimal.ZERO;
         }
-        final BigDecimal sum = em.createQuery(
-                        "SELECT SUM(r.totalPrice) FROM Reservation r "
-                                + "WHERE r.car.id = :carId AND r.car.owner.id = :ownerId "
-                                + "AND r.status IN :statuses",
-                        BigDecimal.class)
-                .setParameter("ownerId", ownerId)
-                .setParameter("carId", carId)
-                .setParameter("statuses", statuses)
-                .getSingleResult();
-        return sum == null ? BigDecimal.ZERO : sum;
+        BigDecimal sum = BigDecimal.ZERO;
+        for (final Reservation reservation : findCarReservations(ownerId, carId)) {
+            if (statuses.contains(reservation.getStatus())) {
+                sum = sum.add(reservation.getTotalPrice());
+            }
+        }
+        return sum;
     }
 
     @Override
@@ -85,8 +74,7 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
          *   the {@code reservations} table to obtain the top-1 reservation id for the window. The
          *   WHERE clause does NOT guarantee uniqueness (status IN + start_date > :after can match
          *   multiple rows), so this is a "top 1" pagination case and must use the 1+1 pattern.
-         * - Step 2 (JPQL):   hydrate only the {@code startDate} scalar field of the chosen
-         *   reservation. No JOIN FETCH needed because the consumer reads a single scalar value.
+         * - Step 2 (JPQL):   load the {@link Reservation} entity by id and read {@code startDate}.
          */
         final List<Number> ids = NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id FROM reservations r "
@@ -104,12 +92,8 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
         if (ids.isEmpty()) {
             return Optional.empty();
         }
-        final long reservationId = ids.get(0).longValue();
-        return em.createQuery(
-                        "SELECT r.startDate FROM Reservation r WHERE r.id = :id",
-                        OffsetDateTime.class)
-                .setParameter("id", reservationId)
-                .getResultList().stream().findFirst();
+        final Reservation reservation = em.find(Reservation.class, ids.get(0).longValue());
+        return reservation == null ? Optional.empty() : Optional.of(reservation.getStartDate());
     }
 
     @Override
@@ -123,17 +107,26 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
 
     /** {@code [startDate, endDate]} of each finished reservation of the car. */
     private List<OffsetDateTime[]> findCarFinishedReservationBounds(final long ownerId, final long carId) {
-        final List<Object[]> rows = em.createQuery(
-                        "SELECT r.startDate, r.endDate FROM Reservation r "
+        return em.createQuery(
+                        "FROM Reservation r "
                                 + "WHERE r.car.owner.id = :ownerId AND r.car.id = :carId "
                                 + "AND r.status = :status",
-                        Object[].class)
+                        Reservation.class)
                 .setParameter("ownerId", ownerId)
                 .setParameter("carId", carId)
                 .setParameter("status", Reservation.Status.FINISHED)
-                .getResultList();
-        return rows.stream()
-                .map(row -> new OffsetDateTime[] {(OffsetDateTime) row[0], (OffsetDateTime) row[1]})
+                .getResultList()
+                .stream()
+                .map(reservation -> new OffsetDateTime[] {reservation.getStartDate(), reservation.getEndDate()})
                 .toList();
+    }
+
+    private List<Reservation> findCarReservations(final long ownerId, final long carId) {
+        return em.createQuery(
+                        "FROM Reservation r WHERE r.car.id = :carId AND r.car.owner.id = :ownerId",
+                        Reservation.class)
+                .setParameter("ownerId", ownerId)
+                .setParameter("carId", carId)
+                .getResultList();
     }
 }

@@ -180,29 +180,27 @@ public class ReviewJpaDao implements ReviewDao {
 
     @Override
     public Optional<BigDecimal> findAverageRatingForCar(final long carId) {
-        final Double avg = em.createQuery(
-                        "SELECT AVG(r.rating) FROM Review r "
+        return averageRating(em.createQuery(
+                        "FROM Review r "
                                 + "WHERE r.reservation.car.id = :carId AND r.madeByRider = true "
                                 + "AND r.rating IS NOT NULL",
-                        Double.class)
+                        Review.class)
                 .setParameter("carId", carId)
-                .getSingleResult();
-        return Optional.ofNullable(round2(avg));
+                .getResultList());
     }
 
     @Override
     public Optional<BigDecimal> findAverageRatingForCounterparty(final long counterpartyUserId, final boolean counterpartyIsOwner) {
         final String jpql = counterpartyIsOwner
-                ? "SELECT AVG(r.rating) FROM Review r "
+                ? "FROM Review r "
                         + "WHERE r.madeByRider = true AND r.reservation.car.owner.id = :userId "
                         + "AND r.rating IS NOT NULL"
-                : "SELECT AVG(r.rating) FROM Review r "
+                : "FROM Review r "
                         + "WHERE r.madeByRider = false AND r.reservation.rider.id = :userId "
                         + "AND r.rating IS NOT NULL";
-        final Double avg = em.createQuery(jpql, Double.class)
+        return averageRating(em.createQuery(jpql, Review.class)
                 .setParameter("userId", counterpartyUserId)
-                .getSingleResult();
-        return Optional.ofNullable(round2(avg));
+                .getResultList());
     }
 
     @Override
@@ -217,29 +215,34 @@ public class ReviewJpaDao implements ReviewDao {
 
     private Map<Long, BigDecimal> findAverageRatingsForUserIds(
             final Collection<Long> userIds, final boolean counterpartyIsOwner) {
-        /*
-         * Batch scalar aggregate (not entity hydration): one JPQL round-trip with GROUP BY
-         * counterparty user id. Path navigation (reservation → car → owner, or reservation → rider)
-         * becomes SQL JOINs; mirrors {@link #findAverageRatingForCounterparty(long, boolean)}.
-         * Users with no rated reviews are omitted from the map (callers treat missing keys as null).
-         * Native SQL would be equivalent here; JPQL keeps the object-graph filter in one place.
-         */
         if (userIds == null || userIds.isEmpty()) {
             return Map.of();
         }
         final String jpql = counterpartyIsOwner
-                ? "SELECT r.reservation.car.owner.id, AVG(r.rating) FROM Review r "
-                        + "WHERE r.madeByRider = true AND r.reservation.car.owner.id IN :userIds "
-                        + "AND r.rating IS NOT NULL GROUP BY r.reservation.car.owner.id"
-                : "SELECT r.reservation.rider.id, AVG(r.rating) FROM Review r "
-                        + "WHERE r.madeByRider = false AND r.reservation.rider.id IN :userIds "
-                        + "AND r.rating IS NOT NULL GROUP BY r.reservation.rider.id";
-        final List<Object[]> rows = em.createQuery(jpql, Object[].class)
+                ? "FROM Review r "
+                        + "JOIN FETCH r.reservation res "
+                        + "JOIN FETCH res.car c "
+                        + "JOIN FETCH c.owner "
+                        + "WHERE r.madeByRider = true AND c.owner.id IN :userIds "
+                        + "AND r.rating IS NOT NULL"
+                : "FROM Review r "
+                        + "JOIN FETCH r.reservation res "
+                        + "JOIN FETCH res.rider "
+                        + "WHERE r.madeByRider = false AND res.rider.id IN :userIds "
+                        + "AND r.rating IS NOT NULL";
+        final List<Review> reviews = em.createQuery(jpql, Review.class)
                 .setParameter("userIds", userIds)
                 .getResultList();
+        final Map<Long, List<Review>> byUser = new HashMap<>();
+        for (final Review review : reviews) {
+            final long userId = counterpartyIsOwner
+                    ? review.getReservation().getCar().getOwnerId()
+                    : review.getReservation().getRiderId();
+            byUser.computeIfAbsent(userId, ignored -> new ArrayList<>()).add(review);
+        }
         final Map<Long, BigDecimal> averages = new HashMap<>();
-        for (final Object[] row : rows) {
-            averages.put((Long) row[0], round2((Double) row[1]));
+        for (final Map.Entry<Long, List<Review>> entry : byUser.entrySet()) {
+            averageRating(entry.getValue()).ifPresent(avg -> averages.put(entry.getKey(), avg));
         }
         return averages;
     }
@@ -257,6 +260,25 @@ public class ReviewJpaDao implements ReviewDao {
         }
 
         return loadPage(findReviewIdRowsReceivedByUser(userId, madeByRider, page, pageSize), page, pageSize, total);
+    }
+
+    private static Optional<BigDecimal> averageRating(final List<Review> reviews) {
+        if (reviews.isEmpty()) {
+            return Optional.empty();
+        }
+        BigDecimal sum = BigDecimal.ZERO;
+        int count = 0;
+        for (final Review review : reviews) {
+            final Optional<Integer> rating = review.getRating();
+            if (rating.isPresent()) {
+                sum = sum.add(BigDecimal.valueOf(rating.get()));
+                count++;
+            }
+        }
+        if (count == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(sum.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP));
     }
 
     private long countReviewsReceivedByUser(final long userId, final List<Boolean> madeByRider) {
@@ -290,10 +312,6 @@ public class ReviewJpaDao implements ReviewDao {
                 .setParameter("madeByRider", madeByRider)
                 .setParameter("limit", pageSize)
                 .setParameter("offset", page * pageSize));
-    }
-
-    private static BigDecimal round2(final Double avg) {
-        return avg == null ? null : BigDecimal.valueOf(avg).setScale(2, RoundingMode.HALF_UP);
     }
 
     /**

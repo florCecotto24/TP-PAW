@@ -42,9 +42,6 @@ import static ar.edu.itba.paw.persistence.util.JpaQueryUtils.escapeLike;
 @Repository
 public class ReservationJpaDao implements ReservationDao {
 
-    private static final String SELECT_BLOCKING_PROJECTION =
-            "SELECT new " + BlockingReservationProjection.class.getName() + "(";
-
     private static final List<Reservation.Status> BLOCKING_STATUSES = Arrays.asList(
             Reservation.Status.PENDING, Reservation.Status.ACCEPTED, Reservation.Status.STARTED);
 
@@ -120,15 +117,14 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     public List<BlockingReservationProjection> findBlockingByCarId(final long carId) {
-        return em.createQuery(
-                        SELECT_BLOCKING_PROJECTION
-                                + "r.id, r.car.id, r.startDate, r.endDate, r.status) "
-                                + "FROM Reservation r WHERE r.car.id = :carId AND r.status IN :statuses "
+        return toBlockingProjections(em.createQuery(
+                        "FROM Reservation r JOIN FETCH r.car "
+                                + "WHERE r.car.id = :carId AND r.status IN :statuses "
                                 + "ORDER BY r.startDate ASC",
-                        BlockingReservationProjection.class)
+                        Reservation.class)
                 .setParameter("carId", carId)
                 .setParameter("statuses", BLOCKING_STATUSES)
-                .getResultList();
+                .getResultList());
     }
 
     @Override
@@ -155,31 +151,29 @@ public class ReservationJpaDao implements ReservationDao {
         if (carIds == null || carIds.isEmpty()) {
             return List.of();
         }
-        return em.createQuery(
-                        SELECT_BLOCKING_PROJECTION
-                                + "r.id, r.car.id, r.startDate, r.endDate, r.status) "
-                                + "FROM Reservation r WHERE r.car.id IN :carIds AND r.status IN :statuses "
+        return toBlockingProjections(em.createQuery(
+                        "FROM Reservation r JOIN FETCH r.car "
+                                + "WHERE r.car.id IN :carIds AND r.status IN :statuses "
                                 + "ORDER BY r.car.id ASC, r.startDate ASC",
-                        BlockingReservationProjection.class)
+                        Reservation.class)
                 .setParameter("carIds", carIds)
                 .setParameter("statuses", BLOCKING_STATUSES)
-                .getResultList();
+                .getResultList());
     }
 
     @Override
     public List<BlockingReservationProjection> findBlockingByCarIdInRange(
             final long carId, final OffsetDateTime from, final OffsetDateTime to) {
-        return em.createQuery(
-                        SELECT_BLOCKING_PROJECTION
-                                + "r.id, r.car.id, r.startDate, r.endDate, r.status) "
-                                + "FROM Reservation r WHERE r.car.id = :carId AND r.status IN :statuses "
+        return toBlockingProjections(em.createQuery(
+                        "FROM Reservation r JOIN FETCH r.car "
+                                + "WHERE r.car.id = :carId AND r.status IN :statuses "
                                 + "AND r.startDate < :to AND r.endDate > :from ORDER BY r.startDate ASC",
-                        BlockingReservationProjection.class)
+                        Reservation.class)
                 .setParameter("carId", carId)
                 .setParameter("statuses", BLOCKING_STATUSES)
                 .setParameter("from", from)
                 .setParameter("to", to)
-                .getResultList();
+                .getResultList());
     }
 
     @Override
@@ -374,14 +368,15 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     public List<Long> findAcceptedReservationIdsWithStartOnOrBefore(final OffsetDateTime now) {
-        return em.createQuery(
-                        "SELECT r.id FROM Reservation r "
-                                + "WHERE r.status = :status AND r.startDate <= :now "
-                                + "ORDER BY r.startDate ASC, r.id ASC",
-                        Long.class)
-                .setParameter("status", Reservation.Status.ACCEPTED)
-                .setParameter("now", now)
-                .getResultList();
+        return NativeRows.numbers(em.createNativeQuery(
+                        "SELECT r.id FROM reservations r "
+                                + "WHERE r.status = :status AND r.start_date <= :now "
+                                + "ORDER BY r.start_date ASC, r.id ASC")
+                .setParameter("status", Reservation.Status.ACCEPTED.dbValue())
+                .setParameter("now", now))
+                .stream()
+                .map(Number::longValue)
+                .toList();
     }
 
     @Override
@@ -400,14 +395,15 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     public List<Long> findStartedReservationIdsWithEndOnOrBefore(final OffsetDateTime cutoff) {
-        return em.createQuery(
-                        "SELECT r.id FROM Reservation r "
-                                + "WHERE r.status = :status AND r.endDate <= :cutoff "
-                                + "ORDER BY r.endDate ASC, r.id ASC",
-                        Long.class)
-                .setParameter("status", Reservation.Status.STARTED)
-                .setParameter("cutoff", cutoff)
-                .getResultList();
+        return NativeRows.numbers(em.createNativeQuery(
+                        "SELECT r.id FROM reservations r "
+                                + "WHERE r.status = :status AND r.end_date <= :cutoff "
+                                + "ORDER BY r.end_date ASC, r.id ASC")
+                .setParameter("status", Reservation.Status.STARTED.dbValue())
+                .setParameter("cutoff", cutoff))
+                .stream()
+                .map(Number::longValue)
+                .toList();
     }
 
     @Override
@@ -857,7 +853,7 @@ public class ReservationJpaDao implements ReservationDao {
                     r.getId(), c.getId(), r.getRiderId(), c.getOwnerId(),
                     r.getTotalPrice(), imageId,
                     r.getStartDate(), r.getEndDate(), r.getStatus(),
-                    r.isPaymentRefundRequired(), r.getPaymentRefundReceiptFile().isPresent()));
+                    r.isPaymentRefundRequired(), r.getPaymentRefundReceiptFileId().isPresent()));
         }
         return cards;
     }
@@ -868,5 +864,16 @@ public class ReservationJpaDao implements ReservationDao {
                 "SELECT r.id FROM reservations r WHERE r.id = :reservationId",
                 Map.of("reservationId", reservationId));
         return cards.isEmpty() ? Optional.empty() : Optional.of(cards.get(0));
+    }
+
+    private static List<BlockingReservationProjection> toBlockingProjections(final List<Reservation> reservations) {
+        return reservations.stream()
+                .map(reservation -> new BlockingReservationProjection(
+                        reservation.getId(),
+                        reservation.getCarId(),
+                        reservation.getStartDate(),
+                        reservation.getEndDate(),
+                        reservation.getStatus()))
+                .toList();
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 
 @Transactional(readOnly = true)
@@ -60,9 +61,9 @@ public class ReservationRefundProofJpaDao implements ReservationRefundProofDao {
     @Override
     public List<Long> findRefundOverdueBlockedOwnerIdsWithoutOverdueProof(final OffsetDateTime now) {
         return em.createQuery(
-                        "SELECT u.id FROM User u "
+                        "FROM User u "
                                 + "WHERE u.blockReason = :reason "
-                                + "AND NOT EXISTS (SELECT r.id FROM Reservation r "
+                                + "AND NOT EXISTS (SELECT r FROM Reservation r "
                                 + "WHERE r.car.owner = u "
                                 + "AND r.paymentRefundRequired = TRUE "
                                 + "AND r.paymentRefundReceiptFile IS NULL "
@@ -70,11 +71,14 @@ public class ReservationRefundProofJpaDao implements ReservationRefundProofDao {
                                 + "AND r.refundProofDeadlineAt < :now "
                                 + "AND r.status IN :cancelledStatuses) "
                                 + "ORDER BY u.id ASC",
-                        Long.class)
+                        User.class)
                 .setParameter("reason", UserBlockReason.REFUND_OVERDUE)
                 .setParameter("now", now)
                 .setParameter("cancelledStatuses", ReservationQueries.REFUND_ELIGIBLE_CANCELLED_STATUSES)
-                .getResultList();
+                .getResultList()
+                .stream()
+                .map(User::getId)
+                .toList();
     }
 
     @Override
@@ -84,24 +88,26 @@ public class ReservationRefundProofJpaDao implements ReservationRefundProofDao {
         if (ownerUserIds == null || ownerUserIds.isEmpty()) {
             return Map.of();
         }
-        final List<Object[]> rows = em.createQuery(
-                        "SELECT r.car.owner.id, r.id FROM Reservation r "
-                                + "WHERE r.car.owner.id IN :ownerUserIds "
+        final List<Reservation> reservations = em.createQuery(
+                        "FROM Reservation r "
+                                + "JOIN FETCH r.car c "
+                                + "JOIN FETCH c.owner "
+                                + "WHERE c.owner.id IN :ownerUserIds "
                                 + "AND r.paymentRefundRequired = TRUE "
                                 + "AND r.paymentRefundReceiptFile IS NULL "
                                 + "AND r.refundProofDeadlineAt IS NOT NULL "
                                 + "AND r.refundProofDeadlineAt < :now "
                                 + "AND r.status IN :cancelledStatuses "
-                                + "ORDER BY r.car.owner.id ASC, r.refundProofDeadlineAt ASC",
-                        Object[].class)
+                                + "ORDER BY c.owner.id ASC, r.refundProofDeadlineAt ASC",
+                        Reservation.class)
                 .setParameter("ownerUserIds", ownerUserIds)
                 .setParameter("now", now)
                 .setParameter("cancelledStatuses", ReservationQueries.REFUND_ELIGIBLE_CANCELLED_STATUSES)
                 .getResultList();
         final Map<Long, List<Long>> grouped = new HashMap<>();
-        for (final Object[] row : rows) {
-            grouped.computeIfAbsent((Long) row[0], ignored -> new ArrayList<>())
-                    .add((Long) row[1]);
+        for (final Reservation reservation : reservations) {
+            grouped.computeIfAbsent(reservation.getCar().getOwnerId(), ignored -> new ArrayList<>())
+                    .add(reservation.getId());
         }
         return grouped;
     }

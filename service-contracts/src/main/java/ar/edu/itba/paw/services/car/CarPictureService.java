@@ -43,6 +43,9 @@ public interface CarPictureService {
     /** Photos in the gallery of the car; a video is not one. */
     long countPhotosByCarId(long carId);
 
+    /** Photo counts of several cars in one query. A car with no photos is absent from the map. */
+    Map<Long, Long> countPhotosByCarIds(Collection<Long> carIds);
+
     /** Highest {@code displayOrder} in the gallery, or {@code 0} when empty. */
     int findMaxDisplayOrderByCarId(long carId);
 

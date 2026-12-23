@@ -179,6 +179,38 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testCountPhotosByCarIdsCountsEachCarAndLeavesVideosOut() {
+        // 1. Arrange
+        insertCarPicture(imageId, 1);
+        insertCarPicture(imageId, 2);
+        insertCarPictureFromVideo(carId, storedFileId, 3);
+        jdbcTemplate.update(
+                "INSERT INTO cars (owner_id, plate, transmission, powertrain) VALUES ("
+                        + "(SELECT owner_id FROM cars WHERE id = ?), ?, ?, ?)",
+                carId, "GAL02", "MANUAL", "GASOLINE");
+        final long otherCarId = jdbcTemplate.queryForObject(
+                "SELECT id FROM cars WHERE plate = ?", Long.class, "GAL02");
+        insertCarPicture(otherCarId, imageId, 1);
+
+        // 2. Act
+        final Map<Long, Long> counts = dao.countPhotosByCarIds(List.of(carId, otherCarId, carId + 99));
+
+        // 3. Assert
+        Assertions.assertEquals(2L, counts.get(carId));
+        Assertions.assertEquals(1L, counts.get(otherCarId));
+        Assertions.assertFalse(counts.containsKey(carId + 99));
+    }
+
+    @Test
+    void testCountPhotosByCarIdsIsEmptyForNoCars() {
+        // 1. Arrange / 2. Act
+        final Map<Long, Long> counts = dao.countPhotosByCarIds(List.of());
+
+        // 3. Assert
+        Assertions.assertTrue(counts.isEmpty());
+    }
+
+    @Test
     void testFindMaxDisplayOrderByCarIdReturnsHighestValue() {
         // 1. Arrange
         insertCarPicture(imageId, 5);
@@ -254,11 +286,15 @@ class CarPictureJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     private void insertCarPicture(final long imageId, final int displayOrder) {
+        insertCarPicture(carId, imageId, displayOrder);
+    }
+
+    private void insertCarPicture(final long pictureCarId, final long imageId, final int displayOrder) {
         final OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         jdbcTemplate.update(
                 "INSERT INTO car_pictures (car_id, image_id, display_order, created_at, updated_at) "
                         + "VALUES (?, ?, ?, ?, ?)",
-                carId, imageId, displayOrder, now, now);
+                pictureCarId, imageId, displayOrder, now, now);
     }
 
     private void insertCarPictureFromVideo(final long carId, final long storedFileId, final int displayOrder) {

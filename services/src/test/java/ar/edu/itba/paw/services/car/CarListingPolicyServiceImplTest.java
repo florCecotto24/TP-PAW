@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.services.car;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -129,6 +131,32 @@ class CarListingPolicyServiceImplTest {
 
         // 3.Assert
         Assertions.assertEquals(Optional.of(CarActivationRequirement.PHOTO), missing);
+    }
+
+    @Test
+    void testABatchOfCarsReadsThePhotoCountsOnce() {
+        // 1.Arrange
+        final User owner = owner(true);
+        final Car withPhotos = carOf(owner, true);
+        final Car withoutPhotos = Car.builder()
+                .id(43L)
+                .owner(owner)
+                .plate("BB000BB")
+                .powertrain(Car.Powertrain.GASOLINE)
+                .transmission(Car.Transmission.MANUAL)
+                .build();
+        withoutPhotos.setCarModel(withPhotos.getCarModel().orElseThrow());
+        withoutPhotos.setInsuranceFile(withPhotos.getInsuranceFile().orElseThrow());
+        Mockito.when(userReadinessService.hasValidCbu(owner)).thenReturn(true);
+        Mockito.when(carPictureService.countPhotosByCarIds(List.of(CAR_ID, 43L)))
+                .thenReturn(Map.of(CAR_ID, 2L));
+
+        // 2.Act
+        final Map<Long, CarActivationRequirement> missing =
+                policyService.findMissingActivationRequirements(List.of(withPhotos, withoutPhotos), owner);
+
+        // 3.Assert
+        Assertions.assertEquals(Map.of(43L, CarActivationRequirement.PHOTO), missing);
     }
 
     @Test

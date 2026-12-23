@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence.car;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,6 +90,23 @@ public class CarPictureJpaDao implements CarPictureDao {
     }
 
     @Override
+    public Map<Long, Long> countPhotosByCarIds(final Collection<Long> carIds) {
+        if (carIds == null || carIds.isEmpty()) {
+            return Map.of();
+        }
+        final List<CarPicture> pictures = em.createQuery(
+                        "FROM CarPicture cp WHERE cp.car.id IN :carIds AND cp.image IS NOT NULL",
+                        CarPicture.class)
+                .setParameter("carIds", carIds)
+                .getResultList();
+        final Map<Long, Long> counts = new HashMap<>();
+        for (final CarPicture picture : pictures) {
+            counts.merge(picture.getCarId(), 1L, Long::sum);
+        }
+        return counts;
+    }
+
+    @Override
     public List<CarPictureSummary> findSummariesByCarIdOrderByDisplayOrderAsc(
             final long carId, final int offset, final int limit) {
         // Native page of scalar columns only — image/stored-file byte[] blobs stay out of memory.
@@ -125,12 +143,14 @@ public class CarPictureJpaDao implements CarPictureDao {
 
     @Override
     public Optional<Integer> findMaxDisplayOrderByCarId(final long carId) {
-        final Integer max = em.createQuery(
-                        "SELECT MAX(cp.displayOrder) FROM CarPicture cp WHERE cp.car.id = :carId",
-                        Integer.class)
+        return em.createQuery(
+                        "FROM CarPicture cp WHERE cp.car.id = :carId",
+                        CarPicture.class)
                 .setParameter("carId", carId)
-                .getSingleResult();
-        return Optional.ofNullable(max);
+                .getResultList()
+                .stream()
+                .map(CarPicture::getDisplayOrder)
+                .max(Integer::compareTo);
     }
 
     @Override

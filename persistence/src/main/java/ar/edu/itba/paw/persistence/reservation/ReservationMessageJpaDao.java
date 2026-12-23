@@ -118,15 +118,17 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
 
     @Override
     public Optional<BinaryContent> findAttachmentContent(final long messageId, final long reservationId) {
-        final List<BinaryContent> results = em.createQuery(
-                        "SELECT new ar.edu.itba.paw.models.dto.file.BinaryContent(sf.data, sf.contentType, sf.fileName) "
-                                + "FROM ReservationMessage m JOIN m.attachment sf "
+        return em.createQuery(
+                        "FROM ReservationMessage m JOIN FETCH m.attachment "
                                 + "WHERE m.id = :messageId AND m.reservation.id = :reservationId",
-                        BinaryContent.class)
+                        ReservationMessage.class)
                 .setParameter("messageId", messageId)
                 .setParameter("reservationId", reservationId)
-                .getResultList();
-        return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+                .getResultList()
+                .stream()
+                .findFirst()
+                .map(ReservationMessage::getAttachment)
+                .map(file -> new BinaryContent(file.getData(), file.getContentType(), file.getFileName()));
     }
 
     @Override

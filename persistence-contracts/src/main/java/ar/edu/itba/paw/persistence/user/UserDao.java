@@ -46,8 +46,8 @@ public interface UserDao {
     Optional<User> getUserByIdForUpdate(long id);
 
     /**
-     * The user's current {@code blocked} flag, read from the database (a scalar query, so never the copy held
-     * by the persistence context). {@code false} when the user does not exist.
+     * The user's current {@code blocked} flag, re-read from the database so a copy already held by the
+     * persistence context is not trusted. {@code false} when the user does not exist.
      */
     boolean isBlocked(long id);
 
@@ -89,7 +89,7 @@ public interface UserDao {
     /**
      * Roles assigned to {@code userId}, decoded as the typed enum so callers don't have to
      * re-parse strings at the auth tier. Read like {@link #isBlocked}: a role changed after the user was
-     * loaded is seen.
+     * loaded is seen. Empty when the user does not exist.
      */
     List<UserRole> findRolesForUser(long userId);
 

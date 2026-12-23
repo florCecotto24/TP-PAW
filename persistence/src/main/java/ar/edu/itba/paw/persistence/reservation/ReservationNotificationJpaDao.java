@@ -115,7 +115,7 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
                                 + "AND r.riderReviewInviteEmailSent = FALSE "
                                 + "AND r.endDate < :now "
                                 + "AND NOT EXISTS ("
-                                + "  SELECT 1 FROM Review rv "
+                                + "  SELECT rv FROM Review rv "
                                 + "  WHERE rv.reservation = r AND rv.madeByRider = TRUE)",
                         Reservation.class)
                 .setParameter("statuses", ReservationQueries.RIDER_REVIEW_INVITE_STATUSES)
@@ -130,7 +130,7 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
                                 + "WHERE r.status IN :statuses "
                                 + "AND r.endDate <= :endDateCutoff "
                                 + "AND NOT EXISTS ("
-                                + "  SELECT 1 FROM Review rv "
+                                + "  SELECT rv FROM Review rv "
                                 + "  WHERE rv.reservation = r AND rv.madeByRider = TRUE)",
                         Reservation.class)
                 .setParameter("statuses", ReservationQueries.REVIEW_AUTO_SKIP_STATUSES)
@@ -149,7 +149,7 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
                                 + "AND r.carReturnedAt IS NOT NULL "
                                 + "AND r.carReturnedAt <= :carReturnedAtCutoff "
                                 + "AND NOT EXISTS ("
-                                + "  SELECT 1 FROM Review rv "
+                                + "  SELECT rv FROM Review rv "
                                 + "  WHERE rv.reservation = r AND rv.madeByRider = FALSE)",
                         Reservation.class)
                 .setParameter("statuses", ReservationQueries.REVIEW_AUTO_SKIP_STATUSES)

@@ -13,6 +13,7 @@ import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.domain.file.ImageVariant;
 import ar.edu.itba.paw.persistence.file.ImageDao;
+import ar.edu.itba.paw.persistence.support.NativeRows;
 
 @Transactional(readOnly = true)
 @Repository
@@ -65,12 +66,15 @@ public class ImageJpaDao implements ImageDao {
 
     @Override
     public List<Long> findImageIdsWithUncheckedVariantsAfter(final long afterId, final int limit) {
-        return em.createQuery(
-                        "SELECT i.id FROM Image i WHERE i.variantsChecked = FALSE AND i.id > :afterId ORDER BY i.id",
-                        Long.class)
+        return NativeRows.numbers(em.createNativeQuery(
+                        "SELECT i.id FROM images i "
+                                + "WHERE i.variants_checked = FALSE AND i.id > :afterId "
+                                + "ORDER BY i.id ASC LIMIT :limit")
                 .setParameter("afterId", afterId)
-                .setMaxResults(Math.max(1, limit))
-                .getResultList();
+                .setParameter("limit", Math.max(1, limit)))
+                .stream()
+                .map(Number::longValue)
+                .toList();
     }
 
     @Override

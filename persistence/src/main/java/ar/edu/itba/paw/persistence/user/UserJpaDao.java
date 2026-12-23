@@ -93,22 +93,12 @@ public class UserJpaDao implements UserDao {
 
     @Override
     public boolean isBlocked(final long id) {
-        // Scalar projection: Hibernate runs the SELECT instead of answering from the persistence context.
-        return em.createQuery("SELECT u.blocked FROM User u WHERE u.id = :id", Boolean.class)
-                .setParameter("id", id)
-                .getResultList()
-                .stream()
-                .findFirst()
-                .orElse(false);
+        return reloadUser(id).map(User::isBlocked).orElse(false);
     }
 
     @Override
     public Optional<Integer> findPasswordVersion(final long id) {
-        return em.createQuery("SELECT u.passwordVersion FROM User u WHERE u.id = :id", Integer.class)
-                .setParameter("id", id)
-                .getResultList()
-                .stream()
-                .findFirst();
+        return reloadUser(id).map(User::getPasswordVersion);
     }
 
     @Override
@@ -281,9 +271,7 @@ public class UserJpaDao implements UserDao {
 
     @Override
     public List<UserRole> findRolesForUser(final long userId) {
-        return em.createQuery("SELECT u.userRole FROM User u WHERE u.id = :id", UserRole.class)
-                .setParameter("id", userId)
-                .getResultList();
+        return reloadUser(userId).map(user -> List.of(user.getUserRole())).orElseGet(List::of);
     }
 
     @Override
@@ -435,5 +423,17 @@ public class UserJpaDao implements UserDao {
 
     private User referenceTo(final Long userId) {
         return userId == null ? null : em.getReference(User.class, userId);
+    }
+
+    /**
+     * Loads the {@link User} entity and re-reads the row, so a block, role or password-version change
+     * made after the instance entered the persistence context is visible.
+     */
+    private Optional<User> reloadUser(final long id) {
+        final User user = em.find(User.class, id);
+        if (user != null) {
+            em.refresh(user);
+        }
+        return Optional.ofNullable(user);
     }
 }
