@@ -343,8 +343,7 @@ public class ReservationEmailSenderTest {
         final RecordingJavaMailSender sender = new RecordingJavaMailSender();
         final ReservationCancellationEmailPayload payload = ReservationCancellationEmailPayload.builder()
                 .mail(reminderPayload())
-                .cancellationStatus(Reservation.Status.CANCELLED_BY_OWNER)
-                .cancelledByAdmin(true)
+                .cancellationStatus(Reservation.Status.CANCELLED_BY_ADMIN)
                 .build();
 
         // 2.Act

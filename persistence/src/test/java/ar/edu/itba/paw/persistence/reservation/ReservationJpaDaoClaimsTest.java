@@ -4,6 +4,8 @@ import java.time.OffsetDateTime;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -37,8 +39,12 @@ class ReservationJpaDaoClaimsTest extends ReservationDaoTestSupport {
     }
 
     private long loadedRefundDebt() {
+        return loadedRefundDebt("cancelled_by_owner");
+    }
+
+    private long loadedRefundDebt(final String status) {
         final long reservationId = insertReservation(
-                "cancelled_by_owner", true, null, OffsetDateTime.parse("2026-04-10T12:00:00Z"));
+                status, true, null, OffsetDateTime.parse("2026-04-10T12:00:00Z"));
         em.find(Reservation.class, reservationId);
         return reservationId;
     }
@@ -265,10 +271,11 @@ class ReservationJpaDaoClaimsTest extends ReservationDaoTestSupport {
                 "SELECT pending_paymentproof_email_sent FROM reservations WHERE id = ?", Boolean.class, reservationId));
     }
 
-    @Test
-    void testClaimPendingRefundEmailSentSetsTheFlagOfAnEligibleReservation() {
+    @ParameterizedTest
+    @ValueSource(strings = {"cancelled_by_rider", "cancelled_by_owner", "cancelled_by_admin"})
+    void testClaimPendingRefundEmailSentSetsTheFlagOfAnEligibleReservation(final String status) {
         // 1. Arrange
-        final long reservationId = loadedRefundDebt();
+        final long reservationId = loadedRefundDebt(status);
 
         // 2. Act
         dao.claimPendingRefundEmailSent(reservationId);

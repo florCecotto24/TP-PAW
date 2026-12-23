@@ -330,11 +330,7 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
             return;
         }
         // The locked write refreshed this same managed row, so it carries the state it stored.
-        final boolean refundRequired = reservation.isPaymentRefundRequired();
-        mailComposer.sendAdminPauseCancellationEmail(reservation, pickup, !refundRequired);
-        if (refundRequired) {
-            reservationPaymentService.sendOwnerRefundProofObligationEmail(reservation, false);
-        }
+        sendCancellationEmails(reservation, pickup);
         LOGGER.atInfo().addArgument(reservationId).log("Admin car pause cancelled reservation id={}");
     }
 
@@ -348,8 +344,11 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
      * a payment accepted in between must still trigger the owner's refund obligation.
      */
     private void sendCancellationEmails(final Reservation cancelled) {
-        final CarAvailability pickup = reservationAvailabilityService
-                .findEffectivePickupAvailabilityForReservation(cancelled.getId()).orElse(null);
+        sendCancellationEmails(cancelled, reservationAvailabilityService
+                .findEffectivePickupAvailabilityForReservation(cancelled.getId()).orElse(null));
+    }
+
+    private void sendCancellationEmails(final Reservation cancelled, final CarAvailability pickup) {
         final boolean refundRequired = cancelled.isPaymentRefundRequired();
         mailComposer.sendCancellationEmail(cancelled, pickup, !refundRequired);
         if (refundRequired) {

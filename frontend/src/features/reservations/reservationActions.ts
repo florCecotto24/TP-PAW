@@ -1,7 +1,7 @@
 // Which actions each side may see and run for the state of the reservation. The server has the last word
 // (403/409); this only decides what the UI offers.
 import { sameResource } from '../../api/uri';
-import type { ReservationDto } from './types';
+import type { ReservationDto, ReservationStatus } from './types';
 
 export type Side = 'rider' | 'owner' | 'none';
 
@@ -40,8 +40,27 @@ export interface ReservationActions {
 
 const REVIEWABLE = new Set(['accepted', 'started', 'finished']);
 
-/** The cancelled states in which a refund may be owed. */
-const REFUNDABLE_CANCELLED = new Set(['cancelled_by_rider', 'cancelled_by_owner']);
+/** Whether a refund may be owed in each state, as `Reservation.Status#mayOweRefund`: a new state must say so here. */
+const MAY_OWE_REFUND: Record<ReservationStatus, boolean> = {
+  pending: false,
+  accepted: false,
+  started: false,
+  cancelled: false,
+  cancelled_by_rider: true,
+  cancelled_by_owner: true,
+  cancelled_by_admin: true,
+  cancelled_due_to_missing_payment_proof: false,
+  finished: false,
+};
+
+/** The owner owes a refund and has not uploaded its receipt yet. */
+export function isRefundPending(
+  reservation: Pick<ReservationDto, 'status' | 'paymentRefundRequired' | 'hasRefundReceipt'>,
+): boolean {
+  return reservation.paymentRefundRequired
+    && MAY_OWE_REFUND[reservation.status]
+    && reservation.hasRefundReceipt !== true;
+}
 
 /** Whether the period is over: now is after endDate, as the server checks it. */
 export function reservationPeriodEnded(
@@ -92,7 +111,6 @@ export function availableActions(
   const beforeStart = Number.isFinite(started) && now.getTime() < started;
   const periodEnded = reservationPeriodEnded(reservation, now);
   const hasPaymentReceipt = reservation.hasPaymentReceipt === true;
-  const hasRefundReceipt = reservation.hasRefundReceipt === true;
   const paymentDeadline = Date.parse(reservation.paymentProofDeadlineAt ?? '');
   const paymentDeadlinePassed = Number.isFinite(paymentDeadline) && now.getTime() > paymentDeadline;
 
@@ -102,10 +120,7 @@ export function availableActions(
     // A refund is owed only when the server flagged it, the reservation was cancelled (not for lack of
     // payment) and the receipt is not uploaded yet. Same guard as the reservation detail.
     canUploadRefund:
-      side === 'owner' &&
-      reservation.paymentRefundRequired &&
-      REFUNDABLE_CANCELLED.has(status) &&
-      !hasRefundReceipt,
+      side === 'owner' && isRefundPending(reservation),
     canEditDates: side === 'rider' && isPending && !hasPaymentReceipt && !paymentDeadlinePassed,
     // owner && periodEnded && !carReturned. The server also requires accepted, started or finished
     // (finished without a return included, so the owner's review can open).
@@ -150,10 +165,7 @@ export function visibleDeadlines(
       reservation.status === 'pending' &&
       reservation.hasPaymentReceipt !== true,
     refund:
-      Boolean(reservation.refundProofDeadlineAt) &&
-      reservation.paymentRefundRequired &&
-      REFUNDABLE_CANCELLED.has(reservation.status) &&
-      reservation.hasRefundReceipt !== true,
+      Boolean(reservation.refundProofDeadlineAt) && isRefundPending(reservation),
   };
 }
 

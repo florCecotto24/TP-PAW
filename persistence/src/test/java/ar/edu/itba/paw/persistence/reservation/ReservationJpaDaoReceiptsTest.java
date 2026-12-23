@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -286,12 +288,13 @@ class ReservationJpaDaoReceiptsTest extends ReservationDaoTestSupport {
         Assertions.assertEquals("cancelled_by_rider", statusOf(reservationId));
     }
 
-    @Test
-    void testAttachRefundReceiptLinksStoredFileWhenCancelledWithRefundRequired() {
+    @ParameterizedTest
+    @ValueSource(strings = {"cancelled_by_rider", "cancelled_by_owner", "cancelled_by_admin"})
+    void testAttachRefundReceiptLinksStoredFileWhenCancelledWithRefundRequired(final String status) {
         // 1. Arrange
         final long refundReceiptId = insertStoredFile("refund.pdf");
         final long reservationId = insertReservation(
-                "cancelled_by_owner", true, null,
+                status, true, null,
                 OffsetDateTime.parse("2026-06-01T12:00:00Z"));
         em.flush();
         em.clear();

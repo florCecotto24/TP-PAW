@@ -124,13 +124,14 @@ describe('riderReservationFilters', () => {
     // 1.Arrange / 2.Act
     const keys = reservationStatusFilterOptions(identity).map((option) => option.key);
 
-    // 3.Assert — the three cancellation variants, not the generic one
+    // 3.Assert — the cancellation variants, not the generic one
     expect(keys).toEqual([
       'pending',
       'accepted',
       'started',
       'cancelled_by_rider',
       'cancelled_by_owner',
+      'cancelled_by_admin',
       'cancelled_due_to_missing_payment_proof',
       'finished',
     ]);

@@ -212,6 +212,32 @@ describe('ReservationDetailPage contact panel', () => {
     expect(await screen.findByText(i18n.t(shown), { exact: false })).toBeInTheDocument();
   });
 
+  it('testAReservationAnAdminCancelledDoesNotBlameTheOwner', async () => {
+    // 1.Arrange
+    serveReservation({ ...RESERVATION, status: 'cancelled_by_admin', paymentRefundRequired: true });
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('enum.reservation.status.cancelled_by_admin'))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('enum.reservation.status.cancelled_by_owner'))).not.toBeInTheDocument();
+  });
+
+  it.each<ReservationDto['status']>(['cancelled_by_rider', 'cancelled_by_owner', 'cancelled_by_admin'])(
+    'testTheRiderWaitsForTheRefundOfAReservation %s',
+    async (status) => {
+      // 1.Arrange
+      serveReservation({ ...RESERVATION, status, paymentRefundRequired: true });
+
+      // 2.Act
+      renderAs(RIDER_URI);
+
+      // 3.Assert
+      expect(await screen.findByText(i18n.t('res.detail.refund.riderWaitingTitle'))).toBeInTheDocument();
+    },
+  );
+
   it('testARejectedContactLeavesTheRestOfTheDetail', async () => {
     // 1.Arrange
     vi.mocked(getUserContact).mockImplementation(async (uri) => {

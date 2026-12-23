@@ -17,8 +17,9 @@ final class ReservationQueries {
             "JOIN FETCH r.rider JOIN FETCH r.car c JOIN FETCH c.owner "
                     + "LEFT JOIN FETCH c.carModel cm LEFT JOIN FETCH cm.brand ";
 
-    static final List<Reservation.Status> REFUND_ELIGIBLE_CANCELLED_STATUSES = Arrays.asList(
-            Reservation.Status.CANCELLED_BY_OWNER, Reservation.Status.CANCELLED_BY_RIDER);
+    static final List<Reservation.Status> REFUND_ELIGIBLE_CANCELLED_STATUSES = Arrays.stream(Reservation.Status.values())
+            .filter(Reservation.Status::mayOweRefund)
+            .toList();
 
     static final List<Reservation.Status> RETURN_EMAIL_ACTIVE_STATUSES = Arrays.asList(
             Reservation.Status.ACCEPTED, Reservation.Status.STARTED);

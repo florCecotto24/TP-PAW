@@ -36,9 +36,10 @@ public class Reservation {
 
     /**
      * Stored in lowercase with underscores ({@code pending}, {@code cancelled_by_rider}, …).
-     * Participant-driven cancellations use {@code cancelled_by_*}; automated rules use {@code cancelled_due_to_*}
+     * Cancellations somebody made use {@code cancelled_by_*}; automated rules use {@code cancelled_due_to_*}
      * (English {@code due to} reads more naturally than {@code by} when there is no cancelling user).
      * {@link #CANCELLED} remains for reservations cancelled before granular reasons existed.
+     * {@link #CANCELLED_BY_ADMIN}: an administrator paused the car, so neither the rider nor the owner cancelled.
      */
     public enum Status {
         PENDING,
@@ -47,12 +48,24 @@ public class Reservation {
         CANCELLED,
         CANCELLED_BY_RIDER,
         CANCELLED_BY_OWNER,
+        CANCELLED_BY_ADMIN,
         CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF,
         FINISHED;
 
         /** Canonical lowercase token persisted in {@code reservations.status} and used in status filters. */
         public String dbValue() {
             return name().toLowerCase(Locale.ROOT);
+        }
+
+        /**
+         * Whether a reservation in this status may owe its rider a refund; it does when the rider had paid. There is
+         * no {@code default}: a new status does not compile until it says so here.
+         */
+        public boolean mayOweRefund() {
+            return switch (this) {
+                case CANCELLED_BY_RIDER, CANCELLED_BY_OWNER, CANCELLED_BY_ADMIN -> true;
+                case PENDING, ACCEPTED, STARTED, CANCELLED, CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF, FINISHED -> false;
+            };
         }
     }
 
@@ -76,8 +89,9 @@ public class Reservation {
             return false;
         }
         return switch (status) {
-            case CANCELLED, CANCELLED_BY_RIDER, CANCELLED_BY_OWNER, CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF -> true;
-            default -> false;
+            case CANCELLED, CANCELLED_BY_RIDER, CANCELLED_BY_OWNER, CANCELLED_BY_ADMIN,
+                    CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF -> true;
+            case PENDING, ACCEPTED, STARTED, FINISHED -> false;
         };
     }
 

@@ -634,7 +634,7 @@ public class ReservationJpaDao implements ReservationDao {
                 if (r.getPaymentReceiptFileId().isPresent()) {
                     return applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
                 }
-                r.setStatus(Reservation.Status.CANCELLED_BY_OWNER);
+                r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
                 r.setPaymentRefundRequired(false);
                 r.setRefundProofDeadlineAt(null);
                 r.setPaymentRefundReceiptFile(null);
@@ -671,7 +671,7 @@ public class ReservationJpaDao implements ReservationDao {
             final Reservation r, final OffsetDateTime refundProofDeadlineIfPaid) {
         // Decided on the locked, re-read row: the rider paid iff a receipt is attached.
         final boolean refundRequired = r.getPaymentReceiptFileId().isPresent();
-        r.setStatus(Reservation.Status.CANCELLED_BY_OWNER);
+        r.setStatus(Reservation.Status.CANCELLED_BY_ADMIN);
         r.setPaymentRefundRequired(refundRequired);
         r.setRefundProofDeadlineAt(refundRequired ? refundProofDeadlineIfPaid : null);
         r.setPaymentRefundReceiptFile(null);
@@ -688,8 +688,7 @@ public class ReservationJpaDao implements ReservationDao {
         if (r == null || r.getCar().getOwnerId() != ownerUserId || !r.isPaymentRefundRequired()) {
             return ReceiptAttachment.rejected();
         }
-        final Reservation.Status s = r.getStatus();
-        if (s != Reservation.Status.CANCELLED_BY_OWNER && s != Reservation.Status.CANCELLED_BY_RIDER) {
+        if (!r.getStatus().mayOweRefund()) {
             return ReceiptAttachment.rejected();
         }
         final Optional<Long> previous = r.getPaymentRefundReceiptFileId();
@@ -707,7 +706,7 @@ public class ReservationJpaDao implements ReservationDao {
                 || r.isPendingRefundEmailSent()
                 || !r.isPaymentRefundRequired()
                 || r.getPaymentRefundReceiptFileId().isPresent()
-                || !ReservationQueries.REFUND_ELIGIBLE_CANCELLED_STATUSES.contains(r.getStatus())) {
+                || !r.getStatus().mayOweRefund()) {
             return 0;
         }
         r.setPendingRefundEmailSent(true);

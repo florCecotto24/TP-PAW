@@ -145,24 +145,20 @@ class ReservationEmailSender {
     }
 
     private static String riderCancellationIntroKey(final ReservationCancellationEmailPayload payload) {
-        if (payload.isCancelledByAdmin()) {
-            return CANCELLED_BY_ADMIN_INTRO;
-        }
         return switch (payload.getCancellationStatus()) {
             case CANCELLED_BY_RIDER -> "mail.reservationCancelled.introRider.byRider";
             case CANCELLED_BY_OWNER -> "mail.reservationCancelled.introRider.byOwner";
+            case CANCELLED_BY_ADMIN -> CANCELLED_BY_ADMIN_INTRO;
             case CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF -> "mail.reservationCancelled.introRider.missingProof";
             default -> "mail.reservationCancelled.intro.generic";
         };
     }
 
     private static String ownerCancellationIntroKey(final ReservationCancellationEmailPayload payload) {
-        if (payload.isCancelledByAdmin()) {
-            return CANCELLED_BY_ADMIN_INTRO;
-        }
         return switch (payload.getCancellationStatus()) {
             case CANCELLED_BY_RIDER -> "mail.reservationCancelled.introOwner.byRider";
             case CANCELLED_BY_OWNER -> "mail.reservationCancelled.introOwner.byOwner";
+            case CANCELLED_BY_ADMIN -> CANCELLED_BY_ADMIN_INTRO;
             case CANCELLED_DUE_TO_MISSING_PAYMENT_PROOF -> "mail.reservationCancelled.introOwner.missingProof";
             default -> "mail.reservationCancelled.intro.generic";
         };

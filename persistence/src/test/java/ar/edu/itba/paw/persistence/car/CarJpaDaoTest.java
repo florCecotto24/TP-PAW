@@ -20,6 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
@@ -280,6 +282,34 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals(new BigDecimal("80.00"), result.getContent().get(0).getDayPrice());
         Assertions.assertNull(result.getContent().get(1).getDayPrice());
         Assertions.assertEquals(2L, result.getTotalItems());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cancelled_by_rider", "cancelled_by_owner", "cancelled_by_admin"})
+    void testGetOwnerCarCardsPutTheCarOwingARefundFirst(final String status) {
+        // 1. Arrange — by id alone the other car would go first
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long settledId = insertCar(
+                ownerId, "AAA001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        final long owingId = insertCar(
+                ownerId, "BBB001", modelId, 2020, Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+        insertRefundOwed(owingId, status);
+
+        // 2. Act
+        final Page<CarCard> result = dao.getOwnerCarCards(OwnerCarSearchCriteria.builderFor(ownerId)
+                .page(0).pageSize(10).sortDirection("asc").prioritizeRefundPending(true).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(owingId, settledId),
+                result.getContent().stream().map(CarCard::getCarId).toList());
+    }
+
+    private void insertRefundOwed(final long carId, final String status) {
+        final OffsetDateTime at = OffsetDateTime.parse("2026-05-01T10:00:00Z");
+        jdbcTemplate.update(
+                "INSERT INTO reservations (rider_id, car_id, start_date, end_date, status, created_at, updated_at,"
+                        + " payment_refund_required) VALUES (?, ?, ?, ?, ?, ?, ?, TRUE)",
+                ownerId, carId, at.plusDays(10), at.plusDays(12), status, at, at);
     }
 
     @Test

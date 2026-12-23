@@ -184,7 +184,7 @@ public class CarJpaDao implements CarDao {
                 ? ", CASE WHEN EXISTS (SELECT 1 FROM reservations r WHERE r.car_id = c.id "
                         + "AND r.payment_refund_required = TRUE "
                         + "AND r.payment_refund_receipt_file_id IS NULL "
-                        + "AND r.status IN (" + CarQueries.CANCELLED_BY_PARTICIPANT_STATUS_CSV + ")) THEN 1 ELSE 0 END AS pending_refund "
+                        + "AND r.status IN (" + CarQueries.REFUND_ELIGIBLE_CANCELLED_STATUS_CSV + ")) THEN 1 ELSE 0 END AS pending_refund "
                 : "";
         final StringBuilder idsSql = new StringBuilder("SELECT c.id, from_price.min_price")
                 .append(pendingRefundProjection)

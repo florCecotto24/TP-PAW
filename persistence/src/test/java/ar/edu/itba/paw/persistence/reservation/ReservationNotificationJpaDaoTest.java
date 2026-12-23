@@ -8,6 +8,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
@@ -53,11 +55,12 @@ class ReservationNotificationJpaDaoTest extends ReservationDaoTestSupport {
         Assertions.assertTrue(due.isEmpty());
     }
 
-    @Test
-    void testFindReservationsWithDuePendingRefundProofFindsADeadlineWithinTheLead() {
+    @ParameterizedTest
+    @ValueSource(strings = {"cancelled_by_rider", "cancelled_by_owner", "cancelled_by_admin"})
+    void testFindReservationsWithDuePendingRefundProofFindsADeadlineWithinTheLead(final String status) {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
-        final long reservationId = insertReservation("cancelled_by_owner", true, null, now.plusMinutes(30));
+        final long reservationId = insertReservation(status, true, null, now.plusMinutes(30));
         em.flush();
         em.clear();
 

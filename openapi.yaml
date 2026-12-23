@@ -3423,8 +3423,13 @@ components:
         - cancelled
         - cancelled_by_rider
         - cancelled_by_owner
+        - cancelled_by_admin
         - cancelled_due_to_missing_payment_proof
         - finished
+      description: >
+        `cancelled_by_admin` lo deja el servidor cuando un admin pausa el auto
+        (`PATCH /cars/{id}`) y la reserva no había empezado; ningún `PATCH` de la
+        reserva lo acepta. Si el rider había pagado, el dueño debe el reintegro.
 
     ReservationSummaryDto:
       type: object

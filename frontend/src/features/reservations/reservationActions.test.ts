@@ -169,6 +169,8 @@ describe('availableActions receipt rules', () => {
   it.each<{ status: ReservationStatus; refundRequired: boolean; hasRefundReceipt: boolean; expected: boolean }>([
     { status: 'cancelled_by_rider', refundRequired: true, hasRefundReceipt: false, expected: true },
     { status: 'cancelled_by_owner', refundRequired: true, hasRefundReceipt: false, expected: true },
+    { status: 'cancelled_by_admin', refundRequired: true, hasRefundReceipt: false, expected: true },
+    { status: 'cancelled_by_admin', refundRequired: false, hasRefundReceipt: false, expected: false },
     { status: 'cancelled_by_owner', refundRequired: true, hasRefundReceipt: true, expected: false },
     { status: 'cancelled_by_owner', refundRequired: false, hasRefundReceipt: false, expected: false },
     { status: 'cancelled_due_to_missing_payment_proof', refundRequired: true, hasRefundReceipt: false, expected: false },
@@ -375,6 +377,7 @@ describe('visibleDeadlines', () => {
   it.each<{ status: ReservationStatus; paymentRefundRequired: boolean; hasRefundReceipt: boolean; expected: boolean }>([
     { status: 'cancelled_by_owner', paymentRefundRequired: true, hasRefundReceipt: false, expected: true },
     { status: 'cancelled_by_rider', paymentRefundRequired: true, hasRefundReceipt: false, expected: true },
+    { status: 'cancelled_by_admin', paymentRefundRequired: true, hasRefundReceipt: false, expected: true },
     { status: 'cancelled_by_owner', paymentRefundRequired: true, hasRefundReceipt: true, expected: false },
     { status: 'cancelled_by_rider', paymentRefundRequired: false, hasRefundReceipt: false, expected: false },
     { status: 'accepted', paymentRefundRequired: false, hasRefundReceipt: false, expected: false },

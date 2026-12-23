@@ -9,6 +9,7 @@ const BADGE_CLASS_BY_STATUS: [ReservationStatus, string][] = [
   ['cancelled', 'bg-danger'],
   ['cancelled_by_rider', 'bg-danger'],
   ['cancelled_by_owner', 'bg-danger'],
+  ['cancelled_by_admin', 'bg-danger'],
   ['cancelled_due_to_missing_payment_proof', 'bg-danger'],
   ['finished', 'bg-secondary-subtle text-secondary-emphasis'],
 ];
