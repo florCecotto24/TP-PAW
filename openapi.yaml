@@ -258,7 +258,8 @@ paths:
           in: query
           schema: { type: string, format: email }
           description: >
-            Email exacto (sin distinguir mayúsculas).
+            Email exacto (sin distinguir mayúsculas). No se combina con `blocked`, `role` ni `q`: es
+            un `400` que nombra cada filtro que sobra.
       responses:
         "200":
           description: >

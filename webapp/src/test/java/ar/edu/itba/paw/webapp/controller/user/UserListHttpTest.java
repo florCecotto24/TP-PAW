@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
@@ -121,6 +122,33 @@ class UserListHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         assertEquals("blocked", json(response).path("errors").path(0).path("field").asText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"role=admin", "blocked=true", "q=zzzz"})
+    void testTheEmailLookupDoesNotTakeOtherFilters(final String filter) throws Exception {
+        // 1.Arrange — a filter the lookup would leave out
+        final String name = filter.substring(0, filter.indexOf('='));
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "email=" + ANA + "&" + filter);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals(List.of(name), json(response).path("errors").findValuesAsText("field"));
+    }
+
+    @Test
+    void testTheEmailLookupHasNoSecondPage() throws Exception {
+        // 1.Arrange — one account fills the only page
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                list(VndMediaType.USER_PRIVATE_LIST_V1_JSON, basic(ADMIN), "email=" + ANA + "&page=2");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
     }
 
     @ParameterizedTest

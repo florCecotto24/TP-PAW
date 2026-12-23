@@ -2,8 +2,10 @@ package ar.edu.itba.paw.webapp.support;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
+import javax.validation.Validation;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.support.StaticMessageSource;
 
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.reservation.ReservationService;
@@ -26,6 +29,7 @@ class UserCollectionSupportTest {
 
     private static final long USER_ID = 21L;
     private static final String EMAIL = "ada@example.com";
+    private static final PaginationParams FIRST_PAGE = PaginationParams.resolve(1, null, 8, 100);
 
     @Mock
     private UserService userService;
@@ -42,7 +46,9 @@ class UserCollectionSupportTest {
     void setUp() {
         final UserRepresentationSupport representation =
                 new UserRepresentationSupport(userService, reviewService, reservationService);
-        support = new UserCollectionSupport(userService, null, null, null, null, null, representation);
+        final FormValidationSupport formValidationSupport = new FormValidationSupport(
+                Validation.buildDefaultValidatorFactory().getValidator(), List.of(), new StaticMessageSource());
+        support = new UserCollectionSupport(userService, null, null, null, null, formValidationSupport, representation);
     }
 
     @Test
@@ -51,7 +57,7 @@ class UserCollectionSupportTest {
         Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.empty());
 
         // 2.Act
-        final Response response = support.list(null, null, null, null, EMAIL, uriInfo);
+        final Response response = support.list(FIRST_PAGE, null, null, null, EMAIL, uriInfo);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
@@ -65,7 +71,7 @@ class UserCollectionSupportTest {
         Mockito.when(userService.findByEmail(deleted.getEmail())).thenReturn(Optional.of(deleted));
 
         // 2.Act
-        final Response response = support.list(null, null, null, null, deleted.getEmail(), uriInfo);
+        final Response response = support.list(FIRST_PAGE, null, null, null, deleted.getEmail(), uriInfo);
 
         // 3.Assert
         Assertions.assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
