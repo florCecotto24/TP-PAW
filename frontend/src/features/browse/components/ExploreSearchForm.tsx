@@ -1,112 +1,52 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { SearchWithFilters } from '../../../components/ryden';
+import { SearchBar } from '../../../components/ryden';
 import { paths } from '../../../routes/paths';
-import {
-  categoryFilterOptions,
-  neighborhoodOptions,
-  powertrainFilterOptions,
-  priceMarketFilterOptions,
-  ratingFilterOptions,
-  transmissionFilterOptions,
-} from '../exploreSearch';
-import { useNeighborhoods } from '../hooks';
 import { useSearchDatePickers } from '../hooks/useSearchDatePickers';
 import { buildFlexMonthOptions } from '../flexibleSearch';
 import FlexibleDateControls from './FlexibleDateControls';
-import { filtersToSearchParams, isEmptyFilters, type SearchFilters } from '../searchFilters';
-import type { CarType, Powertrain, Transmission } from '../types';
+import { filtersToSearchParams, type SearchFilters } from '../searchFilters';
 
 export interface ExploreSearchFormProps {
   formId: string;
   formClass?: string;
   actionPath?: string;
   allowFlexibleSearch?: boolean;
-  clearFiltersHref?: string;
   /** Initial values (e.g. from URL on /search). */
   initial?: SearchFilters;
   /** If set, it does not navigate: it hands the filters to the caller (the search page). */
   onApply?: (filters: SearchFilters) => void;
-  /**
-   * With the filter row (the home). Without it the form is only the search bar: query, dates and
-   * flexible month, and "Buscar" keeps the other filters of {@code initial} (the search page's panel).
-   */
-  showFilters?: boolean;
 }
-
-type MultiFilters = Record<string, string[]>;
 
 const EMPTY_INITIAL: SearchFilters = {};
 
-function toMulti(filters: SearchFilters): MultiFilters {
-  const out: MultiFilters = {};
-  if (filters.category?.length) out.category = [...filters.category];
-  if (filters.transmission?.length) out.transmission = [...filters.transmission];
-  if (filters.powertrain?.length) out.powertrain = [...filters.powertrain];
-  if (filters.rating?.length) out.rating = [...filters.rating];
-  if (filters.priceMarket?.length) out.priceMarket = [...filters.priceMarket];
-  return out;
-}
-
-function fromMulti(
-  base: SearchFilters,
-  multi: MultiFilters,
-  neighborhoodIds: Array<number | string>,
-): SearchFilters {
-  const priceMarket = (multi.priceMarket ?? []).filter((v): v is NonNullable<SearchFilters['priceMarket']>[number] =>
-    (['below_market', 'at_market', 'above_market'] as const).includes(
-      v as 'below_market' | 'at_market' | 'above_market',
-    ),
-  );
-  const ids = neighborhoodIds
-    .map((id) => Number(id))
-    .filter((id) => Number.isInteger(id) && id > 0);
-  return {
-    ...base,
-    category: multi.category?.length ? (multi.category as CarType[]) : undefined,
-    transmission: multi.transmission?.length ? (multi.transmission as Transmission[]) : undefined,
-    powertrain: multi.powertrain?.length ? (multi.powertrain as Powertrain[]) : undefined,
-    rating: multi.rating?.length ? multi.rating : undefined,
-    priceMarket: priceMarket.length ? priceMarket : undefined,
-    neighborhoodIds: ids.length ? ids : undefined,
-  };
-}
-
 /**
- * Exploration form with filters.
+ * The search bar of the home and the search page: query and dates, exact or flexible.
+ * "Buscar" keeps the other filters of {@code initial} (the ones of the search page's panel).
  */
 export default function ExploreSearchForm({
   formId,
   formClass = 'search-menu w-100',
   actionPath = paths.search,
   allowFlexibleSearch = true,
-  clearFiltersHref = paths.search,
   initial = EMPTY_INITIAL,
   onApply,
-  showFilters = true,
 }: ExploreSearchFormProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const neighborhoods = useNeighborhoods();
 
   const [query, setQuery] = useState(initial.q ?? '');
   const [from, setFrom] = useState(initial.from ?? '');
   const [until, setUntil] = useState(initial.until ?? '');
-  const [priceMin, setPriceMin] = useState(initial.priceMin != null ? String(initial.priceMin) : '');
-  const [priceMax, setPriceMax] = useState(initial.priceMax != null ? String(initial.priceMax) : '');
-  const [selectedFilters, setSelectedFilters] = useState<MultiFilters>(() => toMulti(initial));
-  const [neighborhoodIds, setNeighborhoodIds] = useState<Array<number | string>>(
-    () => initial.neighborhoodIds ?? [],
-  );
   const [flexible, setFlexible] = useState(Boolean(initial.flexible));
   const [flexMonth, setFlexMonth] = useState(initial.flexMonth ?? '');
   const [flexDays, setFlexDays] = useState(
     initial.flexDays != null ? String(initial.flexDays) : '',
   );
 
-  // Keep draft fields aligned with URL/applied filters (back/forward, parent updates). The bar's
-  // fields only follow their own values, so a filter applied elsewhere keeps what is being typed.
+  // Keep the draft fields aligned with the URL (back/forward, parent updates). They only follow their
+  // own values, so a filter applied elsewhere keeps what is being typed.
   const barKey = JSON.stringify([initial.q, initial.from, initial.until, initial.flexible, initial.flexMonth, initial.flexDays]);
   useEffect(() => {
     setQuery(initial.q ?? '');
@@ -118,26 +58,15 @@ export default function ExploreSearchForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sync when URL/applied filters change
   }, [barKey]);
 
-  const initialKey = JSON.stringify(initial);
-  useEffect(() => {
-    setPriceMin(initial.priceMin != null ? String(initial.priceMin) : '');
-    setPriceMax(initial.priceMax != null ? String(initial.priceMax) : '');
-    setSelectedFilters(toMulti(initial));
-    setNeighborhoodIds(initial.neighborhoodIds ?? []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync when URL/applied filters change
-  }, [initialKey]);
-
   const onFromChange = useCallback((v: string) => setFrom(v), []);
   const onUntilChange = useCallback((v: string) => setUntil(v), []);
-  const { clearPickers } = useSearchDatePickers(
+  useSearchDatePickers(
     formId,
     flexible ? '' : from,
     flexible ? '' : until,
     onFromChange,
     onUntilChange,
   );
-
-  const neighborhoodList = useMemo(() => neighborhoodOptions(neighborhoods.data), [neighborhoods.data]);
 
   const datePickerSlot = (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '.5rem' }}>
@@ -180,18 +109,8 @@ export default function ExploreSearchForm({
       flexible: flexible || undefined,
       flexMonth: flexible && month ? month : undefined,
       flexDays: flexible && flexDays ? Number(flexDays) : undefined,
-      sort: initial.sort,
     };
-    if (!showFilters) return { ...initial, ...bar };
-    return fromMulti(
-      {
-        ...bar,
-        priceMin: priceMin ? Number(priceMin) : undefined,
-        priceMax: priceMax ? Number(priceMax) : undefined,
-      },
-      selectedFilters,
-      neighborhoodIds,
-    );
+    return { ...initial, ...bar };
   };
 
   const onFlexibleChange = (enabled: boolean) => {
@@ -214,49 +133,15 @@ export default function ExploreSearchForm({
     navigate(`${actionPath}?${filtersToSearchParams(filters)}`);
   };
 
-  const resetFilters = () => {
-    setQuery('');
-    setPriceMin('');
-    setPriceMax('');
-    setSelectedFilters({});
-    setNeighborhoodIds([]);
-    setFlexible(false);
-    setFlexMonth('');
-    setFlexDays('');
-    clearPickers();
-    if (onApply) {
-      onApply({});
-      return;
-    }
-    navigate(clearFiltersHref);
-  };
-
-  // Only real filters: buildFilters() drops flexMonth/flexDays when flexible is off (a month stays preselected).
-  const showClear = !isEmptyFilters(buildFilters());
-
   return (
-    <SearchWithFilters
+    <SearchBar
       formId={formId}
       formClass={formClass}
       actionPath={actionPath}
-      showFilters={showFilters}
       allowFlexibleSearch={allowFlexibleSearch}
-      showClearFilters={showClear}
-      clearFiltersHref={clearFiltersHref}
-      onClearFilters={resetFilters}
-      categoryFilterOptions={categoryFilterOptions(t)}
-      transmissionFilterOptions={transmissionFilterOptions(t)}
-      powertrainFilterOptions={powertrainFilterOptions(t)}
-      ratingFilterOptions={ratingFilterOptions()}
-      priceMarketFilterOptions={priceMarketFilterOptions(t)}
-      neighborhoodList={neighborhoodList}
       query={query}
       from={from}
       until={until}
-      selectedFilters={selectedFilters}
-      selectedNeighborhoodIds={neighborhoodIds}
-      priceMin={priceMin}
-      priceMax={priceMax}
       flexible={flexible}
       datePickerSlot={datePickerSlot}
       flexControlsSlot={
@@ -270,10 +155,6 @@ export default function ExploreSearchForm({
       }
       onSubmit={handleSubmit}
       onQueryChange={setQuery}
-      onFilterChange={(param, values) => setSelectedFilters((prev) => ({ ...prev, [param]: values }))}
-      onNeighborhoodChange={setNeighborhoodIds}
-      onPriceMinChange={setPriceMin}
-      onPriceMaxChange={setPriceMax}
       onFlexibleChange={onFlexibleChange}
     />
   );

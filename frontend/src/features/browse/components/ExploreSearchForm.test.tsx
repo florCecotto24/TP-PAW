@@ -1,15 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import i18n from '../../../i18n';
 import { buildFlexMonthOptions } from '../flexibleSearch';
 import ExploreSearchForm from './ExploreSearchForm';
-
-vi.mock('../hooks', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../hooks')>();
-  return { ...actual, useNeighborhoods: () => ({ data: [] }) };
-});
 
 function Location() {
   const location = useLocation();
@@ -20,7 +15,7 @@ function renderForm() {
   render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
-        <Route path="/" element={<ExploreSearchForm formId="testSearchForm" showFilters={false} />} />
+        <Route path="/" element={<ExploreSearchForm formId="testSearchForm" />} />
         <Route path="/search" element={<Location />} />
       </Routes>
     </MemoryRouter>,

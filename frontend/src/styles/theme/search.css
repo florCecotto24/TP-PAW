@@ -37,10 +37,6 @@
     color: var(--color-text-muted) !important;
 }
 
-.search-menu .border-top {
-    border-color: var(--color-border) !important;
-}
-
 /* Inline pill search bar — My Listings / My Reservations */
 .ryden-search-pill {
     background: var(--glass-control-bg) !important;
@@ -122,17 +118,6 @@
 .explore-filter-dropdown .form-check-input:checked {
     background-color: var(--color-primary) !important;
     border-color: var(--color-primary) !important;
-}
-
-/* Price filter pill */
-.search-menu .dropdown > .btn.dropdown-toggle {
-    font-size: 0.8rem !important;
-    font-weight: 500 !important;
-    padding: 5px 14px !important;
-    border-radius: var(--radius-pill) !important;
-    border-color: var(--color-line) !important;
-    background: var(--glass-control-bg) !important;
-    color: var(--color-text) !important;
 }
 
 /* ------------------------------------------------------------------
@@ -264,7 +249,7 @@
     margin-bottom: 0;
 }
 
-/* SearchWithFilters is shared and keeps its markup: its wrappers are reached by position. */
+/* SearchBar is shared and keeps its markup: its wrappers are reached by position. */
 .search-menu.ry-search-bar .bg-white {
     padding: 10px !important;
     border-radius: var(--radius-panel) !important;

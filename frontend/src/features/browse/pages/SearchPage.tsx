@@ -105,10 +105,8 @@ export default function SearchPage() {
         formClass="search-menu ry-search-bar w-100"
         actionPath={paths.search}
         allowFlexibleSearch
-        clearFiltersHref={paths.search}
         initial={filters}
         onApply={applyFilters}
-        showFilters={false}
       />
 
       <div className="container pt-3 pb-5">

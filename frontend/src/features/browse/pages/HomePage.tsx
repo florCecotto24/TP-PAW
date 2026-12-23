@@ -95,9 +95,7 @@ export default function BrowseHomePage() {
         formId="homeSearchForm"
         formClass="search-menu ry-search-bar ry-home-search w-100"
         actionPath={paths.search}
-        clearFiltersHref={paths.home}
         allowFlexibleSearch
-        showFilters={false}
       />
 
       <HomeCarouselBlock
