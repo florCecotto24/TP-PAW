@@ -53,5 +53,3 @@ export const MediaTypes = {
   error: 'application/vnd.paw.error.v1+json',
   validationError: 'application/vnd.paw.validation-error.v1+json',
 } as const;
-
-export type MediaType = (typeof MediaTypes)[keyof typeof MediaTypes];
