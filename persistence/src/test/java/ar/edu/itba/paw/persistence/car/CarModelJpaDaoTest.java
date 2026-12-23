@@ -141,33 +141,19 @@ class CarModelJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindPageWithoutABrandGroupsTheModelsByBrandThenName() {
-        // 1. Arrange
-        insertModel(otherBrandId, "Agya", true);
-        insertModel(brandId, "Civic", true);
-        insertModel(brandId, "accord", true);
-        insertModel(brandId, "Pilot", false);
-
-        // 2. Act
-        final Page<CarModel> page = dao.findPage(null, true, 0, 10);
-
-        // 3. Assert
-        Assertions.assertEquals(List.of("accord", "Civic", "Agya"), names(page));
-    }
-
-    @Test
     void testFindPageReturnsTheRowsAfterTheFirstPageAndTheWholeTotal() {
         // 1. Arrange
-        insertModel(otherBrandId, "Yaris", false);
+        insertModel(otherBrandId, "Agya", false);
+        insertModel(brandId, "Pilot", false);
         insertModel(brandId, "Civic", false);
         insertModel(brandId, "Accord", false);
         insertModel(brandId, "CR-V", true);
 
         // 2. Act
-        final Page<CarModel> page = dao.findPage(null, false, 1, 2);
+        final Page<CarModel> page = dao.findPage(brandId, false, 1, 2);
 
         // 3. Assert
-        Assertions.assertEquals(List.of("Yaris"), names(page));
+        Assertions.assertEquals(List.of("Pilot"), names(page));
         Assertions.assertEquals(3L, page.getTotalItems());
     }
 

@@ -11,7 +11,9 @@ import javax.validation.Payload;
 
 import ar.edu.itba.paw.webapp.validation.car.ValidModelUriValidator;
 
-/** Canonical URN of a catalog model ({@code /models/{modelId}}); whether the model exists is not checked. */
+/**
+ * Canonical URN of a catalog model ({@code /brands/{id}/models/{modelId}}); whether the model exists is not checked.
+ */
 @Documented
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)

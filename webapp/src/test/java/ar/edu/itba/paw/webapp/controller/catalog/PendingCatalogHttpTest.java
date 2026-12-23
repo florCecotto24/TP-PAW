@@ -95,7 +95,7 @@ class PendingCatalogHttpTest {
         final long modelId = jdbcTemplate.queryForObject("SELECT id FROM car_models WHERE name = 'Waiting'", Long.class);
 
         // 2.Act
-        final MockHttpServletResponse response = get("/models/" + modelId, VndMediaType.MODEL_V1_JSON, email);
+        final MockHttpServletResponse response = get(concrete("/brands/{brand}/models/" + modelId), VndMediaType.MODEL_V1_JSON, email);
 
         // 3.Assert
         assertEquals(expectedStatus, response.getStatus());
@@ -119,7 +119,7 @@ class PendingCatalogHttpTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"car_brands, /brands/, catalog.brand.validated", "car_models, /models/, catalog.model.validated"})
+    @CsvSource({"car_brands, /brands/, catalog.brand.validated", "car_models, /brands/{brand}/models/, catalog.model.validated"})
     void testAnApprovedEntryIsNotRejected(final String table, final String collection, final String code)
             throws Exception {
         // 1.Arrange
@@ -128,7 +128,7 @@ class PendingCatalogHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                api.delete(collection + id, null, ApiHttpClient.basic(ADMIN, PASSWORD));
+                api.delete(concrete(collection + id), null, ApiHttpClient.basic(ADMIN, PASSWORD));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
@@ -139,9 +139,9 @@ class PendingCatalogHttpTest {
     @ParameterizedTest
     @CsvSource({
         "car_brands, /brands/, active, lack_doc",
-        "car_models, /models/, active, lack_doc",
-        "car_models, /models/, unavailable, lack_doc",
-        "car_models, /models/, paused, paused"})
+        "car_models, /brands/{brand}/models/, active, lack_doc",
+        "car_models, /brands/{brand}/models/, unavailable, lack_doc",
+        "car_models, /brands/{brand}/models/, paused, paused"})
     void testARejectedEntryLeavesItsCarsWithoutAModelAndOffTheMarket(
             final String table, final String collection, final String status, final String expected) throws Exception {
         // 1.Arrange
@@ -150,7 +150,7 @@ class PendingCatalogHttpTest {
 
         // 2.Act
         final MockHttpServletResponse response =
-                api.delete(collection + id, null, ApiHttpClient.basic(ADMIN, PASSWORD));
+                api.delete(concrete(collection + id), null, ApiHttpClient.basic(ADMIN, PASSWORD));
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
@@ -187,6 +187,11 @@ class PendingCatalogHttpTest {
     }
 
     /** {@code signedInAs} null asks without a session. */
+    private String concrete(final String path) {
+        return path.replace("{brand}", String.valueOf(jdbcTemplate.queryForObject(
+                "SELECT id FROM car_brands", Long.class)));
+    }
+
     private MockHttpServletResponse get(final String path, final String accept, final String signedInAs)
             throws Exception {
         return api.get(path, accept, signedInAs == null ? null : ApiHttpClient.basic(signedInAs, PASSWORD));

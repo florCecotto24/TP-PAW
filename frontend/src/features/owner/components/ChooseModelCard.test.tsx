@@ -18,7 +18,7 @@ vi.mock('../api', async (importOriginal) => ({
 }));
 
 const FIAT = { name: 'Fiat', validated: true, links: { self: '/brands/1' } } as BrandDto;
-const CRONOS = { name: 'Cronos', validated: true, type: 'sedan', links: { self: '/models/7' } } as ModelDto;
+const CRONOS = { name: 'Cronos', validated: true, type: 'sedan', links: { self: '/brands/1/models/7' } } as ModelDto;
 const CAR = { plate: 'AA123BB', status: 'lack_doc', links: { self: '/cars/33' } } as unknown as CarDto;
 
 function ok<T>(data: T) {
@@ -85,7 +85,7 @@ describe('ChooseModelCard', () => {
     save();
 
     // 3.Assert
-    expect(await screen.findByText('Modelo /models/7')).toBeInTheDocument();
+    expect(await screen.findByText('Modelo /brands/1/models/7')).toBeInTheDocument();
   });
 
   it('testSavingWithoutABrandSaysItIsMissingAndFocusesIt', async () => {
@@ -106,7 +106,7 @@ describe('ChooseModelCard', () => {
       .mockResolvedValueOnce(ok({ name: 'Tesla', validated: false, links: { self: '/brands/9' } } as BrandDto))
       .mockRejectedValue(new ApiError(409));
     vi.mocked(api.createModel)
-      .mockResolvedValueOnce(ok({ name: 'Model 3', validated: false, links: { self: '/models/9' } } as ModelDto))
+      .mockResolvedValueOnce(ok({ name: 'Model 3', validated: false, links: { self: '/brands/9/models/9' } } as ModelDto))
       .mockRejectedValue(new ApiError(409));
     vi.mocked(api.patchCar).mockReset().mockRejectedValueOnce(new ApiError(500)).mockImplementation(patched);
     await renderCard();
@@ -118,7 +118,7 @@ describe('ChooseModelCard', () => {
     save();
 
     // 3.Assert
-    expect(await screen.findByText('Modelo /models/9')).toBeInTheDocument();
+    expect(await screen.findByText('Modelo /brands/9/models/9')).toBeInTheDocument();
   });
 
   it('testABlockedOwnerReadsWhyInsteadOfTheForm', async () => {

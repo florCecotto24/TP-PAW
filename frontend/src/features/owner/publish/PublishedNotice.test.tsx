@@ -17,7 +17,7 @@ const CAR: CarDto = {
   brandName: 'Fiat',
   modelName: 'Cronos',
   createdAt: '2026-06-01T10:00:00Z',
-  links: { self: '/cars/33', availabilities: '/cars/33/availabilities', model: '/models/7' },
+  links: { self: '/cars/33', availabilities: '/cars/33/availabilities', model: '/brands/1/models/7' },
 };
 const WITHOUT_INSURANCE: CarDto = { ...CAR, status: 'lack_doc', hasInsurance: false };
 

@@ -3,20 +3,24 @@ package ar.edu.itba.paw.webapp.support;
 import java.util.Optional;
 
 
-import javax.ws.rs.BadRequestException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.exception.car.CarBrandNotFoundException;
+import ar.edu.itba.paw.exception.car.CarModelNotFoundException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.models.domain.car.Car;
 import ar.edu.itba.paw.models.domain.car.CarBrand;
+import ar.edu.itba.paw.models.domain.car.CarModel;
 import ar.edu.itba.paw.services.car.CarBrandService;
 import ar.edu.itba.paw.services.car.CarMarketInsightService;
 import ar.edu.itba.paw.services.car.CarModelService;
@@ -58,7 +62,8 @@ class ModelCatalogSupportTest {
     @Test
     void testPriceInsightHidesACarTheViewerCannotRead() {
         // 1.Arrange: a paused car of this very model, asked for anonymously
-        final long modelId = 10L;
+        final long modelId = 7L;
+        Mockito.when(carModelService.findById(modelId)).thenReturn(Optional.of(modelOfBrand(3L)));
         final long excludeCarId = 55L;
         final Car car = Mockito.mock(Car.class);
         Mockito.when(car.getStatus()).thenReturn(Car.Status.PAUSED);
@@ -66,20 +71,48 @@ class ModelCatalogSupportTest {
 
         // 2.Act / 3.Assert: the same 404 as a car that does not exist
         Assertions.assertThrows(CarNotFoundException.class,
-                () -> support.priceInsightResponse(modelId, excludeCarId, null, null));
+                () -> support.priceInsightResponse(3L, modelId, excludeCarId, null, null));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    void testWithoutAUrnThereIsNoModelId(final String modelUri) {
+        // 1.Arrange / 2.Act / 3.Assert
+        Assertions.assertNull(support.optionalModelId(modelUri));
     }
 
     @Test
-    void testListModelsRejectsAUrnThatIsNotABrand() {
-        // 1.Arrange: a car URN where a brand URN is expected
+    void testTheUrnOfAModelGivesItsId() {
+        // 1.Arrange
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(modelOfBrand(3L)));
+
+        // 2.Act
+        final Long modelId = support.optionalModelId("http://localhost/paw-2026a-08/api/brands/3/models/7");
+
+        // 3.Assert
+        Assertions.assertEquals(7L, modelId);
+    }
+
+    @Test
+    void testAModelNamedUnderAnotherBrandIsNotFound() {
+        // 1.Arrange
+        Mockito.when(carModelService.findById(7L)).thenReturn(Optional.of(modelOfBrand(3L)));
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(BadRequestException.class, () -> support.listModels(
-                "http://localhost/paw-2026a-08/api/cars/3", null, PaginationParams.resolve(1, null, 10, 10), null));
+        Assertions.assertThrows(
+                CarModelNotFoundException.class, () -> support.optionalModelId("/brands/4/models/7"));
+    }
+
+    private static CarModel modelOfBrand(final long brandId) {
+        return CarModel.builder()
+                .id(7L).brand(CarBrand.builder().id(brandId).name("Fiat").validated(true).build())
+                .name("Cronos").type(Car.Type.SEDAN).validated(true)
+                .build();
     }
 
     @Test
-    void testListModelsHidesThePendingBrandOfTheFilterFromNonAdmins() {
+    void testListModelsHidesAPendingBrandFromNonAdmins() {
         // 1.Arrange: the brand exists but is pending, and nobody is signed in
         SecurityContextHolder.clearContext();
         Mockito.when(carBrandService.findById(3L))
@@ -87,6 +120,6 @@ class ModelCatalogSupportTest {
 
         // 2.Act / 3.Assert: the same 404 as a brand that does not exist
         Assertions.assertThrows(CarBrandNotFoundException.class, () -> support.listModels(
-                "http://localhost/paw-2026a-08/api/brands/3", null, PaginationParams.resolve(1, null, 10, 10), null));
+                3L, null, PaginationParams.resolve(1, null, 10, 10), null));
     }
 }

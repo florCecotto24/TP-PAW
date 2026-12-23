@@ -101,24 +101,22 @@ public class CarModelJpaDao implements CarModelDao {
 
     @Override
     public Page<CarModel> findPage(
-            final Long brandId, final boolean validated, final int page, final int pageSize) {
+            final long brandId, final boolean validated, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
         final int safePageSize = Math.max(1, pageSize);
-        final String where = "WHERE m.validated = :validated " + (brandId == null ? "" : "AND m.brand_id = :brandId ");
+        final String where = "WHERE m.brand_id = :brandId AND m.validated = :validated ";
 
         final Query countQuery = em.createNativeQuery("SELECT COUNT(*) FROM car_models m " + where)
+                .setParameter("brandId", brandId)
                 .setParameter("validated", validated);
         final Query idQuery = em.createNativeQuery(
                         "SELECT m.id FROM car_models m " + where
-                                + "ORDER BY m.brand_id ASC, LOWER(m.name) ASC, m.id ASC "
+                                + "ORDER BY LOWER(m.name) ASC, m.id ASC "
                                 + "LIMIT :limit OFFSET :offset")
+                .setParameter("brandId", brandId)
                 .setParameter("validated", validated)
                 .setParameter("limit", safePageSize)
                 .setParameter("offset", safePage * safePageSize);
-        if (brandId != null) {
-            countQuery.setParameter("brandId", brandId);
-            idQuery.setParameter("brandId", brandId);
-        }
 
         final long total = ((Number) countQuery.getSingleResult()).longValue();
         if (total == 0L) {

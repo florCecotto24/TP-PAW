@@ -18,7 +18,7 @@ vi.mock('./components/ChooseModelCard', () => ({
   default: ({ car, onChosen }: { car: CarDto; onChosen: (updated: CarDto) => void }) => (
     <button
       type="button"
-      onClick={() => onChosen({ ...car, brandName: 'Tesla', modelName: 'Model 3', links: { ...car.links, model: '/models/9' } })}
+      onClick={() => onChosen({ ...car, brandName: 'Tesla', modelName: 'Model 3', links: { ...car.links, model: '/brands/1/models/9' } })}
     >
       Elegir modelo
     </button>
@@ -37,7 +37,7 @@ const CAR = {
   minimumRentalDays: 1,
   brandName: 'Fiat',
   modelName: 'Cronos',
-  links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities', model: '/models/7' },
+  links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities', model: '/brands/1/models/7' },
 };
 
 const CAR_WITHOUT_MODEL = {
@@ -70,7 +70,7 @@ function renderDetail(query = '', state?: unknown) {
 /** The request of the car's model gets this answer. */
 function stubCarWithModel(status: number, model: unknown) {
   vi.stubGlobal('fetch', async (url: string) =>
-    url.includes('/models/7')
+    url.includes('/brands/1/models/7')
       ? new Response(JSON.stringify(model), { status })
       : new Response(JSON.stringify(CAR), { status: 200 }));
 }

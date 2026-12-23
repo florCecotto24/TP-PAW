@@ -10,9 +10,10 @@ import { useClampedPage } from '../../../components/ryden/layout/useClampedPage'
 import { approveBrand, approveModel, rejectBrand, rejectModel } from '../api';
 import AdminPageHeader from '../components/AdminPageHeader';
 import AdminPagination from '../components/AdminPagination';
-import type { BrandDto, ModelDto } from '../types';
+import type { BrandDto } from '../types';
 import { useAdminErrorMessage } from '../useAdminErrorMessage';
 import { ADMIN_PAGE_SIZE, usePagedList } from '../usePagedList';
+import { usePendingModels } from '../usePendingModels';
 
 const MODELS_PAGE_PARAM = 'modelsPage';
 
@@ -33,11 +34,7 @@ export default function AdminCatalogPage() {
     MediaTypes.brandList,
     pageIndex + 1,
   );
-  const models = usePagedList<ModelDto>(
-    collectionQueryPath('models', { validated: 'false' }),
-    MediaTypes.modelList,
-    modelPageIndex + 1,
-  );
+  const models = usePendingModels(modelPageIndex + 1);
   const brandsPageSize = pageSizeFromLinks(brands.page, ADMIN_PAGE_SIZE);
   const modelsPageSize = pageSizeFromLinks(models.page, ADMIN_PAGE_SIZE);
   useClampedPage({
@@ -226,6 +223,7 @@ export default function AdminCatalogPage() {
           pageSize={modelsPageSize}
           currentPage={modelPageIndex}
           pageParam={MODELS_PAGE_PARAM}
+          totalKey="admin.catalog.brandsWithPendingModels"
         />
       </section>
 

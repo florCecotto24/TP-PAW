@@ -26,8 +26,9 @@ public class CarBrandServiceImpl implements CarBrandService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CarBrand> findPage(final Boolean validated, final int page, final int pageSize) {
-        return carBrandDao.findPage(validated, page, pageSize);
+    public Page<CarBrand> findPage(
+            final Boolean validated, final boolean withPendingModels, final int page, final int pageSize) {
+        return carBrandDao.findPage(validated, withPendingModels, page, pageSize);
     }
 
     @Override

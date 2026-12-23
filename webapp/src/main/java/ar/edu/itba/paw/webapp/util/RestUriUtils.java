@@ -103,30 +103,33 @@ public final class RestUriUtils {
         return uriInfo.getBaseUriBuilder().path("brands").path(String.valueOf(brandId)).build();
     }
 
-    /** {@code GET /models?brand=<brand URN>}: the brand's models, as a filter on the one models collection. */
     public static URI brandModelsUri(final UriInfo uriInfo, final long brandId) {
         return uriInfo.getBaseUriBuilder()
+                .path("brands").path(String.valueOf(brandId))
                 .path("models")
-                .queryParam("brand", brandUri(uriInfo, brandId).toString())
                 .build();
     }
 
-    public static URI modelUri(final UriInfo uriInfo, final long modelId) {
+    public static URI modelUri(final UriInfo uriInfo, final long brandId, final long modelId) {
         return uriInfo.getBaseUriBuilder()
+                .path("brands").path(String.valueOf(brandId))
                 .path("models").path(String.valueOf(modelId))
                 .build();
     }
 
-    public static URI modelPriceInsightUri(final UriInfo uriInfo, final long modelId) {
+    public static URI modelPriceInsightUri(final UriInfo uriInfo, final long brandId, final long modelId) {
         return uriInfo.getBaseUriBuilder()
+                .path("brands").path(String.valueOf(brandId))
                 .path("models").path(String.valueOf(modelId))
                 .path("price-insight")
                 .build();
     }
 
     /** Market prices of the car's model, compared against the other cars ({@code excludeCar} is this car). */
-    public static URI carPriceInsightUri(final UriInfo uriInfo, final long modelId, final long carId) {
+    public static URI carPriceInsightUri(
+            final UriInfo uriInfo, final long brandId, final long modelId, final long carId) {
         return uriInfo.getBaseUriBuilder()
+                .path("brands").path(String.valueOf(brandId))
                 .path("models").path(String.valueOf(modelId))
                 .path("price-insight")
                 .queryParam("excludeCar", carUri(uriInfo, carId).toString())

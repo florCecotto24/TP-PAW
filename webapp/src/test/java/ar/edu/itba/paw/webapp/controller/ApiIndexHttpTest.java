@@ -92,7 +92,7 @@ class ApiIndexHttpTest {
         // 3.Assert
         assertTrue(links.path("self").asText().endsWith("/api/"), links::toString);
         for (final String rel : new String[] {"config", "users", "cars", "reservations", "reviews", "brands",
-                "models", "neighborhoods"}) {
+                "neighborhoods"}) {
             assertTrue(links.path(rel).asText().endsWith("/api/" + rel), rel);
         }
     }
@@ -111,7 +111,7 @@ class ApiIndexHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "models", "neighborhoods"})
+    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "neighborhoods"})
     void testEveryCollectionAnnouncesTheTemplateOfItsItems(final String collection) throws Exception {
         // 1.Arrange — no session
 
@@ -125,7 +125,7 @@ class ApiIndexHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "models", "neighborhoods"})
+    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "neighborhoods"})
     void testEveryCollectionAnnouncesItsPaging(final String collection) throws Exception {
         // 1.Arrange — no session
 
@@ -138,7 +138,7 @@ class ApiIndexHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "models", "neighborhoods"})
+    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "neighborhoods"})
     void testEveryCollectionAnnouncesTheBodyTypesItsControllerTakes(final String collection) throws Exception {
         // 1.Arrange
         final Set<String> takenByPost = consumedTypes(collection, POST.class);

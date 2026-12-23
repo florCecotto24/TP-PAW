@@ -9,6 +9,7 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,7 +79,7 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Beta", true);
 
         // 2. Act
-        final Page<CarBrand> page = dao.findPage(null, 0, 10);
+        final Page<CarBrand> page = dao.findPage(null, false, 0, 10);
 
         // 3. Assert
         Assertions.assertEquals(List.of("Beta", "zeta", "Alpha"), names(page));
@@ -92,7 +93,7 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Beta", true);
 
         // 2. Act
-        final Page<CarBrand> page = dao.findPage(null, 1, 2);
+        final Page<CarBrand> page = dao.findPage(null, false, 1, 2);
 
         // 3. Assert
         Assertions.assertEquals(List.of("Alpha"), names(page));
@@ -106,7 +107,7 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
 
         // 2. Act
-        final Page<CarBrand> page = dao.findPage(true, 0, 10);
+        final Page<CarBrand> page = dao.findPage(true, false, 0, 10);
 
         // 3. Assert
         Assertions.assertEquals(List.of("Honda"), names(page));
@@ -120,11 +121,49 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
         jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
 
         // 2. Act
-        final Page<CarBrand> page = dao.findPage(false, 0, 10);
+        final Page<CarBrand> page = dao.findPage(false, false, 0, 10);
 
         // 3. Assert
         Assertions.assertEquals(List.of("Otro"), names(page));
         Assertions.assertEquals(1L, page.getTotalItems());
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"null, Fiat;Zanella", "true, Fiat", "false, Zanella"}, nullValues = "null")
+    void testFindPageWithPendingModelsLeavesOutTheOtherBrands(final Boolean validated, final String expected) {
+        // 1. Arrange — two brands with a pending model, one with a validated model and one without models
+        insertBrandWithModel("Zanella", false, false);
+        insertBrandWithModel("Fiat", true, false);
+        insertBrandWithModel("Honda", true, true);
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", "Otro", false);
+
+        // 2. Act
+        final Page<CarBrand> page = dao.findPage(validated, true, 0, 10);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(expected.split(";")), names(page));
+        Assertions.assertEquals(expected.split(";").length, page.getTotalItems());
+    }
+
+    @Test
+    void testFindPageHasABrandWithSeveralPendingModelsOnce() {
+        // 1. Arrange
+        insertBrandWithModel("Fiat", true, false);
+        jdbcTemplate.update("INSERT INTO car_models (brand_id, name, validated, type)"
+                + " SELECT id, 'Second', FALSE, 'SEDAN' FROM car_brands");
+
+        // 2. Act
+        final Page<CarBrand> page = dao.findPage(null, true, 0, 10);
+
+        // 3. Assert
+        Assertions.assertEquals(List.of("Fiat"), names(page));
+        Assertions.assertEquals(1L, page.getTotalItems());
+    }
+
+    private void insertBrandWithModel(final String name, final boolean validated, final boolean modelValidated) {
+        jdbcTemplate.update("INSERT INTO car_brands (name, validated) VALUES (?, ?)", name, validated);
+        jdbcTemplate.update("INSERT INTO car_models (brand_id, name, validated, type)"
+                + " SELECT id, 'First', ?, 'SEDAN' FROM car_brands WHERE name = ?", modelValidated, name);
     }
 
     @Test
@@ -132,7 +171,7 @@ class CarBrandJpaDaoTest extends DaoIntegrationTestSupport {
         // 1. Arrange — empty catalog.
 
         // 2. Act
-        final Page<CarBrand> page = dao.findPage(null, 0, 10);
+        final Page<CarBrand> page = dao.findPage(null, false, 0, 10);
 
         // 3. Assert
         Assertions.assertTrue(page.getContent().isEmpty());

@@ -17,8 +17,8 @@ public interface CarModelService {
     /** All models for a brand, validated-first then alphabetical. */
     List<CarModel> findByBrandIdOrdered(long brandId);
 
-    /** Paginated validated or pending models, of one brand or of every brand when {@code brandId} is null. */
-    Page<CarModel> findPage(Long brandId, boolean validated, int page, int pageSize);
+    /** Paginated validated or pending models of a brand. */
+    Page<CarModel> findPage(long brandId, boolean validated, int page, int pageSize);
 
     /** Catalog row by id when present. */
     Optional<CarModel> findById(long modelId);

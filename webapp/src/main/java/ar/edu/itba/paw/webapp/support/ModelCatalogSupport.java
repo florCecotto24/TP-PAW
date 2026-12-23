@@ -26,9 +26,8 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /**
- * HTTP orchestration for the one catalog models collection ({@code /models}, canonical item
- * {@code /models/{id}}). A brand's models are the {@code brand=<brand URN>} filter, not a second
- * collection under the brand.
+ * HTTP orchestration for the models of a brand ({@code /brands/{id}/models}). A model asked for under another
+ * brand answers the same 404 as a missing one.
  */
 @Component
 public final class ModelCatalogSupport {
@@ -54,19 +53,15 @@ public final class ModelCatalogSupport {
     }
 
     /**
-     * {@code GET /models}: one page of validated models, or of pending ones with {@code validated=false}
-     * (admin-only in {@code WebAuthConfig}); {@code brand} narrows either to that brand.
+     * {@code GET /brands/{id}/models}: one page of the brand's validated models, or of its pending ones with
+     * {@code validated=false} (admin-only in {@code WebAuthConfig}).
      */
     public Response listModels(
-            final String brandUri,
+            final long brandId,
             final Boolean validated,
             final PaginationParams paging,
             final UriInfo uriInfo) {
-        final Long brandId = brandUri == null ? null : RestUriPaths.parseBrandId(brandUri);
-        if (brandId != null) {
-            // A pending brand is hidden from non-admins: filtering by it is the same 404 as by a missing brand.
-            catalogResourceAccess.requireViewableBrand(brandId);
-        }
+        catalogResourceAccess.requireViewableBrand(brandId);
         final Page<CarModel> modelPage = carModelService.findPage(
                 brandId, !Boolean.FALSE.equals(validated), paging.getZeroBasedPage(), paging.getPageSize());
         final List<ModelDto> dtos = modelPage.getContent().stream()
@@ -83,36 +78,44 @@ public final class ModelCatalogSupport {
         return builder.build();
     }
 
-    /** {@code POST /models}: the brand comes as a URN in the body; {@code 201} + {@code Location}. */
-    public Response createModel(final ModelCreateForm form, final UriInfo uriInfo) {
-        final long brandId = RestUriPaths.parseBrandId(form.getBrand());
+    /** {@code POST /brands/{id}/models} → {@code 201} + {@code Location}. */
+    public Response createModel(final long brandId, final ModelCreateForm form, final UriInfo uriInfo) {
         final Car.Type type = CarRestEnums.parseType(form.getType());
         final CarModel model = carModelService.createUnvalidated(brandId, form.getName(), type)
                 .orElseThrow(() -> new IllegalStateException("Model name and type required"));
-        final URI location = RestUriUtils.modelUri(uriInfo, model.getId());
+        final URI location = RestUriUtils.modelUri(uriInfo, brandId, model.getId());
         return Response.created(location).entity(ModelDto.from(model, uriInfo)).build();
     }
 
-    public CarModel requireModel(final long modelId) {
+    private CarModel requireModel(final long brandId, final long modelId) {
         return carModelService.findById(modelId)
+                .filter(model -> model.getBrandId() == brandId)
                 .orElseThrow(() -> new CarModelNotFoundException(modelId));
     }
 
-    public ModelDto toDto(final CarModel model, final UriInfo uriInfo) {
-        return ModelDto.from(model, uriInfo);
+    /** The id of the model that a URN names, {@code null} without a URN; a URN that names no model is a 404. */
+    public Long optionalModelId(final String modelUri) {
+        if (modelUri == null || modelUri.isBlank()) {
+            return null;
+        }
+        final RestUriPaths.BrandModelIds ids = RestUriPaths.parseModelUri(modelUri);
+        return requireModel(ids.brandId(), ids.modelId()).getId();
     }
 
-    /** {@code GET /models/{id}} → {@code 200}; pending models are hidden from non-admins by {@code @PreAuthorize}. */
-    public Response getModel(final long modelId, final UriInfo uriInfo) {
-        return Response.ok(toDto(requireModel(modelId), uriInfo)).build();
+    /** Pending models are hidden from non-admins by {@code @PreAuthorize} on the resource. */
+    public Response getModel(final long brandId, final long modelId, final UriInfo uriInfo) {
+        return Response.ok(ModelDto.from(requireModel(brandId, modelId), uriInfo)).build();
     }
 
-    public Response approveModel(final long modelId, final long actingAdminId, final UriInfo uriInfo) {
-        return Response.ok(toDto(adminService.validateCatalogEntry(modelId, actingAdminId), uriInfo)).build();
+    public Response approveModel(
+            final long brandId, final long modelId, final long actingAdminId, final UriInfo uriInfo) {
+        requireModel(brandId, modelId);
+        return Response.ok(ModelDto.from(adminService.validateCatalogEntry(modelId, actingAdminId), uriInfo)).build();
     }
 
-    /** Admin {@code DELETE /models/{id}}: catalog rejection → {@code 204}. */
-    public Response rejectModelById(final long modelId, final long actingAdminId) {
+    /** Catalog rejection → {@code 204}. */
+    public Response rejectModel(final long brandId, final long modelId, final long actingAdminId) {
+        requireModel(brandId, modelId);
         adminService.rejectCatalogEntry(modelId, actingAdminId);
         return Response.noContent().build();
     }
@@ -122,10 +125,12 @@ public final class ModelCatalogSupport {
      * the same 404 as a missing one, so its existence and model do not leak.
      */
     public Response priceInsightResponse(
+            final long brandId,
             final long modelId,
             final Long excludeCarId,
             final RydenUserDetails viewer,
             final UriInfo uriInfo) {
+        requireModel(brandId, modelId);
         if (excludeCarId != null) {
             carResourceAccess.requireViewableCar(excludeCarId, viewer);
         }

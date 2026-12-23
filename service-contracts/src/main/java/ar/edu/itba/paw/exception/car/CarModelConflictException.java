@@ -4,7 +4,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.RydenException;
 
 /**
- * Raised when {@code POST /models} attempts to create a model whose name already exists
+ * Raised when {@code POST /brands/{id}/models} attempts to create a model whose name already exists
  * for that brand.
  */
 public final class CarModelConflictException extends RydenException {

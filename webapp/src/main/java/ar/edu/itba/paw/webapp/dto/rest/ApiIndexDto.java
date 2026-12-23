@@ -35,7 +35,6 @@ public final class ApiIndexDto {
                 href(uriInfo, "reservations"),
                 href(uriInfo, "reviews"),
                 href(uriInfo, "brands"),
-                href(uriInfo, "models"),
                 href(uriInfo, "neighborhoods"));
 
         dto.resources.put("users", ResourceDescriptor.of(href(uriInfo, "users"), itemTemplate(uriInfo, "users"),
@@ -62,11 +61,8 @@ public final class ApiIndexDto {
                 List.of("car", "recipient", "reservation", "page", "pageSize"),
                 accepts(List.of(MediaType.MULTIPART_FORM_DATA), List.of())));
         dto.resources.put("brands", ResourceDescriptor.of(href(uriInfo, "brands"), itemTemplate(uriInfo, "brands"),
-                List.of("validated", "page", "pageSize"),
+                List.of("validated", "pendingModels", "page", "pageSize"),
                 accepts(List.of(VndMediaType.BRAND_V1_JSON), List.of(VndMediaType.BRAND_V1_JSON))));
-        dto.resources.put("models", ResourceDescriptor.of(href(uriInfo, "models"), itemTemplate(uriInfo, "models"),
-                List.of("brand", "validated", "page", "pageSize"),
-                accepts(List.of(VndMediaType.MODEL_V1_JSON), List.of(VndMediaType.MODEL_V1_JSON))));
         dto.resources.put("neighborhoods", ResourceDescriptor.of(href(uriInfo, "neighborhoods"),
                 itemTemplate(uriInfo, "neighborhoods"), List.of("page", "pageSize"), accepts(List.of(), List.of())));
 

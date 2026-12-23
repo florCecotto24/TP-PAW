@@ -17,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -69,9 +70,9 @@ class AnonymousRoutesHttpTest {
             "GET /cars/{id}/pictures/{pictureId} video/quicktime",
             "GET /cars/{id}/pictures/{pictureId} video/webm",
             "GET /cars/{id}/pictures/{pictureId} " + VndMediaType.PICTURE_V1_JSON,
-            "GET /models " + VndMediaType.MODEL_LIST_V1_JSON,
-            "GET /models/{modelId} " + VndMediaType.MODEL_V1_JSON,
-            "GET /models/{modelId}/price-insight " + VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON,
+            "GET /brands/{id}/models " + VndMediaType.MODEL_LIST_V1_JSON,
+            "GET /brands/{id}/models/{modelId} " + VndMediaType.MODEL_V1_JSON,
+            "GET /brands/{id}/models/{modelId}/price-insight " + VndMediaType.PRICE_MARKET_INSIGHT_V1_JSON,
             "GET /neighborhoods " + VndMediaType.NEIGHBORHOOD_LIST_V1_JSON,
             "GET /neighborhoods/{id} " + VndMediaType.NEIGHBORHOOD_V1_JSON,
             "GET /reviews " + VndMediaType.REVIEW_LIST_V1_JSON,
@@ -245,15 +246,23 @@ class AnonymousRoutesHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/brands", "/brands/", "/models", "/models/"})
-    void testThePendingCatalogQueueAsksForASession(final String path) throws Exception {
+    @CsvSource({
+        "/brands, validated, false",
+        "/brands/, validated, false",
+        "/brands, pendingModels, true",
+        "/brands/, pendingModels, true",
+        "/brands/1/models, validated, false",
+        "/brands/1/models/, validated, false"})
+    void testThePendingCatalogQueueAsksForASession(final String path, final String param, final String value)
+            throws Exception {
         // 1.Arrange — the moderation queue is admin-only, also with the trailing slash the public reads allow
-        final String accept = path.startsWith("/brands") ? VndMediaType.BRAND_V1_JSON : VndMediaType.MODEL_V1_JSON;
+        final String accept =
+                path.contains("models") ? VndMediaType.MODEL_LIST_V1_JSON : VndMediaType.BRAND_LIST_V1_JSON;
 
         // 2.Act
         final MockHttpServletResponse response = api.get(path, accept, null, request -> {
-            request.setQueryString("validated=false");
-            request.setParameter("validated", "false");
+            request.setQueryString(param + "=" + value);
+            request.setParameter(param, value);
         });
 
         // 3.Assert
@@ -330,7 +339,9 @@ class AnonymousRoutesHttpTest {
                 "SELECT id FROM car_models WHERE name = 'Pending'", Long.class);
 
         // 2.Act
-        final MockHttpServletResponse response = api.get("/models/" + modelId, VndMediaType.MODEL_V1_JSON, null);
+        final long brandId = jdbcTemplate.queryForObject("SELECT id FROM car_brands", Long.class);
+        final MockHttpServletResponse response =
+                api.get("/brands/" + brandId + "/models/" + modelId, VndMediaType.MODEL_V1_JSON, null);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());

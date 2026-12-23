@@ -73,7 +73,7 @@ class CarLinksTest {
         final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(BASE + "models/7", links.getModel());
+        Assertions.assertEquals(BASE + "brands/3/models/7", links.getModel());
         Assertions.assertEquals(BASE + "brands/3", links.getBrand());
     }
 
@@ -87,7 +87,7 @@ class CarLinksTest {
 
         // 3.Assert — the client follows the link; it never adds the car itself
         Assertions.assertEquals(
-                BASE + "models/7/price-insight?excludeCar=http%3A%2F%2Flocalhost%2Fpaw-2026a-08%2Fapi%2Fcars%2F42",
+                BASE + "brands/3/models/7/price-insight?excludeCar=http%3A%2F%2Flocalhost%2Fpaw-2026a-08%2Fapi%2Fcars%2F42",
                 links.getPriceInsight());
     }
 
@@ -126,7 +126,7 @@ class CarLinksTest {
         final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
 
         // 3.Assert
-        Assertions.assertEquals(BASE + "models/7", links.getModel());
+        Assertions.assertEquals(BASE + "brands/3/models/7", links.getModel());
         Assertions.assertEquals(BASE + "brands/3", links.getBrand());
     }
 

@@ -28,12 +28,15 @@ public class CarBrandJpaDao implements CarBrandDao {
     private EntityManager em;
 
     @Override
-    public Page<CarBrand> findPage(final Boolean validated, final int page, final int pageSize) {
+    public Page<CarBrand> findPage(
+            final Boolean validated, final boolean withPendingModels, final int page, final int pageSize) {
         final int safePage = Math.max(0, page);
         final int safePageSize = Math.max(1, pageSize);
-        final String where = validated == null
-                ? ""
-                : validated ? "WHERE b.validated = TRUE " : "WHERE b.validated = FALSE ";
+        final String where = "WHERE 1 = 1 "
+                + (validated == null ? "" : validated ? "AND b.validated = TRUE " : "AND b.validated = FALSE ")
+                + (withPendingModels
+                        ? "AND EXISTS (SELECT 1 FROM car_models m WHERE m.brand_id = b.id AND m.validated = FALSE) "
+                        : "");
         final String orderBy = validated == null
                 ? "ORDER BY b.validated DESC, LOWER(b.name) ASC, b.id ASC"
                 : "ORDER BY LOWER(b.name) ASC, b.id ASC";

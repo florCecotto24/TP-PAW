@@ -414,7 +414,7 @@ describe('openapi.yaml contract (frontend)', () => {
     // 1.Arrange / 2.Act — paths the SPA only follows through links
     // 3.Assert
     expect(yaml).toContain('/cars/{id}/bookable-segments:');
-    expect(yaml).toContain('/models/{modelId}/price-insight:');
+    expect(yaml).toContain('/brands/{id}/models/{modelId}/price-insight:');
     expect(yaml).toContain(MediaTypes.bookableSegmentList);
     expect(yaml).toContain(MediaTypes.userContact);
     expect(yaml).toContain(MediaTypes.priceMarketInsight);

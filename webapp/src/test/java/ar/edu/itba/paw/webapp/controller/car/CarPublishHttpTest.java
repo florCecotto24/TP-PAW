@@ -52,7 +52,7 @@ class CarPublishHttpTest {
     private static final String BOUNDARY = "car-publish-boundary";
     private static final long MODEL_ID = 7;
     private static final String OLD_CAR_WITHOUT_PLATE =
-            "{\"modelUri\": \"/models/1\", \"year\": 1800, \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}";
+            "{\"modelUri\": \"/brands/1/models/1\", \"year\": 1800, \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}";
     private static final String CAR_WITHOUT_PLATE_NOR_MODEL =
             "{\"powertrain\": \"gasoline\", \"transmission\": \"manual\"}";
 
@@ -161,7 +161,7 @@ class CarPublishHttpTest {
                 + " VALUES (?, ?, 'Cronos', TRUE, 'SEDAN')", MODEL_ID, MODEL_ID);
 
         // 2.Act
-        final MockHttpServletResponse response = publishWithAPhoto(MODEL_ID);
+        final MockHttpServletResponse response = publishWithAPhoto("/brands/" + MODEL_ID + "/models/" + MODEL_ID);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CREATED, response.getStatus());
@@ -179,7 +179,7 @@ class CarPublishHttpTest {
         completeTheOwner();
 
         // 2.Act
-        final MockHttpServletResponse response = publishWithAPhoto(MODEL_ID);
+        final MockHttpServletResponse response = publishWithAPhoto("/brands/" + MODEL_ID + "/models/" + MODEL_ID);
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
@@ -196,13 +196,13 @@ class CarPublishHttpTest {
                 "0".repeat(22));
     }
 
-    private MockHttpServletResponse publishWithAPhoto(final long modelId) throws Exception {
+    private MockHttpServletResponse publishWithAPhoto(final String modelUri) throws Exception {
         final ByteArrayOutputStream photo = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", photo);
         final ByteArrayOutputStream body = new ByteArrayOutputStream();
         body.write(("--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"car\"; filename=\"car\"\r\n"
                 + "Content-Type: application/json\r\n\r\n"
-                + "{\"modelUri\": \"/models/" + modelId + "\", \"plate\": \"ABC123\", \"year\": 2020,"
+                + "{\"modelUri\": \"" + modelUri + "\", \"plate\": \"ABC123\", \"year\": 2020,"
                 + " \"powertrain\": \"gasoline\", \"transmission\": \"manual\"}\r\n"
                 + "--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"pictures\"; filename=\"photo.png\"\r\n"
                 + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));

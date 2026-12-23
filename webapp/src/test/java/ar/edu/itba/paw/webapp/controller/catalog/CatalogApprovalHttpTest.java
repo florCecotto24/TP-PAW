@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,7 +34,7 @@ import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
 
-/** {@code PATCH /brands/{id}} and {@code PATCH /models/{id}}: an admin approves a pending catalog entry. */
+/** {@code PATCH /brands/{id}} and {@code PATCH /brands/{id}/models/{modelId}}: an admin approves a pending catalog entry. */
 @SpringJUnitWebConfig(WebContextSmokeConfig.class)
 @TestPropertySource(properties = {
         "spring.profiles.active=test",
@@ -86,11 +87,11 @@ class CatalogApprovalHttpTest {
     @ParameterizedTest
     @CsvSource({
         "/brands/, car_brands, " + VndMediaType.BRAND_V1_JSON,
-        "/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
+        "/brands/{brand}/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
     void testAnAdminApprovesAPendingEntry(final String collection, final String table, final String type)
             throws Exception {
         // 1.Arrange
-        final String entry = collection + idIn(table);
+        final String entry = concrete(collection + idIn(table));
 
         // 2.Act
         final MockHttpServletResponse response = patch(entry, type, APPROVAL, ADMIN);
@@ -106,7 +107,7 @@ class CatalogApprovalHttpTest {
     @ParameterizedTest
     @CsvSource({
         "/brands/, car_brands, " + VndMediaType.BRAND_V1_JSON,
-        "/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
+        "/brands/{brand}/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
     void testApprovingAnApprovedEntryAnswersTheEntry(final String collection, final String table, final String type)
             throws Exception {
         // 1.Arrange
@@ -125,7 +126,7 @@ class CatalogApprovalHttpTest {
         // 1.Arrange — a pending model of a pending brand
 
         // 2.Act
-        patch("/models/" + idIn("car_models"), VndMediaType.MODEL_V1_JSON, APPROVAL, ADMIN);
+        patch("/brands/{brand}/models/" + idIn("car_models"), VndMediaType.MODEL_V1_JSON, APPROVAL, ADMIN);
 
         // 3.Assert
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "car_brands", "validated = TRUE"));
@@ -135,7 +136,7 @@ class CatalogApprovalHttpTest {
         return Stream.of("{\"validated\": false}", "{\"validated\": null}", "{}", "")
                 .flatMap(body -> Stream.of(
                         Arguments.of("/brands/", "car_brands", VndMediaType.BRAND_V1_JSON, body),
-                        Arguments.of("/models/", "car_models", VndMediaType.MODEL_V1_JSON, body)));
+                        Arguments.of("/brands/{brand}/models/", "car_models", VndMediaType.MODEL_V1_JSON, body)));
     }
 
     @ParameterizedTest
@@ -155,7 +156,7 @@ class CatalogApprovalHttpTest {
     @ParameterizedTest
     @CsvSource({
         "/brands/, catalog.brand.notFound, " + VndMediaType.BRAND_V1_JSON,
-        "/models/, catalog.model.notFound, " + VndMediaType.MODEL_V1_JSON})
+        "/brands/{brand}/models/, catalog.model.notFound, " + VndMediaType.MODEL_V1_JSON})
     void testApprovingAMissingEntryIsNotFound(final String collection, final String code, final String type)
             throws Exception {
         // 1.Arrange — no entry has that id
@@ -169,7 +170,7 @@ class CatalogApprovalHttpTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"/brands/, car_brands", "/models/, car_models"})
+    @CsvSource({"/brands/, car_brands", "/brands/{brand}/models/, car_models"})
     void testRejectingAPendingEntryDeletesIt(final String collection, final String table) throws Exception {
         // 1.Arrange - the pending entries of setUp
 
@@ -184,7 +185,7 @@ class CatalogApprovalHttpTest {
     @ParameterizedTest
     @CsvSource({
         "/brands/, car_brands, catalog.brand.validated",
-        "/models/, car_models, catalog.model.validated"})
+        "/brands/{brand}/models/, car_models, catalog.model.validated"})
     void testRejectingAnApprovedEntryIsAConflict(final String collection, final String table, final String code)
             throws Exception {
         // 1.Arrange
@@ -200,7 +201,7 @@ class CatalogApprovalHttpTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"/brands/, catalog.brand.notFound", "/models/, catalog.model.notFound"})
+    @CsvSource({"/brands/, catalog.brand.notFound", "/brands/{brand}/models/, catalog.model.notFound"})
     void testRejectingAMissingEntryIsNotFound(final String collection, final String code) throws Exception {
         // 1.Arrange - no entry has that id
 
@@ -215,7 +216,7 @@ class CatalogApprovalHttpTest {
     @ParameterizedTest
     @CsvSource({
         "/brands/, car_brands, " + VndMediaType.BRAND_V1_JSON,
-        "/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
+        "/brands/{brand}/models/, car_models, " + VndMediaType.MODEL_V1_JSON})
     void testAnotherUserCannotApproveAnEntry(final String collection, final String table, final String type)
             throws Exception {
         // 1.Arrange — the pending entries of setUp
@@ -228,7 +229,7 @@ class CatalogApprovalHttpTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"/brands/, car_brands", "/models/, car_models"})
+    @CsvSource({"/brands/, car_brands", "/brands/{brand}/models/, car_models"})
     void testAnotherUserCannotRejectAnEntryAndItStays(final String collection, final String table) throws Exception {
         // 1.Arrange — the pending entries of setUp
 
@@ -245,12 +246,35 @@ class CatalogApprovalHttpTest {
     }
 
     private MockHttpServletResponse reject(final String path, final String signedInAs) throws Exception {
-        return api.delete(path, VndMediaType.ERROR_V1_JSON, ApiHttpClient.basic(signedInAs, PASSWORD));
+        return api.delete(concrete(path), VndMediaType.ERROR_V1_JSON, ApiHttpClient.basic(signedInAs, PASSWORD));
     }
 
     private MockHttpServletResponse patch(
             final String path, final String type, final String body, final String signedInAs) throws Exception {
-        return api.patch(path, type, body, type, ApiHttpClient.basic(signedInAs, PASSWORD));
+        return api.patch(concrete(path), type, body, type, ApiHttpClient.basic(signedInAs, PASSWORD));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testAModelIsNotUnderAnotherBrand(final boolean approve) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("INSERT INTO car_brands (id, name, validated) VALUES (9301, 'Other', TRUE)");
+        final String path = "/brands/9301/models/" + idIn("car_models");
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                approve ? patch(path, VndMediaType.MODEL_V1_JSON, APPROVAL, ADMIN) : reject(path);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        assertEquals("catalog.model.notFound", JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate, "car_models", "validated = FALSE"));
+    }
+
+    /** {@code {brand}} is the brand of setUp. */
+    private String concrete(final String path) {
+        return path.replace("{brand}", String.valueOf(jdbcTemplate.queryForObject(
+                "SELECT MAX(id) FROM car_brands", Long.class)));
     }
 
     private long idIn(final String table) {

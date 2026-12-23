@@ -119,8 +119,10 @@ class MissingBodyHttpTest {
                         VndMediaType.MESSAGE_V1_JSON, VndMediaType.MESSAGE_V1_JSON),
                 Arguments.of("POST", "/brands", VndMediaType.BRAND_V1_JSON, VndMediaType.BRAND_V1_JSON),
                 Arguments.of("PATCH", "/brands/{brand}", VndMediaType.BRAND_V1_JSON, VndMediaType.BRAND_V1_JSON),
-                Arguments.of("POST", "/models", VndMediaType.MODEL_V1_JSON, VndMediaType.MODEL_V1_JSON),
-                Arguments.of("PATCH", "/models/{model}", VndMediaType.MODEL_V1_JSON, VndMediaType.MODEL_V1_JSON));
+                Arguments.of("POST", "/brands/{brand}/models",
+                        VndMediaType.MODEL_V1_JSON, VndMediaType.MODEL_V1_JSON),
+                Arguments.of("PATCH", "/brands/{brand}/models/{model}",
+                        VndMediaType.MODEL_V1_JSON, VndMediaType.MODEL_V1_JSON));
     }
 
     @ParameterizedTest

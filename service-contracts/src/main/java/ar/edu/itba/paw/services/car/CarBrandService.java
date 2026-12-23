@@ -12,7 +12,7 @@ import ar.edu.itba.paw.models.dto.Page;
 public interface CarBrandService {
 
     /** SQL-paginated brand listing for {@code GET /brands} (see {@code CarBrandDao#findPage}). */
-    Page<CarBrand> findPage(Boolean validated, int page, int pageSize);
+    Page<CarBrand> findPage(Boolean validated, boolean withPendingModels, int page, int pageSize);
 
     /** Catalog row by id when present. */
     Optional<CarBrand> findById(long brandId);
