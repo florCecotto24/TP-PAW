@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { totalPagesFromLinks } from '../../../api/pageLinksCache';
 import { useSessionStore } from '../../../session/sessionStore';
-import { pageCount } from '../../browse/hooks';
 import { listReservations, type ReservationListQuery } from '../api';
 import { urlReservationSortToApi } from '../reservationListSort';
 import { reservationsPageSize, type RiderReservationFilters } from '../riderReservationFilters';
@@ -41,11 +41,8 @@ export function useRiderReservationsPage(
       return {
         items: (res.data ?? []) as ReservationSummaryDto[],
         total: res.page.total,
+        totalPages: totalPagesFromLinks(res.page, reservationsPageSize()),
       };
     },
   });
-}
-
-export function riderReservationsPageCount(total: number | undefined): number {
-  return pageCount(total, reservationsPageSize());
 }

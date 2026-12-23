@@ -24,6 +24,7 @@ public interface CarGalleryMediaService {
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException if {@code ownerId} has no such car
      * @throws ar.edu.itba.paw.exception.car.CarValidationException if the file is neither a photo nor a video, or
      *     the gallery already has {@link ar.edu.itba.paw.policy.CarGalleryUploadPolicy#getMaxItems()} of them
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException if the car is deactivated
      */
     CarPicture appendGalleryMedia(long ownerId, long carId, GalleryMediaUpload media);
 

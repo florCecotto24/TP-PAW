@@ -143,6 +143,14 @@ public final class RestUriUtils {
                 .build();
     }
 
+    /** {@code GET /cars?neighborhood=<neighborhood URN>}: the cars handed over in it, as a collection filter. */
+    public static URI neighborhoodCarsUri(final UriInfo uriInfo, final long neighborhoodId) {
+        return uriInfo.getBaseUriBuilder()
+                .path("cars")
+                .queryParam("neighborhood", neighborhoodUri(uriInfo, neighborhoodId).toString())
+                .build();
+    }
+
     public static URI carPicturesUri(final UriInfo uriInfo, final long carId) {
         return uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
@@ -197,6 +205,18 @@ public final class RestUriUtils {
         return uriInfo.getBaseUriBuilder()
                 .path("cars").path(String.valueOf(carId))
                 .path("earnings")
+                .build();
+    }
+
+    /**
+     * Reservations of a car. It names the owner too: {@code GET /reservations} asks for the {@code rider} or the
+     * {@code owner} of the list, and only they (or an admin) read it.
+     */
+    public static URI carReservationsUri(final UriInfo uriInfo, final long ownerId, final long carId) {
+        return uriInfo.getBaseUriBuilder()
+                .path("reservations")
+                .queryParam("owner", userUri(uriInfo, ownerId).toString())
+                .queryParam("car", carUri(uriInfo, carId).toString())
                 .build();
     }
 

@@ -21,11 +21,15 @@ interface CarAttributesCardProps {
   onSave: (patch: CarPatchDto) => Promise<void>;
 }
 
-/** The description and minimum days of the car, or their form while the URL has `?edit=attributes`. */
+/**
+ * The description and minimum days of the car, or their form while the URL has `?edit=attributes`. A deactivated car
+ * has no form.
+ */
 export default function CarAttributesCard({ car, busy, onSave }: CarAttributesCardProps) {
   const { t } = useTranslation();
   const mode = useUrlMode('edit');
-  const editing = mode.value === 'attributes';
+  const editable = car.status !== 'deactivated';
+  const editing = editable && mode.value === 'attributes';
   const [saved, setSaved] = useState(false);
 
   return (
@@ -33,7 +37,7 @@ export default function CarAttributesCard({ car, busy, onSave }: CarAttributesCa
       <div className="card-body p-4">
         <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
           <h2 className="h5 fw-semibold mb-0">{t('owner.detail.dataSection')}</h2>
-          {!editing ? (
+          {editable && !editing ? (
             <Button
               type="button"
               variant="outline-primary"

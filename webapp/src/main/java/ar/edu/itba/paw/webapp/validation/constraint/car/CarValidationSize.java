@@ -17,7 +17,7 @@ import ar.edu.itba.paw.webapp.validation.car.CarValidationSizeValidator;
  */
 @Documented
 @Constraint(validatedBy = CarValidationSizeValidator.class)
-@Target({ ElementType.FIELD })
+@Target({ ElementType.METHOD, ElementType.FIELD })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface CarValidationSize {
 

@@ -303,10 +303,7 @@ export function deletePicture(picture: PictureDto): Promise<ApiResponse<unknown>
 export function uploadInsurance(car: CarDto, file: File): Promise<ApiResponse<unknown>> {
   const insurance = car.links.insurance;
   if (!insurance) throw new Error('owner.insurance.missingLink');
-  return sessionClient.put(insurance, file, {
-    contentType: file.type || 'application/octet-stream',
-    extraHeaders: file.name ? { 'X-Ryden-Filename': file.name } : undefined,
-  });
+  return sessionClient.put(insurance, file, { contentType: file.type || 'application/octet-stream' });
 }
 
 export async function openInsurance(car: CarDto): Promise<boolean> {

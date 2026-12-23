@@ -2,10 +2,8 @@ package ar.edu.itba.paw.models.domain.file;
 
 import java.util.Locale;
 
-import javax.persistence.Basic;
 import javax.persistence.Column;
 import javax.persistence.Entity;
-import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
@@ -14,7 +12,10 @@ import javax.persistence.Table;
 
 import ar.edu.itba.paw.models.domain.internal.EntityEquality;
 
-/** Stored image metadata and inline bytes. Documents, videos and chat attachments are a {@link StoredFile}. */
+/**
+ * Stored image metadata and inline bytes. Documents, videos and chat attachments are a {@link StoredFile}.
+ * The bytes never change after the insert, so marking an image does not send them again.
+ */
 @Entity
 @Table(name = "images")
 public class Image {
@@ -31,14 +32,10 @@ public class Image {
     private String contentType;
 
     /**
-     * Marked LAZY so navigations that only need {@code id} / {@code name} / {@code contentType}
-     * (e.g. {@code user.getProfilePicture().getContentType()} or gallery card metadata) do not pull
-     * the full byte array. The hint only fires when Hibernate bytecode enhancement is enabled at
-     * build time; without enhancement Hibernate ignores the {@code LAZY} flag and the column is
-     * still loaded eagerly. The annotation stays so it takes effect as soon as enhancement is on.
+     * Loaded with the row, so whoever does not serve the image must not load the entity: every association to it is
+     * {@code LAZY}, its id needs no query, and the lists read ids or metadata, never the image.
      */
-    @Basic(fetch = FetchType.LAZY)
-    @Column(name = "byte_array", nullable = false)
+    @Column(name = "byte_array", nullable = false, updatable = false)
     private byte[] data;
 
     /**

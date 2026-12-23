@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Pagination, SortBar, LoadingBlock, AuthenticatedCoverMedia } from '../../components/ryden';
+import { useClampedPage } from '../../components/ryden/layout/useClampedPage';
 import { paths } from '../../routes/paths';
 import { myCarDetailTo } from '../../routes/navigationState';
 import { idFromUri } from './api';
@@ -67,16 +68,7 @@ export default function MyCarsPage() {
   const totalPages = list.data?.totalPages ?? 1;
   const pageSize = list.data?.pageSize ?? items.length;
 
-  useEffect(() => {
-    if (list.isLoading || total == null) return;
-    const maxPage = Math.max(0, totalPages - 1);
-    if (pageIndex > maxPage) {
-      const next = new URLSearchParams(searchParams);
-      if (maxPage <= 0) next.delete('page');
-      else next.set('page', String(maxPage));
-      setSearchParams(next, { replace: true });
-    }
-  }, [list.isLoading, total, totalPages, pageIndex, searchParams, setSearchParams]);
+  useClampedPage({ pageIndex, totalPages, ready: list.isSuccess && !list.isFetching });
 
   const activeFilters = hasActiveMyCarsFilters(searchParams);
   const showFilters = items.length > 0 || activeFilters || list.isLoading;

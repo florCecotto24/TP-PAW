@@ -52,6 +52,7 @@ export default function OwnerCarDetailPage() {
 
   const [car, setCar] = useState<CarDto | null>(null);
   const [coverMedia, setCoverMedia] = useState<PictureDto | null>(null);
+  const [galleryChanges, setGalleryChanges] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loadFailure, setLoadFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,7 @@ export default function OwnerCarDetailPage() {
   const [insuranceViewError, setInsuranceViewError] = useState(false);
   const [insuranceViewBusy, setInsuranceViewBusy] = useState(false);
 
-  const reservationsPreview = useCarReservationPreview(carSelfUri);
+  const reservationsPreview = useCarReservationPreview(car?.links.reservations);
   const carModel = useCarModel(car?.links.model);
 
   useEffect(() => {
@@ -113,7 +114,7 @@ export default function OwnerCarDetailPage() {
       .catch(() => { /* the header falls back to the placeholder icon */ });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [car?.links.self, ownerId]);
+  }, [car?.links.self, ownerId, galleryChanges]);
 
   async function applyPatch(patch: CarPatchDto) {
     if (!car) return;
@@ -192,7 +193,8 @@ export default function OwnerCarDetailPage() {
     setModelSaved(true);
   }
 
-  function onPhotoAdded() {
+  function onGalleryChanged() {
+    setGalleryChanges((n) => n + 1);
     if (car?.status === 'lack_doc') refreshCar();
   }
 
@@ -264,19 +266,21 @@ export default function OwnerCarDetailPage() {
     );
   }
 
+  // Deactivating a car is final: from then on it is only shown.
+  const deactivated = car.status === 'deactivated';
   const modelPending = carModel.data?.validated === false;
-  const needsModel = !car.links.model && car.status !== 'deactivated';
+  const needsModel = !car.links.model && !deactivated;
   const noModelHint = [
     t('owner.detail.noModel.reason'),
     needsModel && t(currentUser?.blocked ? 'owner.detail.noModel.blocked' : 'owner.detail.noModel.choose'),
   ].filter(Boolean).join(' ');
   const isPaused = car.status === 'paused';
   // A blocked account shows over the status of the car, unless the car is deactivated or paused by an admin.
-  const ownerBlocked = !!currentUser?.blocked && car.status !== 'deactivated' && car.status !== 'admin_paused';
+  const ownerBlocked = !!currentUser?.blocked && !deactivated && car.status !== 'admin_paused';
   // The owner cannot undo the pause of an admin.
   const canTogglePause = !ownerBlocked && TOGGLEABLE_STATUSES.includes(car.status);
   // The owner can do nothing on a car paused by an admin or deactivated.
-  const canDeactivate = car.status !== 'deactivated' && car.status !== 'admin_paused';
+  const canDeactivate = !deactivated && car.status !== 'admin_paused';
   const missingCbu = car.status === 'lack_doc' && !hasCbu(currentUser);
   const missingIdentity = car.status === 'lack_doc' && !currentUser?.identityUploaded;
   const missingPhoto = car.status === 'lack_doc' && !modelPending && !car.links.cover;
@@ -366,7 +370,7 @@ export default function OwnerCarDetailPage() {
 
           <CarAttributesCard car={car} busy={busy} onSave={applyPatch} />
 
-          <GalleryManager car={car} onPhotoAdded={onPhotoAdded} />
+          <GalleryManager car={car} onChanged={onGalleryChanged} />
           </>
           )}
         </div>
@@ -461,7 +465,7 @@ export default function OwnerCarDetailPage() {
                 <p className="text-secondary small mb-0">{t('owner.detail.adminPausedHint')}</p>
               )}
 
-              {car.status === 'deactivated' && (
+              {deactivated && (
                 <p className="text-secondary small mb-0">{t('owner.detail.finishedHint')}</p>
               )}
 
@@ -492,7 +496,7 @@ export default function OwnerCarDetailPage() {
                     </>
                   )}
                 </div>
-                <p className="small text-secondary mb-2">{t('owner.detail.insurance.hint')}</p>
+                {!deactivated && <p className="small text-secondary mb-2">{t('owner.detail.insurance.hint')}</p>}
                 {car.hasInsurance ? (
                   <div className="d-flex flex-wrap gap-2 mb-2">
                     <Button
@@ -504,16 +508,18 @@ export default function OwnerCarDetailPage() {
                     >
                       {t('owner.detail.insurance.viewDocument')}
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline-danger"
-                      size="sm"
-                      onClick={() => setShowRemoveInsurance(true)}
-                      disabled={busy}
-                    >
-                      {t('owner.detail.insurance.removeDocument')}
-                    </Button>
-                    {!showReplaceInsurance && (
+                    {!deactivated && (
+                      <Button
+                        type="button"
+                        variant="outline-danger"
+                        size="sm"
+                        onClick={() => setShowRemoveInsurance(true)}
+                        disabled={busy}
+                      >
+                        {t('owner.detail.insurance.removeDocument')}
+                      </Button>
+                    )}
+                    {!deactivated && !showReplaceInsurance && (
                       <Button
                         type="button"
                         variant="outline-primary"
@@ -526,7 +532,7 @@ export default function OwnerCarDetailPage() {
                     )}
                   </div>
                 ) : null}
-                {(!car.hasInsurance || showReplaceInsurance) && (
+                {!deactivated && (!car.hasInsurance || showReplaceInsurance) && (
                   <div>
                     <label className="form-label small mb-1" htmlFor="detailInsurance">
                       {car.hasInsurance
@@ -589,7 +595,7 @@ export default function OwnerCarDetailPage() {
 
         <div className="col-lg-8">
           {car.links.model ? null : <CarNoticeCard title={t('owner.availability.title')} hint={noModelHint} />}
-          {car.links.model && !modelPending ? <AvailabilityManager car={car} onChanged={refreshCar} /> : null}
+          {car.links.model && !modelPending && !deactivated ? <AvailabilityManager car={car} onChanged={refreshCar} /> : null}
 
           <CarEarningsDashboard earningsLink={car.links.earnings} />
 

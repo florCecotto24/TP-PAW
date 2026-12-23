@@ -56,13 +56,13 @@ export function useCatalogChoice(onLoadError: () => void) {
   }
 
   function checkNewBrand(raw: string): boolean {
-    const key = validatePublishNewBrandName(raw);
+    const key = validatePublishNewBrandName(raw, brands);
     setNewBrandError(fieldError(key));
     return key == null;
   }
 
   function checkNewModel(raw: string): boolean {
-    const key = validatePublishNewModelName(raw);
+    const key = validatePublishNewModelName(raw, models);
     setNewModelError(fieldError(key));
     return key == null;
   }

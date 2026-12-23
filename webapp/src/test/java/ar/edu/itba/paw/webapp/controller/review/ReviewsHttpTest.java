@@ -16,6 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -195,6 +196,22 @@ class ReviewsHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, " + OWNER, "false, " + RIDER})
+    void testAReviewLinksWhoReceivedIt(final boolean madeByRider, final String recipient) throws Exception {
+        // 1.Arrange
+        final String path = "/reviews/" + reviewId(firstReservationId, madeByRider);
+        final long recipientId =
+                jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, recipient);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(path, VndMediaType.REVIEW_V1_JSON, basic(RIDER));
+
+        // 3.Assert
+        final String link = json(response).path("links").path("recipient").asText();
+        assertTrue(link.endsWith("/api/users/" + recipientId), link);
     }
 
     @Test

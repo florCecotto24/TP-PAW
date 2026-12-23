@@ -165,6 +165,22 @@ class ImageJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
+    void testMarkVariantsCheckedWritesOnlyTheFlag() {
+        // 1. Arrange — bytes changed behind the loaded entity: an UPDATE of every column would put the old ones back
+        final long imageId = insertImage();
+        em.find(Image.class, imageId);
+        jdbcTemplate.update("UPDATE images SET byte_array = ? WHERE id = ?", new byte[] {4, 5}, imageId);
+
+        // 2. Act
+        dao.markVariantsChecked(imageId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertArrayEquals(new byte[] {4, 5}, jdbcTemplate.queryForObject(
+                "SELECT byte_array FROM images WHERE id = ?", byte[].class, imageId));
+    }
+
+    @Test
     void testMarkVariantsCheckedStoresTheFlag() {
         // 1. Arrange
         final long imageId = insertImage();

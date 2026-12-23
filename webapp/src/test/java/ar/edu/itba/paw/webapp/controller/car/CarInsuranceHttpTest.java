@@ -13,6 +13,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -42,6 +44,7 @@ class CarInsuranceHttpTest {
     private static final String PASSWORD = "secret-pass-12";
     private static final String PLATE = "INS001";
     private static final String PDF = "application/pdf";
+    private static final long INSURANCE_ID = 9401;
     private static final String POLICY = "%PDF-1.4 policy";
 
     @Autowired
@@ -116,6 +119,20 @@ class CarInsuranceHttpTest {
     }
 
     @Test
+    void testTheDocumentIsDownloadedWithTheNameTheServerGivesIt() throws Exception {
+        // 1.Arrange — the client sends a name of its own
+        api.put("/cars/" + carId() + "/insurance", PDF, POLICY.getBytes(StandardCharsets.UTF_8), null,
+                ApiHttpClient.basic(OWNER, PASSWORD), request -> request.addHeader("X-Ryden-Filename", "mine.pdf"));
+
+        // 2.Act
+        final MockHttpServletResponse response = send("GET", null, null);
+
+        // 3.Assert
+        assertTrue(response.getHeader("Content-Disposition").contains("insurance.pdf"),
+                response.getHeader("Content-Disposition"));
+    }
+
+    @Test
     void testReplacingTheDocumentAnswersNoContent() throws Exception {
         // 1.Arrange
         insertInsurance();
@@ -164,6 +181,24 @@ class CarInsuranceHttpTest {
         assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate, "stored_files"));
     }
 
+    @ParameterizedTest
+    @CsvSource({"PUT, application/pdf, %PDF-1.4 other", "DELETE, , "})
+    void testTheDocumentOfADeactivatedCarDoesNotChange(
+            final String verb, final String contentType, final String body) throws Exception {
+        // 1.Arrange
+        insertInsurance();
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = send(verb, contentType, body);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("car.invalidStatusTransition", code(response));
+        assertEquals(INSURANCE_ID, jdbcTemplate.queryForObject("SELECT insurance_file_id FROM cars", Long.class));
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "stored_files"));
+    }
+
     private MockHttpServletResponse send(final String verb, final String contentType, final String body)
             throws Exception {
         return api.send(verb, "/cars/" + carId() + "/insurance", contentType, body, null,
@@ -178,10 +213,10 @@ class CarInsuranceHttpTest {
         final byte[] bytes = POLICY.getBytes(StandardCharsets.UTF_8);
         jdbcTemplate.update(
                 "INSERT INTO stored_files (id, uploader_user_id, file_name, content_type, byte_array, size_bytes,"
-                        + " created_at) SELECT 9401, id, 'policy.pdf', ?, ?, ?, CURRENT_TIMESTAMP FROM users"
+                        + " created_at) SELECT ?, id, 'policy.pdf', ?, ?, ?, CURRENT_TIMESTAMP FROM users"
                         + " WHERE email = ?",
-                PDF, bytes, bytes.length, OWNER);
-        jdbcTemplate.update("UPDATE cars SET insurance_file_id = 9401 WHERE plate = ?", PLATE);
+                INSURANCE_ID, PDF, bytes, bytes.length, OWNER);
+        jdbcTemplate.update("UPDATE cars SET insurance_file_id = ? WHERE plate = ?", INSURANCE_ID, PLATE);
     }
 
     private long carId() {

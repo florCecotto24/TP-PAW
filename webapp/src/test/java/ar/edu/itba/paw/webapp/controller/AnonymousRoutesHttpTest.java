@@ -24,7 +24,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
@@ -379,14 +378,9 @@ class AnonymousRoutesHttpTest {
         return template.replace("{id}", id).replaceAll("\\{[^/}]+}", "1");
     }
 
-    /** The firewall of the chain rejects some of these paths by throwing instead of answering. */
     private boolean servedWithoutASession(final String path) throws Exception {
-        try {
-            final int status = api.get(path, VndMediaType.RESERVATION_V1_JSON, null).getStatus();
-            return status >= 200 && status < 300;
-        } catch (final RequestRejectedException rejected) {
-            return false;
-        }
+        final int status = api.get(path, VndMediaType.RESERVATION_V1_JSON, null).getStatus();
+        return status >= 200 && status < 300;
     }
 
     private MockHttpServletResponse postCodeRequest(final String type, final String email) throws Exception {

@@ -18,6 +18,7 @@ public final class UserDto {
     private String about;
     private String memberSince;
     private boolean deleted;
+    private boolean hasProfilePicture;
     private BigDecimal ratingAsRider;
     private BigDecimal ratingAsOwner;
     private UserLinksDto links;
@@ -36,6 +37,7 @@ public final class UserDto {
         dto.about = user.getAbout().orElse(null);
         dto.memberSince = user.getMemberSince().map(Object::toString).orElse(null);
         dto.deleted = user.isDeleted();
+        dto.hasProfilePicture = !dto.deleted && user.getProfilePictureId().isPresent();
         dto.ratingAsOwner = ratingAsOwner;
         dto.ratingAsRider = ratingAsRider;
         dto.links = UserLinks.buildPublic(user, uriInfo);
@@ -80,6 +82,14 @@ public final class UserDto {
 
     public void setDeleted(final boolean deleted) {
         this.deleted = deleted;
+    }
+
+    public boolean getHasProfilePicture() {
+        return hasProfilePicture;
+    }
+
+    public void setHasProfilePicture(final boolean hasProfilePicture) {
+        this.hasProfilePicture = hasProfilePicture;
     }
 
     public BigDecimal getRatingAsRider() {

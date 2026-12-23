@@ -10,7 +10,7 @@ public final class ChatAttachmentContentTypes {
 
     // Explicit raster allowlist: scriptable image/svg+xml is rejected (inline stored-XSS vector).
     private static final Set<String> IMAGES =
-            Set.of("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp");
+            Set.of("image/jpeg", "image/png", "image/gif", "image/webp");
     private static final Set<String> DOCUMENTS = Set.of(
             ContentTypes.PDF,
             "application/msword",
@@ -23,7 +23,7 @@ public final class ChatAttachmentContentTypes {
             "application/zip",
             "application/x-zip-compressed");
     private static final Set<String> EXTENSIONS = Set.of(
-            "jpg", "jpeg", "png", "gif", "webp", "bmp",
+            "jpg", "jpeg", "png", "gif", "webp",
             "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "zip");
 
     private ChatAttachmentContentTypes() {

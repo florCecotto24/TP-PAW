@@ -57,7 +57,15 @@ describe('validateChatFile', () => {
 describe('isAllowedChatFile', () => {
   it.each<{ name: string; type: string; expected: boolean }>([
     { name: 'contract.PDF', type: '', expected: true },
-    { name: 'scan', type: 'image/heic', expected: true },
+    { name: 'photo', type: 'image/webp', expected: true },
+    { name: 'photo.webp', type: 'application/octet-stream', expected: true },
+    { name: 'report.docx', type: '', expected: true },
+    { name: 'prices.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', expected: true },
+    { name: 'scan.heic', type: 'image/heic', expected: false },
+    { name: 'logo.svg', type: 'image/svg+xml', expected: false },
+    { name: 'photo.bmp', type: 'image/bmp', expected: false },
+    { name: 'photo.bmp', type: '', expected: false },
+    { name: 'page.pdf', type: 'text/html', expected: false },
     { name: 'clip', type: 'video/quicktime', expected: true },
     { name: 'notes', type: 'text/html', expected: false },
     { name: 'script.sh', type: 'application/x-sh', expected: false },

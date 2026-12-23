@@ -24,9 +24,13 @@ vi.mock('./components/ChooseModelCard', () => ({
     </button>
   ),
 }));
+vi.mock('../../components/ryden', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/ryden')>()),
+  AuthenticatedCoverMedia: ({ src }: { src: string }) => <div data-testid="cover">{src}</div>,
+}));
 vi.mock('./GalleryManager', () => ({
-  default: ({ onPhotoAdded }: { onPhotoAdded: () => void }) => (
-    <button type="button" onClick={onPhotoAdded}>Subir foto</button>
+  default: ({ onChanged }: { onChanged: () => void }) => (
+    <button type="button" onClick={onChanged}>Cambiar fotos</button>
   ),
 }));
 
@@ -40,6 +44,8 @@ const CAR = {
   links: { self: '/cars/33', owner: '/users/20', availabilities: '/cars/33/availabilities', model: '/brands/1/models/7' },
 };
 
+const CAR_WITH_PICTURES = { ...CAR, links: { ...CAR.links, pictures: '/cars/33/pictures' } };
+
 const CAR_WITHOUT_MODEL = {
   ...CAR,
   brandName: null,
@@ -47,6 +53,8 @@ const CAR_WITHOUT_MODEL = {
   type: null,
   links: { ...CAR.links, model: undefined },
 };
+
+const coverShown = () => screen.queryByTestId('cover')?.textContent ?? null;
 
 function renderDetail(query = '', state?: unknown) {
   const router = createMemoryRouter(
@@ -166,6 +174,38 @@ describe('OwnerCarDetailPage', () => {
   });
 
   it.each([
+    ['active', '', true],
+    ['deactivated', '', false],
+    ['deactivated', '&edit=attributes', false],
+  ])('testOnlyACarInUseCanBeChanged_%s%s', async (status, query, offered) => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ ...CAR, status, hasInsurance: true }), { status: 200 }));
+
+    // 2.Act
+    renderDetail(query);
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Ver documento' })).toBeInTheDocument();
+    for (const name of ['Editar', 'Reemplazar seguro', 'Eliminar seguro', 'Guardar período']) {
+      expect(screen.queryAllByRole('button', { name })).toHaveLength(offered ? 1 : 0);
+    }
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+  });
+
+  it('testADeactivatedCarWithoutInsuranceDoesNotAskForIt', async () => {
+    // 1.Arrange
+    stubCarWithStatus('deactivated');
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.detail.insurance.missing'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(i18n.t('owner.detail.insurance.upload'))).not.toBeInTheDocument();
+  });
+
+  it.each([
     ['without photos', {}, true],
     ['with a photo', { cover: '/cars/33/pictures/1' }, false],
   ])('testACarThatLacksSomethingSaysIfItIsThePhoto_%s', async (_case, cover, shown) => {
@@ -201,14 +241,39 @@ describe('OwnerCarDetailPage', () => {
     // 1.Arrange
     stubCarWithStatus('lack_doc');
     renderDetail();
-    const upload = await screen.findByRole('button', { name: 'Subir foto' });
+    const change = await screen.findByRole('button', { name: 'Cambiar fotos' });
     stubCarWithStatus('active');
 
     // 2.Act
-    fireEvent.click(upload);
+    fireEvent.click(change);
 
     // 3.Assert
     expect(await screen.findByText(i18n.t('owner.enums.status.active'))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the first photo is removed', ['/cars/33/pictures/1', '/cars/33/pictures/2'], ['/cars/33/pictures/2']],
+    ['the first photo is added', [], ['/cars/33/pictures/1']],
+    ['the only photo is removed', ['/cars/33/pictures/1'], []],
+  ])('testTheHeaderShowsTheCoverOfTheGalleryWhen_%s', async (_case, before, after) => {
+    // 1.Arrange
+    let gallery = before;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (!url.includes('/pictures')) return new Response(JSON.stringify(CAR_WITH_PICTURES), { status: 200 });
+      return gallery.length === 0
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify(gallery.map((self) => ({ kind: 'image', links: { self } }))), { status: 200 });
+    });
+    renderDetail();
+    const change = await screen.findByRole('button', { name: 'Cambiar fotos' });
+    await waitFor(() => expect(coverShown()).toBe(before[0] ?? null));
+    gallery = after;
+
+    // 2.Act
+    fireEvent.click(change);
+
+    // 3.Assert
+    await waitFor(() => expect(coverShown()).toBe(after[0] ?? null));
   });
 
   it('testOfferingDaysShowsTheNewStatusAndKeepsWhatIsBeingTyped', async () => {
@@ -239,7 +304,7 @@ describe('OwnerCarDetailPage', () => {
     renderDetail();
 
     // 3.Assert
-    await screen.findByRole('button', { name: 'Editar' });
+    await screen.findByText(i18n.t(`owner.enums.status.${car.status}`));
     expect(screen.queryAllByRole('button', { name: 'Elegir modelo' })).toHaveLength(offered ? 1 : 0);
   });
 

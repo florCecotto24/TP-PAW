@@ -299,6 +299,35 @@ class CarPictureHttpTest {
     }
 
     @Test
+    void testAPhotoIsNotAddedToADeactivatedCar() throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = postPhoto();
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("car.invalidStatusTransition",
+                JSON.readTree(response.getContentAsByteArray()).path("code").asText());
+        assertEquals(2, picturesOf(PLATE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {PHOTO, VIDEO})
+    void testNothingIsRemovedFromTheGalleryOfADeactivatedCar(final long pictureId) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated' WHERE plate = ?", PLATE);
+
+        // 2.Act
+        final MockHttpServletResponse response = deleteAsOwner(pictureId);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals(2, picturesOf(PLATE));
+    }
+
+    @Test
     void testTheFirstPhotoOfACarThatOnlyLackedItPutsItOnTheMarket() throws Exception {
         // 1.Arrange - the car keeps its video, which is not a photo
         completeAllButPhotos();

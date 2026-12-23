@@ -235,8 +235,8 @@ class UploadLimitsHttpTest {
         final String body = "{}";
 
         // 2.Act
-        final MockHttpServletResponse response = api.post(
-                "/cars",
+        final MockHttpServletResponse response = api.patch(
+                "/cars/" + jdbcTemplate.queryForObject("SELECT id FROM cars", Long.class),
                 VndMediaType.CAR_V1_JSON,
                 body,
                 VndMediaType.CAR_PRIVATE_V1_JSON,

@@ -1,31 +1,40 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PageLinks, UserDto } from '../../../api/types';
 import i18n from '../../../i18n';
 import { useSessionStore } from '../../../session/sessionStore';
 import MyReservationsPage from './MyReservationsPage';
 
-vi.mock('../hooks/useOwnerReservationsPage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../hooks/useOwnerReservationsPage')>()),
-  useOwnerReservationsPage: () => ({
-    isLoading: false,
-    isFetching: false,
-    isError: false,
-    data: { items: [], total: 0 },
-  }),
+/** With `pastTheEnd` the hooks are the real ones, and the API answers every page with a 204 that has these links. */
+const api = vi.hoisted(() => ({ pastTheEnd: null as PageLinks | null }));
+
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  listReservations: async () => ({ data: undefined, status: 204, page: api.pastTheEnd, headers: new Headers() }),
 }));
 
-vi.mock('../hooks/useRiderReservationsPage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../hooks/useRiderReservationsPage')>()),
-  useRiderReservationsPage: () => ({
-    isLoading: false,
-    isFetching: false,
-    isError: false,
-    data: { items: [{ links: { self: '/reservations/1' } }], total: 1 },
-  }),
-}));
+vi.mock('../hooks/useOwnerReservationsPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useOwnerReservationsPage')>();
+  return {
+    ...actual,
+    useOwnerReservationsPage: (...args: Parameters<typeof actual.useOwnerReservationsPage>) => (api.pastTheEnd
+      ? actual.useOwnerReservationsPage(...args)
+      : { isLoading: false, isFetching: false, isError: false, data: { items: [], total: 0, totalPages: 1 } }),
+  };
+});
+
+vi.mock('../hooks/useRiderReservationsPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useRiderReservationsPage')>();
+  return {
+    ...actual,
+    useRiderReservationsPage: (...args: Parameters<typeof actual.useRiderReservationsPage>) => (api.pastTheEnd
+      ? actual.useRiderReservationsPage(...args)
+      : { isLoading: false, isFetching: false, isError: false, data: { items: [{ links: { self: '/reservations/1' } }], total: 1, totalPages: 1 } }),
+  };
+});
 
 vi.mock('../components/ReservationListCard', () => ({ default: () => <div>reservation</div> }));
 
@@ -96,7 +105,8 @@ describe('MyReservationsPage', () => {
 
   afterEach(() => {
     cleanup();
-    useSessionStore.setState({ currentUserUri: null });
+    api.pastTheEnd = null;
+    useSessionStore.setState({ currentUserUri: null, currentUser: null });
   });
 
   it('testEmptyReservationsShowsEmptyState', () => {
@@ -106,6 +116,25 @@ describe('MyReservationsPage', () => {
     // 3.Assert
     expect(screen.getByRole('heading', { name: i18n.t('res.list.ownerCarEmpty.title') })).toBeInTheDocument();
     expect(screen.getByText(i18n.t('res.list.ownerCarEmpty.description'))).toBeInTheDocument();
+  });
+
+  it.each<[string, 'owner' | undefined, PageLinks, string, string]>([
+    ['rider', undefined, { last: '/reservations?page=2&pageSize=6' }, '/my-reservations?q=fiat&riderPage=9', '?q=fiat&riderPage=1'],
+    ['rider without reservations', undefined, {}, '/my-reservations?q=fiat&riderPage=9', '?q=fiat'],
+    ['owner', 'owner', { last: '/reservations?page=2&pageSize=6' }, '/my-cars/reservations?ownerQ=fiat&page=9', '?ownerQ=fiat&page=1'],
+    ['owner without reservations', 'owner', {}, '/my-cars/reservations?ownerQ=fiat&page=9', '?ownerQ=fiat'],
+  ])('testAPagePastTheEndGoesToTheLastOne %s', async (_case, scope, links, entry, url) => {
+    // 1.Arrange — past the end the API answers 204, without a total
+    api.pastTheEnd = links;
+    useSessionStore.setState({
+      currentUser: { links: { self: '/users/5', reservations: '/reservations', 'owned-reservations': '/reservations' } } as UserDto,
+    });
+
+    // 2.Act
+    renderList(entry, scope);
+
+    // 3.Assert
+    await waitFor(() => expect(currentUrl()).toBe(url), { timeout: 3000 });
   });
 
   it('testTickingAStatusIsOneHistoryEntry', () => {

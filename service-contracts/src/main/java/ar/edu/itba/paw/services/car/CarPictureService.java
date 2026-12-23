@@ -7,6 +7,7 @@ import java.util.Optional;
 import ar.edu.itba.paw.exception.car.CarLastPictureException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
 import ar.edu.itba.paw.exception.car.CarPictureNotFoundException;
+import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.models.domain.car.CarPicture;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.car.CarPictureSummary;
@@ -52,6 +53,7 @@ public interface CarPictureService {
      * @throws CarNotFoundException if there is no such car
      * @throws CarPictureNotFoundException if that gallery has no such picture
      * @throws CarLastPictureException if it is the only photo of an active car
+     * @throws CarStatusTransitionConflictException if the car is deactivated
      */
     void deleteCarPictureForCar(final long carId, final long pictureId);
 }

@@ -3,10 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { addPicture, deletePicture, fetchPictures } from './api';
 import { AuthenticatedImg, AuthenticatedVideo, FileInputField, ConfirmModal } from '../../components/ryden';
 import { useApiErrorMessage } from './hooks';
+import { GALLERY_ACCEPT } from './publishCarValidation';
 import type { CarDto, PictureDto } from './types';
 
-/** `onPhotoAdded` runs after each upload, also a partial one: the first photo can change the status of the car. */
-export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onPhotoAdded?: () => void }) {
+/**
+ * `onChanged` runs after each upload, also a partial one, and after each removal: the cover of the car can be another
+ * one, and the first photo can change its status. The gallery of a deactivated car is only shown.
+ */
+export default function GalleryManager({ car, onChanged }: { car: CarDto; onChanged: () => void }) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
 
@@ -35,7 +39,7 @@ export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onP
     } catch (err) {
       setError(errorMessage(err, 'owner.gallery.errors.uploadFailed'));
     } finally {
-      onPhotoAdded?.();
+      onChanged();
       setTick((n) => n + 1);
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -50,6 +54,7 @@ export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onP
     setBusy(true);
     try {
       await deletePicture(target);
+      onChanged();
       setTick((n) => n + 1);
     } catch (err) {
       setError(errorMessage(err, 'owner.gallery.errors.deleteFailed'));
@@ -58,6 +63,7 @@ export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onP
     }
   }
 
+  const editable = car.status !== 'deactivated';
   const photos = pictures.filter((p) => p.kind === 'image');
   const lastPhoto = car.status === 'active' && photos.length === 1 ? photos[0] : null;
 
@@ -106,16 +112,18 @@ export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onP
                       </span>
                     </div>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger position-absolute top-0 end-0 m-1"
-                    onClick={() => setPendingDelete(p)}
-                    disabled={busy || p === lastPhoto}
-                    aria-label={t('owner.gallery.delete')}
-                    aria-describedby={p === lastPhoto ? 'galleryLastPhotoReason' : undefined}
-                  >
-                    <i className="bi bi-trash" aria-hidden="true" />
-                  </button>
+                  {editable && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger position-absolute top-0 end-0 m-1"
+                      onClick={() => setPendingDelete(p)}
+                      disabled={busy || p === lastPhoto}
+                      aria-label={t('owner.gallery.delete')}
+                      aria-describedby={p === lastPhoto ? 'galleryLastPhotoReason' : undefined}
+                    >
+                      <i className="bi bi-trash" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -125,15 +133,19 @@ export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onP
           <p className="small text-secondary mb-3" id="galleryLastPhotoReason">{t('owner.gallery.lastPhoto')}</p>
         )}
 
-        <label className="form-label d-block" htmlFor="galleryAdd">{t('owner.gallery.add')}</label>
-        <FileInputField
-          id="galleryAdd"
-          inputRef={inputRef}
-          accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-          multiple
-          disabled={busy}
-          onFiles={(files) => void onAdd(files)}
-        />
+        {editable && (
+          <>
+            <label className="form-label d-block" htmlFor="galleryAdd">{t('owner.gallery.add')}</label>
+            <FileInputField
+              id="galleryAdd"
+              inputRef={inputRef}
+              accept={GALLERY_ACCEPT}
+              multiple
+              disabled={busy}
+              onFiles={(files) => void onAdd(files)}
+            />
+          </>
+        )}
       </div>
 
       <ConfirmModal

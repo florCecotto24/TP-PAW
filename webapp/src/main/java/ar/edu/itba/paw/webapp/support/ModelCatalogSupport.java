@@ -135,7 +135,7 @@ public final class ModelCatalogSupport {
             carResourceAccess.requireViewableCar(excludeCarId, viewer);
         }
         return carMarketInsightService.getPriceMarketInsightForModel(modelId, excludeCarId)
-                .map(insight -> Response.ok(PriceMarketInsightDto.from(insight, uriInfo)).build())
+                .map(insight -> Response.ok(PriceMarketInsightDto.from(insight, brandId, modelId, uriInfo)).build())
                 .orElseGet(() -> Response.noContent().build());
     }
 }

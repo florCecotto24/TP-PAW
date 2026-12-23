@@ -8,6 +8,7 @@ public final class ReviewLinksDto extends ResourceLinksDto {
     private String author;
     private String car;
     private String image;
+    private String recipient;
     private String reservation;
 
     /** Links with only {@code self}; add the related resources with the {@code with*} methods. */
@@ -48,6 +49,17 @@ public final class ReviewLinksDto extends ResourceLinksDto {
     @JsonProperty("image")
     public String getImage() {
         return image;
+    }
+
+    /** Sets {@code recipient}; a {@code null} URI leaves the relation out. */
+    public ReviewLinksDto withRecipient(final String uri) {
+        this.recipient = uri;
+        return this;
+    }
+
+    @JsonProperty("recipient")
+    public String getRecipient() {
+        return recipient;
     }
 
     /** Sets {@code reservation}; a {@code null} URI leaves the relation out. */

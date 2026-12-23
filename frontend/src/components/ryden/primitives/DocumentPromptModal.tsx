@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { IMAGE_ACCEPT } from '../../../api/imageContentTypes';
 import FileInputField from '../forms/FileInputField';
 import Modal, { type ModalSize, type ModalVariant } from './Modal';
 
@@ -111,7 +112,7 @@ export default function DocumentPromptModal({
               </label>
               <FileInputField
                 id={licenseInputId}
-                accept="image/*,application/pdf"
+                accept={`${IMAGE_ACCEPT},application/pdf`}
                 fileNames={licenseName ? [licenseName] : []}
                 onFiles={(files) => {
                   setLicenseName(files[0]?.name ?? null);
@@ -142,7 +143,7 @@ export default function DocumentPromptModal({
               </label>
               <FileInputField
                 id={identityInputId}
-                accept="image/*,application/pdf"
+                accept={`${IMAGE_ACCEPT},application/pdf`}
                 fileNames={identityName ? [identityName] : []}
                 onFiles={(files) => {
                   setIdentityName(files[0]?.name ?? null);

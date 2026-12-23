@@ -548,7 +548,7 @@ describe('openapi.yaml contract (frontend)', () => {
   it('testUserContactDtoShapeMatchesOpenApi', () => {
     // 1.Arrange
     const spec = schemaProperties(yaml, 'UserContactDto');
-    const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'cbu', 'deleted', 'links'];
+    const frontendShape = ['forename', 'surname', 'email', 'phoneNumber', 'cbu', 'deleted', 'hasProfilePicture', 'links'];
 
     // 2.Act
     frontendShape.sort();

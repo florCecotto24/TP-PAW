@@ -216,6 +216,9 @@ public final class MessageKeys {
     /** The request body is not valid JSON or its values do not fit the expected types. */
     public static final String ERROR_MALFORMED_JSON = "error.malformedJson";
 
+    /** The path or the verb of the request is one the security firewall never lets through (400). */
+    public static final String ERROR_REQUEST_REJECTED = "error.requestRejected";
+
     /** The request body, or a part of it, is over the limit of its endpoint. */
     public static final String ERROR_PAYLOAD_TOO_LARGE = "error.payloadTooLarge";
 }

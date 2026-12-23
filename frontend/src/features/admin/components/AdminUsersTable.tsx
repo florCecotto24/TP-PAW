@@ -172,7 +172,7 @@ export default function AdminUsersTable({
                           {t('admin.users.actions.block')}
                         </button>
                       ) : null}
-                      {user.blocked ? (
+                      {user.blocked && !isMe ? (
                         <button
                           type="button"
                           className="btn btn-outline-success btn-sm"

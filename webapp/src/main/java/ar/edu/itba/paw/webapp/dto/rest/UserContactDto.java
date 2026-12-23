@@ -17,6 +17,7 @@ public final class UserContactDto {
     private String phoneNumber;
     private String cbu;
     private boolean deleted;
+    private boolean hasProfilePicture;
     private UserLinksDto links;
 
     public UserContactDto() {
@@ -27,6 +28,7 @@ public final class UserContactDto {
         dto.forename = user.getForename();
         dto.surname = user.getSurname();
         dto.deleted = user.isDeleted();
+        dto.hasProfilePicture = !dto.deleted && user.getProfilePictureId().isPresent();
         // The stored address of a deleted account is a reserved placeholder, never a way to reach it.
         dto.email = dto.deleted ? null : user.getEmail();
         dto.phoneNumber = dto.deleted ? null : user.getPhoneNumber().orElse(null);
@@ -81,6 +83,14 @@ public final class UserContactDto {
 
     public void setDeleted(final boolean deleted) {
         this.deleted = deleted;
+    }
+
+    public boolean getHasProfilePicture() {
+        return hasProfilePicture;
+    }
+
+    public void setHasProfilePicture(final boolean hasProfilePicture) {
+        this.hasProfilePicture = hasProfilePicture;
     }
 
     public UserLinksDto getLinks() {

@@ -29,7 +29,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
-import ar.edu.itba.paw.webapp.form.car.CarCreateForm;
 import ar.edu.itba.paw.webapp.form.car.CarListQueryForm;
 import ar.edu.itba.paw.webapp.form.car.CarPatchForm;
 import ar.edu.itba.paw.webapp.support.CarItemSupport;
@@ -88,22 +87,16 @@ public class CarController {
         return carListSupport.listCars(query, currentUserResolver.currentPrincipalOrNull(), request, uriInfo);
     }
 
-    @POST
-    @Consumes(VndMediaType.CAR_V1_JSON)
-    @Produces(VndMediaType.CAR_PRIVATE_V1_JSON)
-    public Response publishCarJson(@NotNull @Valid final CarCreateForm form) throws IOException {
-        return carPublishSupport.publishJson(currentUserResolver.requireUserId(), form, uriInfo);
-    }
-
+    // Only multipart: a car is published with a photo at least.
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @MultipartUpload(MultipartUpload.Kind.CAR_PUBLISH)
     @Produces(VndMediaType.CAR_PRIVATE_V1_JSON)
-    public Response publishCarMultipart(
+    public Response publishCar(
             @FormDataParam("car") final InputStream carPart,
             @FormDataParam("pictures") final List<FormDataBodyPart> pictureParts,
             @FormDataParam("insurance") final FormDataBodyPart insurancePart) throws IOException {
-        return carPublishSupport.publishMultipart(
+        return carPublishSupport.publish(
                 currentUserResolver.requireUserId(), carPart, pictureParts, insurancePart, uriInfo);
     }
 

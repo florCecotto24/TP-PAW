@@ -144,8 +144,8 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
     @Override
     public List<ReservationMessage> findPendingEmailNotificationAfter(final Long afterId, final int limit) {
         final long minExclusive = afterId == null ? 0L : afterId;
-        // No JOIN FETCH of attachment: StoredFile.data is effectively eager without bytecode
-        // enhancement; digest only needs reservation/sender (+ optional filename via FK id).
+        // No JOIN FETCH of attachment: it would load the bytes of every file; digest only needs
+        // reservation/sender (+ optional filename via FK id).
         final List<Number> idRows = NativeRows.numbers(em.createNativeQuery(
                         "SELECT m.id FROM reservation_messages m "
                                 + "WHERE m.email_notified = FALSE AND m.seen = FALSE AND m.id > :afterId "

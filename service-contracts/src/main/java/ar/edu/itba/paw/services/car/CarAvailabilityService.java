@@ -80,6 +80,7 @@ public interface CarAvailabilityService {
      * {@link CarAvailability.Kind#WITHDRAWN} row covers it.
      *
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException when it is not a current period of
      *         {@code carId}
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
@@ -94,6 +95,7 @@ public interface CarAvailabilityService {
      *
      * @return the created row
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when the dates are out of order
      *         or the range ends before today or after the last day an owner may publish
      * @throws ar.edu.itba.paw.exception.reservation.ReservationConflictException when an active reservation
@@ -178,6 +180,7 @@ public interface CarAvailabilityService {
      * offered row would decide again.</p>
      *
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
      * @throws ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException         when it is not a
      *         current period of {@code carId}
      * @throws ar.edu.itba.paw.exception.car.CarValidationException                   when any other gate fails

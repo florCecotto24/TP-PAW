@@ -40,7 +40,7 @@ export interface UserDto {
   identityValidated?: boolean;
   licenseUploaded?: boolean;
   identityUploaded?: boolean;
-  /** Present only on {@code user.private.v1} — bytes exist; links.profilePicture is always announced. */
+  /** Whether there is a photo; links.profilePicture is announced without one too. */
   hasProfilePicture?: boolean;
   blocked?: boolean;
   role?: UserRole;

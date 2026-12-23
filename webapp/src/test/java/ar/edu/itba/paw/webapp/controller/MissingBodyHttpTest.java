@@ -105,7 +105,6 @@ class MissingBodyHttpTest {
                 Arguments.of("PATCH", "/users/{user}", VndMediaType.USER_PRIVATE_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON),
                 Arguments.of("POST", "/users/{user}/favorites",
                         VndMediaType.FAVORITE_V1_JSON, VndMediaType.FAVORITE_V1_JSON),
-                Arguments.of("POST", "/cars", VndMediaType.CAR_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON),
                 Arguments.of("PATCH", "/cars/{car}", VndMediaType.CAR_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON),
                 Arguments.of("POST", "/cars/{car}/availabilities",
                         VndMediaType.AVAILABILITY_V1_JSON, VndMediaType.AVAILABILITY_PRIVATE_V1_JSON),

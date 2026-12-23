@@ -132,10 +132,7 @@ export function userReviewsLink(user: UserDto): string | null {
 }
 
 /** A page of the reviews the user received. */
-export async function getUserReviews(
-  reviewsLink: string,
-): Promise<{ data: ReviewDto[]; total: number }> {
+export async function getUserReviews(reviewsLink: string) {
   const res = await sessionClient.follow<ReviewDto[]>(reviewsLink, { accept: MediaTypes.reviewList });
-  const data = res.data ?? [];
-  return { data, total: res.page.total ?? data.length };
+  return { data: res.data ?? [], page: res.page, status: res.status };
 }

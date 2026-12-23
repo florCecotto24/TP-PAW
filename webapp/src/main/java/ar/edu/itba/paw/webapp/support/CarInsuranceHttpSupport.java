@@ -55,7 +55,8 @@ public final class CarInsuranceHttpSupport {
                 ? httpHeaders.getMediaType().toString()
                 : MediaType.APPLICATION_OCTET_STREAM;
         final boolean created = carService.uploadValidatedCarInsuranceDocument(
-                viewer.getUserId(), carId, resolveUploadFileName(httpHeaders, contentType), contentType, bytes);
+                viewer.getUserId(), carId, BinaryContentResponses.fallbackFileName("insurance", contentType),
+                contentType, bytes);
         return BinaryContentResponses.stored(created, RestUriUtils.carInsuranceUri(uriInfo, carId));
     }
 
@@ -69,13 +70,5 @@ public final class CarInsuranceHttpSupport {
                 ? BinaryContentResponses.fallbackFileName("insurance", content.getContentType())
                 : content.getFileName();
         return CacheableBinaryResponses.sensitive(content, name);
-    }
-
-    private static String resolveUploadFileName(final HttpHeaders httpHeaders, final String contentType) {
-        final String custom = httpHeaders.getHeaderString("X-Ryden-Filename");
-        if (custom != null && !custom.isBlank()) {
-            return custom.trim();
-        }
-        return BinaryContentResponses.fallbackFileName("insurance", contentType);
     }
 }

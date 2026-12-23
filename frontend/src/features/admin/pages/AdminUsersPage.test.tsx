@@ -156,6 +156,31 @@ describe('AdminUsersPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Se desbloqueó a Lucía Pérez.');
   });
 
+  it('testABlockedAdminIsNotOfferedToUnblockThemselves', () => {
+    // 1.Arrange
+    storedUser = { ...LUCIA, role: 'admin', blocked: true };
+    useSessionStore.setState({ status: 'authenticated', currentUser: storedUser });
+
+    // 2.Act
+    renderPage();
+
+    // 3.Assert
+    expect(screen.getByText('Vos')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desbloquear' })).not.toBeInTheDocument();
+  });
+
+  it('testAnotherBlockedAdminIsOfferedUnblock', () => {
+    // 1.Arrange
+    storedUser = { ...LUCIA, role: 'admin', blocked: true };
+    useSessionStore.setState({ status: 'authenticated', currentUser: { ...LUCIA, links: { self: '/users/8' } } as UserDto });
+
+    // 2.Act
+    renderPage();
+
+    // 3.Assert
+    expect(screen.getByRole('button', { name: 'Desbloquear' })).toBeInTheDocument();
+  });
+
   it('testPromoteAsksForConfirmation', () => {
     // 1.Arrange
     renderPage();

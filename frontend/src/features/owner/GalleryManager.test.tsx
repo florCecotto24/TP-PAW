@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../i18n';
@@ -10,7 +10,13 @@ import type { CarDto, PictureDto } from './types';
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   addPicture: vi.fn(),
+  deletePicture: vi.fn(),
   fetchPictures: vi.fn(),
+}));
+
+vi.mock('../../components/ryden', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/ryden')>()),
+  AuthenticatedVideo: () => <div data-testid="video" />,
 }));
 
 const REASON = 'Un auto activo necesita al menos una foto: para quitar esta, subí otra o pausá el auto.';
@@ -29,10 +35,14 @@ function ok(kinds: string[]) {
   };
 }
 
-async function renderGallery(status: string, kinds: string[]) {
+function mountGallery(status: string, kinds: string[], onChanged = () => {}) {
   const car = { status, links: { self: '/cars/7', pictures: '/cars/7/pictures' } } as unknown as CarDto;
   vi.mocked(api.fetchPictures).mockResolvedValue(ok(kinds));
-  render(<GalleryManager car={car} />);
+  render(<GalleryManager car={car} onChanged={onChanged} />);
+}
+
+async function renderGallery(status: string, kinds: string[], onChanged?: () => void) {
+  mountGallery(status, kinds, onChanged);
   return screen.findAllByRole('button', { name: 'Quitar' });
 }
 
@@ -72,6 +82,34 @@ describe('GalleryManager', () => {
     // 3.Assert
     expect(removePhoto).toBeEnabled();
     expect(screen.queryByText(REASON)).not.toBeInTheDocument();
+  });
+
+  it('testTheGalleryOfADeactivatedCarIsOnlyShown', async () => {
+    // 1.Arrange / 2.Act
+    mountGallery('deactivated', ['video']);
+
+    // 3.Assert
+    expect(await screen.findByTestId('video')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Agregar fotos / videos')).not.toBeInTheDocument();
+  });
+
+  it('testRemovingAPhotoTellsThePageAfterItIsGone', async () => {
+    // 1.Arrange
+    const kinds = ['image', 'image'];
+    let photosWhenTold: number | null = null;
+    const [removePhoto] = await renderGallery('active', kinds, () => { photosWhenTold = kinds.length; });
+    vi.mocked(api.deletePicture).mockImplementation(async () => {
+      kinds.pop();
+      return ok([]);
+    });
+
+    // 2.Act
+    fireEvent.click(removePhoto);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Quitar' }));
+
+    // 3.Assert
+    await waitFor(() => expect(photosWhenTold).toBe(1));
   });
 
   it('testTheFilesAddedBeforeTheGalleryFillsUpAreShownWithTheError', async () => {

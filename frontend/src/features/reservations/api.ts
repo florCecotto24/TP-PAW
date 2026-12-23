@@ -51,7 +51,7 @@ export async function listReservations(
   q: ReservationListQuery,
   reservationsLink: string,
 ): Promise<ApiResponse<ReservationSummaryDto[]>> {
-  // Always start from a user (or owned) reservations link: never build the
+  // Always start from the reservations link of a user or of a car: never build the
   // global `/reservations` collection path with a rider or owner filter.
   if (!reservationsLink.trim()) {
     throw new Error('reservations.list.missingLink');
@@ -59,7 +59,7 @@ export async function listReservations(
   const res = await sessionClient.follow<ReservationSummaryDto[]>(reservationsLink, {
     accept: MediaTypes.reservationSummaryList,
     query: {
-      // The rider or owner is already in the user's link; only the other filters remain.
+      // The rider or owner (and the car, in a car's link) is already in the link; only the other filters remain.
       car: q.car,
       status: toQueryArray(q.status),
       q: q.q,
@@ -149,6 +149,7 @@ export interface UserContactView {
   cbu?: string | null;
   /** The account was deleted: no contact details, placeholder names. */
   deleted: boolean;
+  hasProfilePicture?: boolean;
   links: Record<string, string>;
 }
 

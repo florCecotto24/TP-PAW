@@ -1,10 +1,28 @@
 /** Validates the files of the chat against the limits of GET /config. */
 
 import { getClientConfig, megabytesToBytes } from '../../api/clientConfig';
+import { IMAGE_ACCEPT, IMAGE_CONTENT_TYPES } from '../../api/imageContentTypes';
 import { formatDecimal } from '../../i18n/numberFormat';
 
 const MIN_UPLOAD_TIMEOUT_MS = 120_000;
 const MS_PER_MEGABYTE = 5000;
+
+const ALLOWED_CONTENT_TYPES: readonly string[] = [
+  ...IMAGE_CONTENT_TYPES,
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain',
+  'application/zip',
+  'application/x-zip-compressed',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+];
 
 const ALLOWED_EXTENSIONS: Record<string, true> = {
   jpg: true,
@@ -12,8 +30,6 @@ const ALLOWED_EXTENSIONS: Record<string, true> = {
   png: true,
   gif: true,
   webp: true,
-  bmp: true,
-  svg: true,
   pdf: true,
   doc: true,
   docx: true,
@@ -44,23 +60,11 @@ function fileExtension(name: string): string {
   return dot >= 0 ? lower.slice(dot + 1) : '';
 }
 
+/** The rule of the server: the name only counts when the browser does not know the type. */
 export function isAllowedChatFile(file: File): boolean {
-  const ext = fileExtension(file.name);
-  if (ext && ALLOWED_EXTENSIONS[ext]) return true;
   const type = (file.type || '').toLowerCase();
-  if (type.startsWith('image/')) return true;
-  if (type === 'application/pdf') return true;
-  if (
-    type === 'application/msword'
-    || type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ) {
-    return true;
-  }
-  if (type === 'video/mp4' || type === 'video/webm' || type === 'video/quicktime') return true;
-  if (type === 'text/plain' || type === 'application/zip' || type === 'application/x-zip-compressed') {
-    return true;
-  }
-  return false;
+  if (!type || type === 'application/octet-stream') return ALLOWED_EXTENSIONS[fileExtension(file.name)] === true;
+  return ALLOWED_CONTENT_TYPES.includes(type);
 }
 
 export type ChatFileValidationError = 'invalidType' | 'tooLarge';
@@ -129,4 +133,4 @@ export function formatFileSize(bytes: number): string {
 }
 
 export const CHAT_FILE_ACCEPT =
-  'image/*,application/pdf,.doc,.docx,video/mp4,video/webm,video/quicktime,.txt,.zip,.xls,.xlsx,.ppt,.pptx';
+  `${IMAGE_ACCEPT},application/pdf,.doc,.docx,video/mp4,video/webm,video/quicktime,.txt,.zip,.xls,.xlsx,.ppt,.pptx`;

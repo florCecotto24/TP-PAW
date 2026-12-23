@@ -22,6 +22,9 @@ openapi: 3.0.3
 #     securitySchemes.
 #   - Una ruta que no existe da 404 y un verbo que la ruta no soporta, 405,
 #     con o sin sesión. Una ruta privada sin sesión da 401, exista o no el id.
+#   - Una ruta mal escrita (con `//`, `;` o `%25`) y un verbo que no es de los
+#     habituales de HTTP (por ejemplo, PROPFIND) dan 400 con `code`
+#     `error.requestRejected`.
 #   - Lo que sólo el dueño de un auto (o un admin) puede hacer con él o con sus
 #     sub-recursos da 403 a quien ve el auto y no puede hacerlo, y 404 a quien no
 #     lo ve: un auto que no está activo, o de un dueño bloqueado, sólo lo ven su
@@ -373,7 +376,8 @@ paths:
 
         - Actualizar perfil (nombre, teléfono, fecha nac., about, locale): self o admin (Bearer).
         - Cambiar o borrar el cbu: solo self; para otro usuario es 403, también si lo pide un admin.
-        - Cambiar password (logueado, solo self) → { "password": "...", "currentPassword": "..." }.
+        - Cambiar password (logueado, solo self) →
+          { "currentPassword": "...", "password": "...", "passwordConfirm": "..." }.
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP), pedido antes con
           POST /users. El OTP se consume al completar el reset.
@@ -391,8 +395,8 @@ paths:
         Con sesión, la password propia y los campos de perfil y de admin de un mismo body se
         aplican juntos o ninguno: si uno falla, no queda ningún cambio.
 
-        Reglas de negocio (un admin no se bloquea ni se desbloquea a sí mismo, ni bloquea o desbloquea a quien le dio el rol, etc.) se
-        mapean a 403 vía ExceptionMapper.
+        Las reglas de negocio entre admins (no bloquearse ni desbloquearse a sí mismo, ni bloquear o
+        desbloquear a quien le dio el rol, etc.) dan 409.
       security:
         - bearerAuth: []
         - basicAuth: []
@@ -414,8 +418,10 @@ paths:
         "409":
           description: >
             El usuario está borrado (UserDeletedException), o un admin quiso quitarse el rol a sí mismo (`admin.role.cannotDemoteSelf`) o quitárselo a quien
-            se lo dio (`admin.role.cannotDemoteGrantor`), o desbloquear a un dueño que todavía debe comprobantes
-            de reembolso vencidos (`admin.unblock.refundsOverdue`): el bloqueo se levanta solo cuando los sube.
+            se lo dio (`admin.role.cannotDemoteGrantor`), o bloquear o desbloquear su propia cuenta
+            (`admin.block.cannotBlockSelf`) o la de quien le dio el rol (`admin.block.cannotBlockGrantor`), o
+            desbloquear a un dueño que todavía debe comprobantes
+            de reembolso vencidos (`admin.unblock.refundsOverdue`): no se puede hasta que los suba.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1020,17 +1026,22 @@ paths:
       requestBody:
         required: true
         content:
-          application/vnd.paw.car.v1+json:
-            schema: { $ref: "#/components/schemas/CarCreateDto" }
           multipart/form-data:
             schema:
               type: object
+              required: [car, pictures]
               properties:
                 car: { $ref: "#/components/schemas/CarCreateDto" }
                 pictures:
                   type: array
+                  description: Fotos y videos de la galería; al menos una foto.
                   items: { type: string, format: binary }
-                insurance: { type: string, format: binary }
+                insurance:
+                  type: string
+                  format: binary
+                  description: >-
+                    Opcional: PDF o imagen (JPEG, PNG, GIF o WebP). Otro archivo da 400
+                    (`car.insurance.invalid`) y el auto no se crea.
       responses:
         "201":
           description: Auto publicado.
@@ -1052,6 +1063,7 @@ paths:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /cars/{id}:
     parameters:
@@ -1162,8 +1174,8 @@ paths:
           description: >
             Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
             DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
-            modelo (`car.activate.modelRequired`), o darle modelo a un auto que ya tiene (`car.model.alreadySet`)
-            o que está `deactivated` (`car.invalidStatusTransition`).
+            modelo (`car.activate.modelRequired`), darle modelo a un auto que ya tiene (`car.model.alreadySet`),
+            o cambiar cualquier cosa de un auto que está `deactivated` (`car.invalidStatusTransition`).
     delete:
       tags: [cars]
       summary: Dar de baja el auto (owner)
@@ -1272,8 +1284,9 @@ paths:
         "409":
           description: >-
             El auto no tiene modelo (`car.activate.modelRequired`), su modelo todavía está pendiente de validación
-            (`car.create.modelPending`; los períodos se agregan cuando el modelo se valida), hay reservas activas en esos días, o el retiro no tiene ningún día ofrecido
-            (`carAvailability.nothingToWithdraw`).
+            (`car.create.modelPending`; los períodos se agregan cuando el modelo se valida), hay reservas activas en esos días, el retiro no tiene ningún día ofrecido
+            (`carAvailability.nothingToWithdraw`), o el estado del auto no admite períodos, como `deactivated`
+            (`car.invalidStatusTransition`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1357,7 +1370,9 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: Hay reservas activas en los días que se quitan.
+          description: >-
+            Hay reservas activas en los días que se quitan, o el auto está `deactivated`
+            (`car.invalidStatusTransition`).
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
@@ -1373,7 +1388,9 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`).
+          description: >-
+            Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`), o el auto está
+            `deactivated` (`car.invalidStatusTransition`).
 
   # --- Galería del auto (sub-recurso débil) ---
   /cars/{id}/bookable-segments:
@@ -1487,6 +1504,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}/pictures/{pictureId}:
@@ -1537,7 +1559,9 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: Es la única foto de un auto activo (`car.picture.lastOfActiveCar`); un video no la reemplaza.
+          description: >-
+            Es la única foto de un auto activo (`car.picture.lastOfActiveCar`); un video no la reemplaza. O el
+            auto está `deactivated` (`car.invalidStatusTransition`): su galería ya no se cambia.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1586,6 +1610,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
@@ -1598,6 +1627,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /cars/{id}/earnings:
     parameters:
@@ -2429,8 +2463,9 @@ components:
         Tras auth válida con la contraseña el server responde con X-Access-Token, X-Refresh-Token
         y Link rel="authenticated-user"; con un código, solo el Link (sin tokens). No hay /login ni /verify.
         Demasiados intentos fallidos sobre una cuenta dan 429 con `Retry-After` en cualquier endpoint. Las
-        contraseñas equivocadas y los códigos se cuentan por separado, y un código sólo si hay uno activo. La
-        contraseña correcta de una cuenta verificada entra siempre, también pasado el límite.
+        contraseñas equivocadas y los códigos se cuentan por separado, y un código sólo si hay uno activo.
+        Pasado el límite de contraseñas no se compara ninguna, ni la correcta, hasta que venza la ventana
+        o se complete el reset.
     bearerAuth:
       type: http
       scheme: bearer
@@ -2555,7 +2590,8 @@ components:
         sigue sin `Authorization`. Un `Basic` que no autentica da `invalid_credentials`, igual
         (y con el mismo costo de BCrypt) para un email sin cuenta, una cuenta sin verificar con un
         código malo y una contraseña mala, o `password_reset_required` (cuenta sin contraseña
-        guardada). El esquema no distingue mayúsculas y un
+        guardada). El límite de intentos es por cuenta: la que lo agota da 429, y un email sin
+        cuenta sigue en 401. El esquema no distingue mayúsculas y un
         `Bearer` sin token también es `invalid_token`; el `message` va en el
         idioma de `Accept-Language`.
       headers:
@@ -2566,9 +2602,9 @@ components:
     TooManyRequests:
       description: >
         429 — Con `Basic`, la cuenta agotó sus intentos de contraseña (`code` `login_rate_limited`):
-        mientras dure la ventana no se compara ninguna, ni la correcta, y el código de reset sigue
-        entrando; o agotó los de código (`code` `otp_rate_limited`); o agotó sus
-        pedidos de código de reset (`code` `user.otp.attemptsExceeded`), hasta que venza la ventana.
+        hasta que venza la ventana o se complete el reset, cuyo código sigue entrando, no se compara
+        ninguna, ni la correcta; o agotó los de código (`code` `otp_rate_limited`), hasta que venza la ventana. Pedir
+        códigos de más no da 429: POST /users responde 204 igual.
       headers:
         Retry-After: { $ref: "#/components/headers/Retry-After" }
       content:
@@ -2776,6 +2812,10 @@ components:
         bookable-segments: { type: string, format: uri }
         insurance: { type: string, format: uri }
         earnings: { type: string, format: uri }
+        reservations:
+          type: string
+          format: uri
+          description: "Sus reservas: `GET /reservations?owner=<URN>&car=<URN>` (sólo el dueño o un admin)."
         reviews: { type: string, format: uri }
         similar: { type: string, format: uri }
         cover: { type: string, format: uri }
@@ -2905,7 +2945,29 @@ components:
         author: { type: string, format: uri }
         car: { type: string, format: uri }
         image: { type: string, format: uri }
+        recipient: { type: string, format: uri }
         reservation: { type: string, format: uri }
+      required: [self]
+
+    NeighborhoodLinks:
+      type: object
+      description: Links of a neighborhood.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        cars:
+          type: string
+          format: uri
+          description: "Los autos que se entregan ahí: `GET /cars?neighborhood=<URN>`."
+      required: [self]
+
+    PriceMarketInsightLinks:
+      type: object
+      description: Links of the day-price statistics of a model.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        model: { type: string, format: uri }
       required: [self]
 
     PictureLinks:
@@ -3106,12 +3168,13 @@ components:
           description: >
             True si la cuenta fue borrada. forename y surname quedan con valores de reemplazo
             (el cliente muestra un texto traducido); los links son sólo self, cars y reviews.
+        hasProfilePicture: { type: boolean, readOnly: true, description: "True si tiene foto: sin ella, el link existe y su GET da 404." }
         ratingAsRider: { type: number, nullable: true }
         ratingAsOwner: { type: number, nullable: true }
         links:
           allOf:
             - $ref: "#/components/schemas/UserLinks"
-          description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews. Si deleted=true, sólo self, cars y reviews.
+          description: self, profilePicture (siempre; si hay foto lo dice hasProfilePicture), cars, reviews. Si deleted=true, sólo self, cars y reviews.
 
     UserContactDto:
       type: object
@@ -3126,10 +3189,11 @@ components:
         phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la cuenta fue borrada. }
         cbu: { type: string, nullable: true, description: "CBU para transferir el pago (rider a dueño) o el reembolso (dueño a rider). Null si no lo cargó o si la cuenta fue borrada." }
         deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
+        hasProfilePicture: { type: boolean, readOnly: true, description: "True si tiene foto: sin ella, el link existe y su GET da 404." }
         links:
           allOf:
             - $ref: "#/components/schemas/UserLinks"
-          description: self y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
+          description: self y profilePicture (siempre; si hay foto lo dice hasProfilePicture). Si deleted=true, sólo self.
 
     UserPrivateDto:
       type: object
@@ -3225,7 +3289,7 @@ components:
           format: password
           writeOnly: true
           description: La nueva contraseña (con currentPassword estando logueado, o con el código de reset en Basic).
-        passwordConfirm: { type: string, format: password, writeOnly: true, description: "Requerido junto con password en reset olvidado; sin password, 400 sobre este campo." }
+        passwordConfirm: { type: string, format: password, writeOnly: true, description: "Requerido junto con password, logueado o en el reset olvidado; sin password, 400 sobre este campo." }
         currentPassword: { type: string, format: password, writeOnly: true, description: "Requerido al cambiar password estando logueado; sin password, 400 sobre este campo." }
         role: { type: string, enum: [user, admin], description: Solo admin. }
         blocked: { type: boolean, description: Solo admin. }
@@ -3279,9 +3343,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/CarLinks"
           description: >
-            self, owner, pictures, availabilities, bookable-segments, insurance, reviews, similar; cover si el
-            auto tiene foto; model, brand y price-insight si tiene modelo (un auto cuyo modelo fue rechazado no
-            tiene).
+            self, owner, pictures, availabilities, bookable-segments, insurance, earnings, reservations,
+            reviews, similar; cover si el auto tiene foto; model, brand y price-insight si tiene modelo (un auto
+            cuyo modelo fue rechazado no tiene).
 
     CarDto:
       type: object
@@ -3324,7 +3388,10 @@ components:
       type: object
       required: [plate, transmission, powertrain]
       properties:
-        plate: { type: string }
+        plate:
+          type: string
+          description: >-
+            Se guarda en mayúsculas y sin espacios: `ab 123 cd` es la misma patente que `AB123CD`.
         year: { type: integer, minimum: 1886, description: Hasta el año en curso. }
         powertrain: { $ref: "#/components/schemas/Powertrain" }
         transmission: { $ref: "#/components/schemas/Transmission" }
@@ -3581,7 +3648,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReviewLinks"
           description: >
-            self (`/reviews/{id}`), reservation, car, author, image (si hay).
+            self (`/reviews/{id}`), reservation, car, author, recipient, image (si hay).
             `author` es el hop intencional para el display name; no se
             duplican forename/surname en el body de la reseña.
 
@@ -3632,8 +3699,8 @@ components:
         sampleCount: { type: integer, format: int64 }
         links:
           allOf:
-            - $ref: "#/components/schemas/SelfLinks"
-          description: self (la URL pedida, con su `excludeCar` si lo tenía).
+            - $ref: "#/components/schemas/PriceMarketInsightLinks"
+          description: self (la URL pedida, con su `excludeCar` si lo tenía), model.
 
     ModelCreateDto:
       type: object
@@ -3649,8 +3716,8 @@ components:
         name: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/SelfLinks"
-          description: self.
+            - $ref: "#/components/schemas/NeighborhoodLinks"
+          description: self, cars.
 
     # ----- ERRORS -----
     ErrorDto:

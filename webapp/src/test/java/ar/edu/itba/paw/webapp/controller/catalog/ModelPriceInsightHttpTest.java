@@ -120,6 +120,19 @@ class ModelPriceInsightHttpTest {
     }
 
     @Test
+    void testTheStatisticsLinkTheirModel() throws Exception {
+        // 1.Arrange
+        final String link = priceInsightLink("/cars/" + carId("COM050"), VndMediaType.CAR_SUMMARY_V1_JSON);
+
+        // 2.Act
+        final MockHttpServletResponse response = follow(link);
+
+        // 3.Assert
+        assertEquals(API + modelsPath() + modelId(COMMON),
+                JSON.readTree(response.getContentAsString()).path("links").path("model").asText());
+    }
+
+    @Test
     void testAModelWithASingleCarHasNoStatistics() throws Exception {
         // 1.Arrange — one car of the model
 

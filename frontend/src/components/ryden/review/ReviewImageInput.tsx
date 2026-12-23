@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { IMAGE_ACCEPT } from '../../../api/imageContentTypes';
+
 export interface ReviewImageInputProps {
   id?: string;
   value: File | null;
@@ -36,7 +38,7 @@ export default function ReviewImageInput({ id, value, onChange }: ReviewImageInp
         ref={inputRef}
         id={inputId}
         type="file"
-        accept="image/*"
+        accept={IMAGE_ACCEPT}
         className="visually-hidden"
         onChange={(e) => onChange(e.target.files?.[0] ?? null)}
       />

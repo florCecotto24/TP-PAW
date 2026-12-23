@@ -6,10 +6,11 @@ import ar.edu.itba.paw.models.domain.user.User;
 public interface PasswordLoginService {
 
     /**
-     * Whether {@code rawPassword} is the password of {@code user}, who must have one. The right one always
-     * matches and clears the count, so a stranger cannot lock the owner out; only a wrong one counts.
+     * Whether {@code rawPassword} is the password of {@code user}, who must have one. A wrong one counts and the
+     * right one clears the count. Past the limit no password is compared, the right one included, until the
+     * window ends or the password is reset.
      *
-     * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException for a wrong password past the limit
+     * @throws ar.edu.itba.paw.exception.user.OtpAttemptsExceededException for any password past the limit
      */
     boolean matchesPassword(User user, String rawPassword);
 }

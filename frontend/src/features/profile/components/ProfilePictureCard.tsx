@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Avatar, ConfirmModal } from '../../../components/ryden';
 import { apiErrorMessage } from '../../../api/apiErrorMessage';
 import { ApiError } from '../../../api/client';
+import { IMAGE_ACCEPT } from '../../../api/imageContentTypes';
 import { profilePictureAssetUrl } from '../../../api/uri';
 import { formatMonthYear } from '../../../i18n/dateFormat';
 import { deleteProfilePicture, uploadProfilePicture } from '../api';
@@ -115,7 +116,7 @@ export default function ProfilePictureCard({
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             className="d-none"
             onChange={(e) => {
               const file = e.target.files?.[0];

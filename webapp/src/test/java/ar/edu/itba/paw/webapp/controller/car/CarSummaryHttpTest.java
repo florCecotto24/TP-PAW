@@ -2,15 +2,18 @@ package ar.edu.itba.paw.webapp.controller.car;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.StreamSupport;
 
 import javax.servlet.Filter;
+import javax.servlet.http.HttpServletResponse;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
@@ -78,9 +81,10 @@ class CarSummaryHttpTest {
     @BeforeEach
     void setUp() throws Exception {
         jdbcTemplate = new JdbcTemplate(dataSource);
-        insertAccount(OWNER, "USER");
-        insertAccount(FAN, "USER");
-        insertAccount(ADMIN, "ADMIN");
+        // Explicit ids: an HSQLDB identity starts at 0, which no PostgreSQL sequence gives, and an owner 0 is unknown
+        insertAccount(9301, OWNER, "USER");
+        insertAccount(9302, FAN, "USER");
+        insertAccount(9303, ADMIN, "ADMIN");
         insertModel("Known", "Common", true);
         insertModel("Proposed", "Waiting", false);
         insertCar(OFFERED, "Common");
@@ -107,8 +111,8 @@ class CarSummaryHttpTest {
     @AfterEach
     void tearDown() {
         api.close();
-        JdbcTestUtils.deleteFromTables(jdbcTemplate, "fav_cars", "car_pictures", "images", "car_availability", "cars",
-                "car_models", "car_brands", "users");
+        JdbcTestUtils.deleteFromTables(jdbcTemplate, "reservations", "fav_cars", "car_pictures", "images",
+                "car_availability", "cars", "car_models", "car_brands", "users");
     }
 
     @ParameterizedTest
@@ -171,6 +175,58 @@ class CarSummaryHttpTest {
         links.fieldNames().forEachRemaining(relations::add);
         relations.retainAll(Set.of("model", "brand", "price-insight"));
         assertEquals(Set.of(), relations);
+    }
+
+    @Test
+    void testTheReservationsLinkLeadsTheOwnerToThoseOfThatCar() throws Exception {
+        // 1.Arrange — another car of the same owner has one too
+        insertReservation(OFFERED);
+        insertReservation("OFF002");
+        final String link = item(OFFERED).path("links").path("reservations").asText();
+
+        // 2.Act
+        final JsonNode reservations =
+                follow(link, VndMediaType.RESERVATION_SUMMARY_LIST_V1_JSON, ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(List.of("/cars/" + carId(OFFERED)), StreamSupport.stream(reservations.spliterator(), false)
+                .map(reservation -> pathOf(reservation.get("links").get("car")))
+                .toList());
+    }
+
+    @Test
+    void testTheCarsLinkOfANeighborhoodLeadsToTheCarsHandedOverThere() throws Exception {
+        // 1.Arrange — the other cars have no neighborhood
+        final long neighborhoodId = jdbcTemplate.queryForObject("SELECT MIN(id) FROM neighborhoods", Long.class);
+        jdbcTemplate.update(
+                "UPDATE car_availability SET neighborhood_id = ? WHERE car_id = ?", neighborhoodId, carId(OFFERED));
+        final String link = body(api.get("/neighborhoods/" + neighborhoodId, VndMediaType.NEIGHBORHOOD_V1_JSON, null))
+                .path("links").path("cars").asText();
+
+        // 2.Act
+        final JsonNode cars = follow(link, VndMediaType.CAR_SUMMARY_LIST_V1_JSON, null);
+
+        // 3.Assert
+        assertEquals(List.of("/cars/" + carId(OFFERED)), StreamSupport.stream(cars.spliterator(), false)
+                .map(car -> pathOf(car.get("links").get("self")))
+                .toList());
+    }
+
+    private JsonNode follow(final String link, final String accept, final String authorization) throws Exception {
+        final URI uri = URI.create(link);
+        final MockHttpServletResponse response = api.get(uri.getPath().replaceFirst("^.*/api", ""), accept,
+                authorization, request -> request.setQueryString(uri.getRawQuery()));
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus(), response.getContentAsString());
+        return body(response);
+    }
+
+    private void insertReservation(final String plate) {
+        jdbcTemplate.update(
+                "INSERT INTO reservations (car_id, rider_id, start_date, end_date, status, total_price,"
+                        + " created_at, updated_at, car_returned)"
+                        + " VALUES (?, ?, ?, ?, 'accepted', 100, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE)",
+                carId(plate), idOf(FAN), Date.valueOf(LocalDate.now().plusDays(5)),
+                Date.valueOf(LocalDate.now().plusDays(8)));
     }
 
     private JsonNode item(final String plate) throws Exception {
@@ -254,10 +310,10 @@ class CarSummaryHttpTest {
                 carId(plate), Date.valueOf(LocalDate.now()), Date.valueOf(LocalDate.now().plusMonths(2)), dayPrice);
     }
 
-    private void insertAccount(final String email, final String role) {
+    private void insertAccount(final long id, final String email, final String role) {
         jdbcTemplate.update(
-                "INSERT INTO users (email, forename, surname, password_hash, email_validated, member_since, user_role)"
-                        + " VALUES (?, 'Test', 'Account', ?, TRUE, DATE '2024-01-01', ?)",
-                email, passwordEncoder.encode(PASSWORD), role);
+                "INSERT INTO users (id, email, forename, surname, password_hash, email_validated, member_since,"
+                        + " user_role) VALUES (?, ?, 'Test', 'Account', ?, TRUE, DATE '2024-01-01', ?)",
+                id, email, passwordEncoder.encode(PASSWORD), role);
     }
 }

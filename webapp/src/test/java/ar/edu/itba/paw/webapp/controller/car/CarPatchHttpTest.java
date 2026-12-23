@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
 import javax.sql.DataSource;
@@ -295,6 +297,22 @@ class CarPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
         assertNull(carColumn("model_id"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"description\": \"New\"}", "{\"minimumRentalDays\": 3}"})
+    void testADeactivatedCarIsNotEdited(final String body) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated'");
+        final Map<String, Object> before = jdbcTemplate.queryForMap("SELECT * FROM cars");
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(body, OWNER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertTrue(response.getContentAsString().contains("car.invalidStatusTransition"));
+        assertEquals(before, jdbcTemplate.queryForMap("SELECT * FROM cars"));
     }
 
     @ParameterizedTest

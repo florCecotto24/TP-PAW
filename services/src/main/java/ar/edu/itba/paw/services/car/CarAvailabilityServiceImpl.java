@@ -6,6 +6,7 @@ import ar.edu.itba.paw.exception.car.AvailabilityRiderLeadViolationException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNotFoundException;
 import ar.edu.itba.paw.exception.car.CarAvailabilityNothingToWithdrawException;
 import ar.edu.itba.paw.exception.car.CarNotFoundException;
+import ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException;
 import ar.edu.itba.paw.exception.car.CarValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.models.domain.car.AvailabilityPeriod;
@@ -206,6 +207,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         requireCar(carId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForReservationWrite(carId);
+        requireCarNotDeactivated(carId);
         final CarAvailability target = reloadCurrentForCar(carId, availabilityId);
         final List<CarAvailability> rows = new ArrayList<>(carAvailabilityDao.findByCarId(carId));
         final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(
@@ -238,6 +240,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
 
         // Serialize against concurrent booking before the overlap check + WITHDRAWN write.
         carService.lockForReservationWrite(carId);
+        requireCarNotDeactivated(carId);
         final List<DateRange> withdrawnChunks = List.of(new DateRange(startInclusive, endInclusive));
         rejectIfReservationsOverlapAnyChunkByCar(carId, withdrawnChunks,
                 MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT);
@@ -423,6 +426,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         requireOwnerOfCarNotBlocked(carId);
         // Serialize against concurrent booking and edits before reading the car's rows.
         carService.lockForStatusWrite(carId);
+        requireCarNotDeactivated(carId);
         final CarAvailability old = reloadCurrentForCar(carId, availabilityId);
         final AvailabilityCreateInput input = termsAfter(old, patch);
         final AvailabilityPeriod newPeriod = input.periods().get(0);
@@ -595,6 +599,13 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         final long ownerId = requireCar(carId).getOwnerId();
         if (userService.getUserById(ownerId).map(u -> u.isBlocked()).orElse(false)) {
             throw new CarValidationException(MessageKeys.CAR_MUTATION_OWNER_BLOCKED);
+        }
+    }
+
+    /** Deactivating a car is final, so its periods no longer change. Called with the car locked. */
+    private void requireCarNotDeactivated(final long carId) {
+        if (requireCar(carId).getStatus() == Car.Status.DEACTIVATED) {
+            throw new CarStatusTransitionConflictException(carId);
         }
     }
 

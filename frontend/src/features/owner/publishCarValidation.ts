@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { getClientConfig, megabytesToBytes, type ClientConfigDto } from '../../api/clientConfig';
+import { IMAGE_ACCEPT, IMAGE_CONTENT_TYPES } from '../../api/imageContentTypes';
 
 export function currentCarYearMax(): number {
   return new Date().getFullYear();
@@ -47,21 +48,28 @@ export function validatePublishPlate(plate: string): string | null {
   return null;
 }
 
-export function validatePublishNewBrandName(name: string): string | null {
+/** Whether the name typed under "Otro" is already in the list, compared as the server does. */
+function isInList(name: string, entries: ReadonlyArray<{ name: string }>): boolean {
+  return entries.some((entry) => entry.name.toLowerCase() === name.toLowerCase());
+}
+
+export function validatePublishNewBrandName(name: string, brands: ReadonlyArray<{ name: string }> = []): string | null {
   const limits = carLimits();
   const brand = name.trim();
   if (!brand) return 'owner.publish.errors.brandRequired';
   if (brand.length < limits.brandMinLength || brand.length > limits.brandMaxLength) {
     return 'owner.publish.errors.brandSize';
   }
+  if (isInList(brand, brands)) return 'owner.publish.errors.brandInList';
   return null;
 }
 
-export function validatePublishNewModelName(name: string): string | null {
+export function validatePublishNewModelName(name: string, models: ReadonlyArray<{ name: string }> = []): string | null {
   const limits = carLimits();
   const model = name.trim();
   if (!model) return 'owner.publish.errors.modelRequired';
   if (model.length > limits.modelMaxLength) return 'owner.publish.errors.modelSize';
+  if (isInList(model, models)) return 'owner.publish.errors.modelInList';
   return null;
 }
 
@@ -81,16 +89,14 @@ export function validatePublishMinimumRentalDays(raw: string): string | null {
   return null;
 }
 
-function isAllowedGalleryMedia(file: File): boolean {
+/** What the file inputs of the gallery offer; the extensions are for the videos some browsers give no type to. */
+export const GALLERY_ACCEPT = `${IMAGE_ACCEPT},video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov`;
+
+export function isAllowedGalleryMedia(file: File): boolean {
   const type = (file.type || '').toLowerCase();
-  if (
-    type.startsWith('image/')
-    || type === 'video/mp4'
-    || type === 'video/webm'
-    || type === 'video/quicktime'
-  ) {
-    return true;
-  }
+  if (type.startsWith('image/')) return IMAGE_CONTENT_TYPES.includes(type);
+  if (type === 'video/mp4' || type === 'video/webm' || type === 'video/quicktime') return true;
+  // Some browsers leave File.type empty for .mov/.mp4 from disk.
   const name = (file.name || '').toLowerCase();
   return /\.(jpe?g|png|gif|webp|mp4|webm|mov)$/.test(name);
 }
@@ -149,9 +155,7 @@ export function galleryNeedsPhoto(files: File[]): boolean {
 }
 
 /** The content types the server takes for an insurance document. */
-export const INSURANCE_CONTENT_TYPES: readonly string[] = [
-  'application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-];
+export const INSURANCE_CONTENT_TYPES: readonly string[] = ['application/pdf', ...IMAGE_CONTENT_TYPES];
 
 /** Type and size of the insurance document, as the server checks them. Without a file there is nothing to check. */
 export function validateInsuranceFile(file: File | null): string | null {

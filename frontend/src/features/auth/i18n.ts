@@ -14,6 +14,8 @@ const es: Record<string, string> = {
   'auth.login.failed': 'Email o contraseña incorrectos.',
   'auth.login.resetPasswordLink': 'Restablecé tu contraseña',
   'auth.login.verifyEmailLink': '¿Necesitás verificar tu email?',
+  'auth.login.notVerifiedYet': '¿Todavía no verificaste tu email?',
+  'auth.login.verifyNow': 'Verificalo acá',
 
   'auth.register.title': 'Crear cuenta',
   'auth.register.forename': 'Nombre',
@@ -77,6 +79,8 @@ const en: Record<string, string> = {
   'auth.login.failed': 'Incorrect email or password.',
   'auth.login.resetPasswordLink': 'Reset your password',
   'auth.login.verifyEmailLink': 'Need to verify your email?',
+  'auth.login.notVerifiedYet': 'Have you not verified your email yet?',
+  'auth.login.verifyNow': 'Verify it here',
 
   'auth.register.title': 'Create account',
   'auth.register.forename': 'First name',

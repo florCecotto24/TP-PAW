@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -103,6 +103,20 @@ describe('SearchPage', () => {
     // 3.Assert — the sort change was its own history entry
     expect(sorted).toContain('sort=price%2Casc');
     expect(currentUrl()).toBe('?q=fiat');
+  });
+
+  it.each([
+    ['the last page', { last: '/cars?page=2&pageSize=6' }, '?q=fiat&page=1'],
+    ['the first page when there are no results', {}, '?q=fiat'],
+  ])('testAPagePastTheEndGoesTo %s', async (_case, page, url) => {
+    // 1.Arrange — past the end the API answers 204, without a total
+    search.state = { isLoading: false, isError: false, isSuccess: true, isFetching: false, data: { items: [], page } };
+
+    // 2.Act
+    renderAt('/search?q=fiat&page=9');
+
+    // 3.Assert
+    await waitFor(() => expect(currentUrl()).toBe(url));
   });
 
   it('testNoCountWhileLoading', () => {

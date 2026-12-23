@@ -22,6 +22,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [resetEmail, setResetEmail] = useState<string | null>(null);
+  const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
 
   const submitting = status === 'authenticating';
   const from = readFromState(location.state);
@@ -45,6 +46,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setResetEmail(null);
+    setVerifyEmail(null);
     try {
       await login(email, password);
       navigate(redirectTo, { replace: true });
@@ -53,6 +55,8 @@ export default function LoginPage() {
       const resetRequired = err instanceof ApiError && err.code === 'password_reset_required';
       const rateLimited = err instanceof ApiError && err.status === 429;
       if (resetRequired) setResetEmail(email.trim());
+      // An unverified account gets the same rejection as a wrong password, so every rejection offers to verify.
+      if (err instanceof ApiError && err.code === 'invalid_credentials') setVerifyEmail(email.trim());
       setError(resetRequired || rateLimited ? apiErrorMessage(t, err) : t('auth.login.failed'));
     }
   }
@@ -77,6 +81,15 @@ export default function LoginPage() {
                     {' '}
                     <Link to={paths.forgotPassword} state={{ email: resetEmail, ...fromState }} className="alert-link">
                       {t('auth.login.resetPasswordLink')}
+                    </Link>
+                  </>
+                )}
+                {verifyEmail !== null && (
+                  <>
+                    {' '}
+                    {t('auth.login.notVerifiedYet')}{' '}
+                    <Link to={paths.verifyEmail} state={{ email: verifyEmail, ...fromState }} className="alert-link">
+                      {t('auth.login.verifyNow')}
                     </Link>
                   </>
                 )}

@@ -37,9 +37,10 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  *   <li>Verified account without a password: only the password reset gets in.</li>
  * </ul>
  *
- * An unknown email, an unverified account with a wrong code and a wrong password all fail the same way, a
- * {@link BadCredentialsException} after one BCrypt comparison, so neither the answer nor its timing tells
- * whether an address has an account.
+ * An unknown email, an unverified account with a wrong code and a wrong password fail the same way, a
+ * {@link BadCredentialsException} after one BCrypt comparison, until the attempts of the account run out: only an
+ * account has a limit, so its 429 tells it from an unknown email, as {@code password_reset_required} does for an
+ * account without a password.
  */
 @Component
 public final class RydenAuthenticationProvider implements AuthenticationProvider {

@@ -26,7 +26,8 @@ public interface CarService {
      * Creates a car (linked to the given catalog model), saves its pictures, and optionally stores an
      * insurance document in one transaction (step 1 of the two-step publish flow). Duplicate plate
      * check is performed here. When {@code insuranceData} is {@code null}/empty the car is created in
-     * {@link Car.Status#LACK_DOC}; otherwise it stays {@link Car.Status#ACTIVE}.
+     * {@link Car.Status#LACK_DOC}; otherwise it stays {@link Car.Status#ACTIVE}. An insurance that is
+     * not an image nor a PDF is rejected, as when it is uploaded later, and no car is created.
      * {@code description} is optional free-text (max 200 chars) and may be {@code null}.
      * {@code year} is optional manufacture year (1886 .. current year).
      */
@@ -68,6 +69,8 @@ public interface CarService {
      * Locks the car row until the transaction ends, so gallery uploads for that car run one at a time
      * (each reads the last {@code displayOrder} and inserts the next one). Locks the owner's row first:
      * storing a video share-locks it, and whoever locks both takes the user before the car.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
      */
     void lockForGalleryWrite(long ownerId, long carId);
 
@@ -169,6 +172,7 @@ public interface CarService {
      *
      * @return {@code true} when the car had no document, {@code false} when this one replaced it
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
      */
     boolean uploadValidatedCarInsuranceDocument(long ownerId, long carId, String originalFilename, String contentType, byte[] data);
 
@@ -178,6 +182,7 @@ public interface CarService {
      * statuses are left as-is.
      *
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when {@code ownerId} has no such car
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
      */
     void clearCarInsuranceDocument(long ownerId, long carId);
 
@@ -198,6 +203,7 @@ public interface CarService {
      *
      * @return the car as the patch left it
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
+     * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
      * @throws ar.edu.itba.paw.exception.car.CarValidationException when the transition is not allowed, or the
      *         minimum rental days are below one
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when admin-only targets

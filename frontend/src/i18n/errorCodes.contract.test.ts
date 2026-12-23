@@ -41,6 +41,13 @@ function bundleCodes(): string[] {
   return [...new Set(codes)];
 }
 
+function bundleText(bundle: string, code: string): string | undefined {
+  return readFileSync(resolve(BUNDLE_DIR, bundle), 'utf8')
+    .split(/\r?\n/)
+    .find((line) => line.startsWith(`${code}=`))
+    ?.slice(code.length + 1);
+}
+
 function byCodeOf(catalog: unknown): Record<string, string> {
   return (catalog as { error: { byCode: Record<string, string> } }).error.byCode;
 }
@@ -72,6 +79,21 @@ describe('error codes the API sends', () => {
 
     // 3.Assert
     expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['es', es, 'exception-messages_es.properties', /se levanta/],
+    ['en', en, 'exception-messages.properties', /is lifted/],
+  ])('testTheRefusalToUnblockADebtorPromisesNoAutomaticUnblock%s', (_lang, catalog, bundle, promise) => {
+    // 1.Arrange — a block set by an admin stays after the receipts are uploaded
+    const code = 'admin.unblock.refundsOverdue';
+
+    // 2.Act
+    const shown = byCodeOf(catalog)[code];
+
+    // 3.Assert
+    expect(shown).not.toMatch(promise);
+    expect(shown).toBe(bundleText(bundle, code));
   });
 
   it.each([

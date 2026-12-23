@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { FileInputField } from '../../components/ryden';
 import { paintVideoPoster, videoPreviewSrc } from '../../components/ryden/media/videoPoster';
 import {
+  GALLERY_ACCEPT,
   galleryNeedsPhoto,
+  isAllowedGalleryMedia,
   isGalleryImageFile,
   publishValidationI18nParams,
   validateGalleryFiles,
@@ -11,16 +13,6 @@ import {
 
 // Gallery of the publish form: several photos and videos, each with its preview, one of them the cover. It gives the list
 // with the cover first.
-
-function isAllowedMedia(file: File): boolean {
-  const t = (file.type || '').toLowerCase();
-  if (t.startsWith('image/') || t === 'video/mp4' || t === 'video/webm' || t === 'video/quicktime') {
-    return true;
-  }
-  // Some browsers leave File.type empty for .mov/.mp4 from disk.
-  const name = (file.name || '').toLowerCase();
-  return /\.(jpe?g|png|gif|webp|mp4|webm|mov)$/.test(name);
-}
 
 export interface GalleryPickerProps {
   /** Receives the files in their final order, the cover first. */
@@ -73,7 +65,7 @@ export default function GalleryPicker({ onChange, inputId: inputIdProp, submitEr
     if (incoming.length === 0) return;
 
     // An unsupported file is left out with a notice; the others stay.
-    const valid = incoming.filter(isAllowedMedia);
+    const valid = incoming.filter(isAllowedGalleryMedia);
     if (valid.length < incoming.length) setError(t('owner.publish.errors.notGalleryMedia'));
     if (valid.length === 0) return;
 
@@ -137,7 +129,7 @@ export default function GalleryPicker({ onChange, inputId: inputIdProp, submitEr
       <FileInputField
         id={inputId}
         inputRef={inputRef}
-        accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+        accept={GALLERY_ACCEPT}
         multiple
         fileNames={files.map((f) => f.name)}
         error={fieldMessage}
