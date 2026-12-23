@@ -330,7 +330,8 @@ public class UserServiceImpl implements UserService {
                 throw new AdminPromoterNotAdminException();
             }
         }
-        if (patch.hasPasswordChange() && !isSelf) {
+        // Payments and refunds go to the CBU: not even an admin sets it for someone else.
+        if ((patch.hasPasswordChange() || patch.getCbu() != null) && !isSelf) {
             throw new UserForbiddenException();
         }
     }

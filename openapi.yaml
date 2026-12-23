@@ -368,7 +368,8 @@ paths:
         Cambia el perfil, la contraseña o el estado del usuario. El cuerpo solo lleva los
         atributos a cambiar; el resource autoriza según quién sea el llamante:
 
-        - Actualizar perfil (nombre, teléfono, fecha nac., about, cbu, locale): self (Bearer).
+        - Actualizar perfil (nombre, teléfono, fecha nac., about, locale): self o admin (Bearer).
+        - Cambiar o borrar el cbu: solo self; para otro usuario es 403, también si lo pide un admin.
         - Cambiar password (logueado, solo self) → { "password": "...", "currentPassword": "..." }.
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP), pedido antes con
@@ -3196,7 +3197,7 @@ components:
         phoneNumber: { type: string, maxLength: 20, description: Vacío lo borra. }
         birthDate: { type: string, format: date }
         about: { type: string, maxLength: 500, description: Vacío lo borra. }
-        cbu: { type: string, description: 22 dígitos; vacío lo borra. }
+        cbu: { type: string, description: 22 dígitos; vacío lo borra. Solo self. }
         latestLocale: { type: string, example: es, description: Etiqueta de idioma; sólo `es` o `en` (con región o sin ella). }
         password:
           type: string

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,6 +48,8 @@ class UserPatchHttpTest {
     private static final String ADMIN = "admin@example.com";
     private static final String PASSWORD = "secret-pass-12";
     private static final String NEW_PASSWORD = "brand-new-pass-34";
+    private static final String CBU = "2850590940090418135201";
+    private static final String OTHER_CBU = "0000003100010000000001";
     private static final String PASSWORD_CHANGE = "\"currentPassword\": \"" + PASSWORD + "\", \"password\": \""
             + NEW_PASSWORD + "\", \"passwordConfirm\": \"" + NEW_PASSWORD + "\"";
 
@@ -154,6 +157,35 @@ class UserPatchHttpTest {
         // 3.Assert
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
         assertEquals("Moderated", userColumn(USER, "about"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {OTHER_CBU, ""})
+    void testAnAdminNeitherChangesNorClearsAnotherUsersCbu(final String cbu) throws Exception {
+        // 1.Arrange
+        jdbcTemplate.update("UPDATE users SET cbu = ? WHERE email = ?", CBU, USER);
+
+        // 2.Act
+        final MockHttpServletResponse response =
+                patch(USER, "{\"about\": \"Moderated\", \"cbu\": \"" + cbu + "\"}", ADMIN);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        assertEquals(CBU, userColumn(USER, "cbu"));
+        assertNull(userColumn(USER, "about"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {USER, ADMIN})
+    void testEveryoneChangesTheirOwnCbu(final String user) throws Exception {
+        // 1.Arrange — the accounts of setUp have no CBU
+
+        // 2.Act
+        final MockHttpServletResponse response = patch(user, "{\"cbu\": \"" + CBU + "\"}", user);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        assertEquals(CBU, userColumn(user, "cbu"));
     }
 
     @Test

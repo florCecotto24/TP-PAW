@@ -93,16 +93,16 @@ public interface UserService {
     /**
      * Applies a signed-in {@code PATCH /users/{id}} body in one transaction: the user's own password change,
      * then the profile and admin facets, each only when its properties are non-null. Every facet is
-     * authorized before anything is written: the password only by the user, the profile by the user or an
-     * admin, the admin facet only by an admin. The body may arrive long after the caller signed in, so the
-     * caller's role and {@code actingPasswordVersion} (the one they signed in with) are checked against the
-     * database.
+     * authorized before anything is written: the password and the CBU only by the user, the rest of the
+     * profile by the user or an admin, the admin facet only by an admin. The body may arrive long after the
+     * caller signed in, so the caller's role and {@code actingPasswordVersion} (the one they signed in with)
+     * are checked against the database.
      *
      * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when the user does not exist
      * @throws ar.edu.itba.paw.exception.user.SessionRevokedException when the acting user's password version
      *         is no longer {@code actingPasswordVersion}
      * @throws ar.edu.itba.paw.exception.user.UserForbiddenException when the acting user may not change the
-     *         password or the profile
+     *         password, the CBU or the profile
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when a non-admin sends admin fields
      * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
      * @throws ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException if the current password does not match
