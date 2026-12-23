@@ -214,6 +214,18 @@ describe('MyReservationsPage', () => {
     expect(queryField().value).toBe('fiat');
   });
 
+  it.each<[string, 'owner' | undefined, string]>([
+    ['rider', undefined, '/my-reservations'],
+    ['owner', 'owner', '/my-cars/reservations?ownerStatus=pending'],
+  ])('testThePriceFilterSaysItIsTheTotalOfTheReservation %s', (_case, scope, entry) => {
+    // 1.Arrange / 2.Act
+    renderList(entry, scope);
+
+    // 3.Assert
+    expect(screen.getByText(i18n.t('res.list.priceLegend'))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('search.panel.priceLegend'))).not.toBeInTheDocument();
+  });
+
   it('testOwnerViewAddsOneHistoryEntryPerChange', () => {
     // 1.Arrange
     renderList('/my-cars/reservations?ownerStatus=pending', 'owner');
