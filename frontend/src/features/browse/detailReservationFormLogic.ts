@@ -1,6 +1,5 @@
 /** Dates, times and price of the car detail's booking panel, from the bookable segments. */
 
-import { hrefToRelativeApiPath } from '../../api/uri';
 import type { BookableSegmentDto } from './hooks';
 
 export interface BookableSegment {
@@ -10,7 +9,6 @@ export interface BookableSegment {
   checkInTime: string | null;
   checkOutTime: string | null;
   location: string;
-  neighborhoodUri?: string;
   availabilityUri?: string;
 }
 
@@ -172,7 +170,6 @@ export function toBookableSegments(raw: BookableSegmentDto[] | undefined): Booka
     checkInTime: s.checkInTime,
     checkOutTime: s.checkOutTime,
     location: s.location ?? '',
-    neighborhoodUri: s.links?.neighborhood,
     availabilityUri: s.links?.availability,
   }));
 }
@@ -247,26 +244,6 @@ export function isMinRentalDaysViolated(
     return false;
   }
   return billableDaysInclusive(fromDateTime, untilDateTime) < minD;
-}
-
-export function initialDefaultDates(
-  segments: BookableSegment[],
-  searchNeighborhoodUris: readonly string[],
-): Date[] {
-  if (searchNeighborhoodUris.length === 0) return [];
-  const targetPaths = new Set(searchNeighborhoodUris.map(hrefToRelativeApiPath));
-  const matchSeg = segments.find(
-    (seg) =>
-      seg.neighborhoodUri != null &&
-      targetPaths.has(hrefToRelativeApiPath(seg.neighborhoodUri)),
-  );
-  if (!matchSeg) return [];
-  const d1 = dayStartFromYmd(matchSeg.from);
-  const d2 = dayStartFromYmd(matchSeg.to);
-  const out: Date[] = [];
-  if (d1) out.push(d1);
-  if (d2) out.push(d2);
-  return out;
 }
 
 export function dayStartFromYmd(s: string): Date | null {

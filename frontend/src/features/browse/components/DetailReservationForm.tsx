@@ -4,20 +4,19 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useClientConfig } from '../../../api/clientConfig';
 import { DetailReservationPanel, LoadingBlock } from '../../../components/ryden';
 import { newReservation } from '../../../routes/paths';
-import { hrefToRelativeApiPath, idFromUri } from '../../../api/uri';
+import { hrefToRelativeApiPath } from '../../../api/uri';
 import type { NewReservationLocationState } from '../../../routes/navigationState';
 import {
   applyRangeProjection,
   dayStartFromYmd,
   groupTotalByPrice,
   hasCompleteRange,
-  initialDefaultDates,
   isMaxBillableViolated,
   isMinRentalDaysViolated,
   toBookableSegments,
   type ReservationBlockReason,
 } from '../detailReservationFormLogic';
-import { useCarBookableSegments, useCarPriceInsight, useNeighborhoods } from '../hooks';
+import { useCarBookableSegments, useCarPriceInsight } from '../hooks';
 import DetailReservationInlineCalendar from './DetailReservationInlineCalendar';
 import { useStickyFit } from './detail/useStickyFit';
 
@@ -69,41 +68,17 @@ export default function DetailReservationForm({
   const [searchParams] = useSearchParams();
   const maxBillableDays = useClientConfig().maxBillableDays;
   const segmentsQuery = useCarBookableSegments(bookableSegmentsLink);
-  const neighborhoodsQuery = useNeighborhoods();
   const insightQuery = useCarPriceInsight(priceInsightLink);
   const stickyRef = useStickyFit<HTMLDivElement>();
 
   const fromParam = searchParams.get('from') ?? undefined;
   const untilParam = searchParams.get('until') ?? undefined;
-  const searchNbIds = useMemo(() => {
-    const raw = searchParams.getAll('searchNbId');
-    return raw.map(Number).filter((n) => Number.isFinite(n));
-  }, [searchParams]);
-
-  const searchNeighborhoodUris = useMemo(() => {
-    if (searchNbIds.length === 0) return [];
-    const wanted = new Set(searchNbIds.map(String));
-    return (neighborhoodsQuery.data ?? [])
-      .filter((n) => {
-        const nid = idFromUri(n.links?.self);
-        return nid != null && wanted.has(nid);
-      })
-      .map((n) => n.links.self);
-  }, [neighborhoodsQuery.data, searchNbIds]);
-
   const segments = useMemo(() => toBookableSegments(segmentsQuery.data), [segmentsQuery.data]);
 
-  const urlDefaultDates = useMemo(
+  const initialDates = useMemo(
     () => parseInitialDates(fromParam, untilParam),
     [fromParam, untilParam],
   );
-
-  const nbDefaultDates = useMemo(
-    () => (urlDefaultDates.length === 0 ? initialDefaultDates(segments, searchNeighborhoodUris) : []),
-    [segments, searchNeighborhoodUris, urlDefaultDates.length],
-  );
-
-  const initialDates = urlDefaultDates.length > 0 ? urlDefaultDates : nbDefaultDates;
 
   const [projection, setProjection] = useState(() =>
     applyRangeProjection([], segments),
