@@ -373,7 +373,8 @@ paths:
 
         - Actualizar perfil (nombre, teléfono, fecha nac., about, locale): self o admin (Bearer).
         - Cambiar o borrar el cbu: solo self; para otro usuario es 403, también si lo pide un admin.
-        - Cambiar password (logueado, solo self) → { "password": "...", "currentPassword": "..." }.
+        - Cambiar password (logueado, solo self) →
+          { "currentPassword": "...", "password": "...", "passwordConfirm": "..." }.
         - Resetear password olvidado → { "password": "...", "passwordConfirm": "..." }
           autenticado con Basic email:resetOtp (authority ROLE_PASSWORD_RESET_OTP), pedido antes con
           POST /users. El OTP se consume al completar el reset.
@@ -391,8 +392,8 @@ paths:
         Con sesión, la password propia y los campos de perfil y de admin de un mismo body se
         aplican juntos o ninguno: si uno falla, no queda ningún cambio.
 
-        Reglas de negocio (un admin no se bloquea ni se desbloquea a sí mismo, ni bloquea o desbloquea a quien le dio el rol, etc.) se
-        mapean a 403 vía ExceptionMapper.
+        Las reglas de negocio entre admins (no bloquearse ni desbloquearse a sí mismo, ni bloquear o
+        desbloquear a quien le dio el rol, etc.) dan 409.
       security:
         - bearerAuth: []
         - basicAuth: []
@@ -414,7 +415,9 @@ paths:
         "409":
           description: >
             El usuario está borrado (UserDeletedException), o un admin quiso quitarse el rol a sí mismo (`admin.role.cannotDemoteSelf`) o quitárselo a quien
-            se lo dio (`admin.role.cannotDemoteGrantor`), o desbloquear a un dueño que todavía debe comprobantes
+            se lo dio (`admin.role.cannotDemoteGrantor`), o bloquear o desbloquear su propia cuenta
+            (`admin.block.cannotBlockSelf`) o la de quien le dio el rol (`admin.block.cannotBlockGrantor`), o
+            desbloquear a un dueño que todavía debe comprobantes
             de reembolso vencidos (`admin.unblock.refundsOverdue`): el bloqueo se levanta solo cuando los sube.
           content:
             application/vnd.paw.error.v1+json:
@@ -2429,8 +2432,9 @@ components:
         Tras auth válida con la contraseña el server responde con X-Access-Token, X-Refresh-Token
         y Link rel="authenticated-user"; con un código, solo el Link (sin tokens). No hay /login ni /verify.
         Demasiados intentos fallidos sobre una cuenta dan 429 con `Retry-After` en cualquier endpoint. Las
-        contraseñas equivocadas y los códigos se cuentan por separado, y un código sólo si hay uno activo. La
-        contraseña correcta de una cuenta verificada entra siempre, también pasado el límite.
+        contraseñas equivocadas y los códigos se cuentan por separado, y un código sólo si hay uno activo.
+        Pasado el límite de contraseñas no se compara ninguna, ni la correcta, hasta que venza la ventana
+        o se complete el reset.
     bearerAuth:
       type: http
       scheme: bearer
@@ -2566,9 +2570,9 @@ components:
     TooManyRequests:
       description: >
         429 — Con `Basic`, la cuenta agotó sus intentos de contraseña (`code` `login_rate_limited`):
-        mientras dure la ventana no se compara ninguna, ni la correcta, y el código de reset sigue
-        entrando; o agotó los de código (`code` `otp_rate_limited`); o agotó sus
-        pedidos de código de reset (`code` `user.otp.attemptsExceeded`), hasta que venza la ventana.
+        hasta que venza la ventana o se complete el reset, cuyo código sigue entrando, no se compara
+        ninguna, ni la correcta; o agotó los de código (`code` `otp_rate_limited`), hasta que venza la ventana. Pedir
+        códigos de más no da 429: POST /users responde 204 igual.
       headers:
         Retry-After: { $ref: "#/components/headers/Retry-After" }
       content:
@@ -3225,7 +3229,7 @@ components:
           format: password
           writeOnly: true
           description: La nueva contraseña (con currentPassword estando logueado, o con el código de reset en Basic).
-        passwordConfirm: { type: string, format: password, writeOnly: true, description: "Requerido junto con password en reset olvidado; sin password, 400 sobre este campo." }
+        passwordConfirm: { type: string, format: password, writeOnly: true, description: "Requerido junto con password, logueado o en el reset olvidado; sin password, 400 sobre este campo." }
         currentPassword: { type: string, format: password, writeOnly: true, description: "Requerido al cambiar password estando logueado; sin password, 400 sobre este campo." }
         role: { type: string, enum: [user, admin], description: Solo admin. }
         blocked: { type: boolean, description: Solo admin. }
