@@ -328,11 +328,10 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         final LocalTime pickup = checkInTime != null ? checkInTime : CarAvailability.DEFAULT_CHECK_IN_TIME;
         final LocalDate minStart = RiderPickupLeadTime.minCarAvailabilityFirstDayInclusive(
                 pickup, AppTimezone.WALL_ZONE, now, pickupLeadHours);
-        for (int i = 0; i < periods.size(); i++) {
-            final LocalDate from = periods.get(i).getStartInclusive();
-            if (from.isBefore(minStart)) {
+        for (final AvailabilityPeriod period : periods) {
+            if (period.getStartInclusive().isBefore(minStart)) {
                 throw new AvailabilityRiderLeadViolationException(
-                        i, MessageKeys.CAR_AVAILABILITY_ROW_RIDER_LEAD_TIME, minStart, pickupLeadHours);
+                        MessageKeys.CAR_AVAILABILITY_ROW_RIDER_LEAD_TIME, minStart, pickupLeadHours);
             }
         }
     }

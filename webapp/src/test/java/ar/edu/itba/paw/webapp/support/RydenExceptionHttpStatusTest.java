@@ -31,7 +31,6 @@ import ar.edu.itba.paw.exception.car.FavoriteValidationException;
 import ar.edu.itba.paw.exception.reservation.ReservationAccessDeniedException;
 import ar.edu.itba.paw.exception.reservation.ReservationMessageException;
 import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
-import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.car.DuplicatePlateException;
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
@@ -296,11 +295,5 @@ class RydenExceptionHttpStatusTest {
 
         // 3.Assert
         assertEquals(expected, status);
-    }
-
-    @Test
-    void testCbuNotFoundMapsToNotFound() {
-        // 1.Arrange / 2.Act / 3.Assert
-        assertEquals(Response.Status.NOT_FOUND, RydenExceptionHttpStatus.statusFor(new CBUNotFoundException(1L)));
     }
 }

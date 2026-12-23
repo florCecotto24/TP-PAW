@@ -37,7 +37,6 @@ import ar.edu.itba.paw.exception.reservation.ReservationCancelNotAllowedExceptio
 import ar.edu.itba.paw.exception.reservation.ReservationConflictException;
 import ar.edu.itba.paw.exception.reservation.ReservationNotFoundException;
 import ar.edu.itba.paw.exception.reservation.RiderReservationException;
-import ar.edu.itba.paw.exception.user.CBUNotFoundException;
 import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
@@ -88,7 +87,6 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof CarNotFoundException
                 || exception instanceof CarPictureNotFoundException
                 || exception instanceof CarAvailabilityNotFoundException
-                || exception instanceof CBUNotFoundException
                 || exception instanceof ReservationNotFoundException) {
             return Response.Status.NOT_FOUND;
         }
