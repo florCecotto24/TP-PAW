@@ -827,6 +827,20 @@ class OpenApiContractTest {
         assertTrue(statuses.contains(expected));
     }
 
+    @Test
+    void testOneLineTextsWithAColonAreQuotedSoTheFileStaysValidYaml() {
+        // 1.Arrange — a plain YAML value cannot contain ": "
+        final Pattern plainWithColon = Pattern.compile("^\\s+(?:description|summary): (?![\"'>|{]).*: .*$");
+
+        // 2.Act
+        final List<String> broken = openapiYaml.lines()
+                .filter(line -> plainWithColon.matcher(line).matches())
+                .collect(Collectors.toList());
+
+        // 3.Assert
+        assertEquals(List.of(), broken);
+    }
+
     private static ApiIndexDto sampleApiIndexDto() {
         final UriInfo uriInfo = Mockito.mock(UriInfo.class);
         Mockito.when(uriInfo.getBaseUriBuilder())

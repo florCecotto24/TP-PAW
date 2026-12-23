@@ -1509,7 +1509,7 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          description: "El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia."
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1615,7 +1615,7 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          description: "El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia."
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1632,7 +1632,7 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          description: "El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia."
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
