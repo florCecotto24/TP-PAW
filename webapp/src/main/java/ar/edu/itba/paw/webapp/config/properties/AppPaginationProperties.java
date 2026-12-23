@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * UI-layer page sizes bound from {@code app.pagination.*}. Lives in the webapp module because
- * pagination is a UI concern (clamping, page-param redirects, choosing how many cards to render).
+ * pagination is a UI concern (how many cards to render, how many a request may ask for).
  * The DAOs paginate with SQL {@code LIMIT}/{@code OFFSET} using these same sizes.
  *
  * Architectural rule: services do not read these sizes. Controllers inject this component and
@@ -47,8 +47,7 @@ public final class AppPaginationProperties {
     @Autowired
     public AppPaginationProperties(final Environment environment) {
         this.uiPageSize = readPositiveInt(environment, UI_PAGE_SIZE, FALLBACK_UI_PAGE_SIZE);
-        final Integer legacyDefault = environment.getProperty(DEFAULT_PAGE_SIZE, Integer.class);
-        this.defaultPageSize = legacyDefault != null && legacyDefault > 0 ? legacyDefault : this.uiPageSize;
+        this.defaultPageSize = readPositiveInt(environment, DEFAULT_PAGE_SIZE, this.uiPageSize);
         this.carPublicReviewsPageSize = readPositiveInt(
                 environment, LISTING_PUBLIC_REVIEWS_PAGE_SIZE, FALLBACK_LISTING_PUBLIC_REVIEWS_PAGE_SIZE);
         this.adminReservationChatPageSize = readPositiveInt(
@@ -103,7 +102,7 @@ public final class AppPaginationProperties {
         return similarCarsPageSize;
     }
 
-    /** Upper bound for {@code pageSize} query params (anti-abuse clamp). */
+    /** Upper bound for {@code pageSize} query params: a larger one is a 400. */
     public int getMaxPageSize() {
         return maxPageSize;
     }

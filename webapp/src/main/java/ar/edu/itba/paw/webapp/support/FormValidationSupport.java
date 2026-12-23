@@ -22,8 +22,8 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 
 /**
- * Runs Bean Validation with explicit groups on REST request bodies, then optional Spring {@link org.springframework.validation.Validator}s
- * (same cross-field rules as legacy MVC forms).
+ * Runs Bean Validation with explicit groups on REST request bodies, then the Spring
+ * {@link org.springframework.validation.Validator}s that support the form.
  */
 @Component
 public final class FormValidationSupport {

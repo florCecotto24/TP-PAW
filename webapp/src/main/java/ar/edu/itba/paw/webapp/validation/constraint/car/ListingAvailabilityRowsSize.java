@@ -13,8 +13,7 @@ import ar.edu.itba.paw.webapp.validation.car.ListingAvailabilityRowsSizeValidato
 
 /**
  * {@code Size}-style bound on a {@code List<?>} of availability rows resolved at runtime
- * against {@link ar.edu.itba.paw.policy.ListingFormValidationPolicy}. Replaces hardcoded
- * {@code @Size(min = ..., max = 10)} usage so the count limit lives in
+ * against {@link ar.edu.itba.paw.policy.ListingFormValidationPolicy}: the limits come from
  * {@code app.validation.listing-availability-rows-*}.
  */
 @Documented
@@ -24,9 +23,8 @@ import ar.edu.itba.paw.webapp.validation.car.ListingAvailabilityRowsSizeValidato
 public @interface ListingAvailabilityRowsSize {
 
     /**
-     * If {@code true} the policy minimum is enforced (used by the create form, where at least
-     * one row is required); when {@code false} only the maximum is enforced (edit form, which
-     * tolerates an empty list because the controller maps that to "redirect to detail").
+     * {@code true} enforces the policy minimum and maximum; {@code false} only the maximum, so an empty list
+     * is valid.
      */
     boolean enforceMinimum();
 

@@ -13,8 +13,7 @@ import ar.edu.itba.paw.webapp.validation.car.ListingMinimumRentalDaysValidator;
 
 /**
  * Numeric range bound on the {@code minimumRentalDays} listing form field, resolved at runtime
- * against {@link ar.edu.itba.paw.policy.ListingFormValidationPolicy}. Replaces the hardcoded
- * {@code @Min(1) @Max(365)} pair so both ends live in
+ * against {@link ar.edu.itba.paw.policy.ListingFormValidationPolicy}: both ends come from
  * {@code app.validation.listing-minimum-rental-days-{min,max}}.
  */
 @Documented

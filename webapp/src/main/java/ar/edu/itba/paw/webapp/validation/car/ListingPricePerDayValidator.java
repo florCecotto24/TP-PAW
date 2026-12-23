@@ -81,8 +81,7 @@ public final class ListingPricePerDayValidator
             return "";
         }
         String result = template;
-        // Bean Validation uses {key} placeholders too; we resolve them by simple replacement so
-        // both the legacy hardcoded messages and the new {min}/{integer}/{fraction} ones work.
+        // {min}, {integer} and {fraction} are not attributes of the annotation, so Bean Validation cannot fill them.
         final Map<String, Object> safe = new HashMap<>(placeholders);
         for (final Map.Entry<String, Object> entry : safe.entrySet()) {
             result = result.replace("{" + entry.getKey() + "}", String.valueOf(entry.getValue()));
