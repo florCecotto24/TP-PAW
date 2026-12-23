@@ -34,6 +34,7 @@ import ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException;
 import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
+import ar.edu.itba.paw.exception.user.ProfileDocumentMissingException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
@@ -564,6 +565,28 @@ public class UserServiceImplTest {
 
         // 3. Assert
         Assertions.assertSame(created, result);
+    }
+
+    @Test
+    public void testAnIdentityDocumentThatWasNeverUploadedCannotBeValidated() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L))
+                .thenReturn(Optional.of(User.identities(1L, "a@test.com", "Ada", "Lovelace")));
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(ProfileDocumentMissingException.class,
+                () -> userService.updateIdentityValidated(1L, true));
+    }
+
+    @Test
+    public void testALicenseDocumentThatWasNeverUploadedCannotBeValidated() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L))
+                .thenReturn(Optional.of(User.identities(1L, "a@test.com", "Ada", "Lovelace")));
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(ProfileDocumentMissingException.class,
+                () -> userService.updateLicenseValidated(1L, true));
     }
 
     @Test

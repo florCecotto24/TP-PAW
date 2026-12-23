@@ -31,6 +31,7 @@ import ar.edu.itba.paw.exception.user.InvalidCbuFormatException;
 import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
+import ar.edu.itba.paw.exception.user.ProfileDocumentMissingException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
@@ -593,14 +594,22 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void updateIdentityValidated(final long userId, final boolean validated) {
-        userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        final User user = userDao.getUserById(userId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        if (validated && user.getIdentityFileId().isEmpty()) {
+            throw new ProfileDocumentMissingException();
+        }
         userDao.updateIdentityValidated(userId, validated);
     }
 
     @Override
     @Transactional
     public void updateLicenseValidated(final long userId, final boolean validated) {
-        userDao.getUserById(userId).orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        final User user = userDao.getUserById(userId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        if (validated && user.getLicenseFileId().isEmpty()) {
+            throw new ProfileDocumentMissingException();
+        }
         userDao.updateLicenseValidated(userId, validated);
     }
 

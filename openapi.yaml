@@ -424,6 +424,8 @@ paths:
             (`admin.block.cannotBlockSelf`) o la de quien le dio el rol (`admin.block.cannotBlockGrantor`), o
             desbloquear a un dueño que todavía debe comprobantes
             de reembolso vencidos (`admin.unblock.refundsOverdue`): no se puede hasta que los suba.
+            También si un admin quiso marcar como validado un documento que el usuario no subió
+            (`user.profile.document.missing`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
