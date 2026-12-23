@@ -37,7 +37,7 @@ export default function LoginPage() {
     return () => document.body.classList.remove('auth-page');
   }, []);
 
-  // Already signed in (e.g. the session came back while RequireAuth had sent us here): go where we were.
+  // Already signed in: there is nothing to ask for here.
   useEffect(() => {
     if (status === 'authenticated') navigate(redirectTo, { replace: true });
   }, [status, redirectTo, navigate]);

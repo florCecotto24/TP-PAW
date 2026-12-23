@@ -36,6 +36,11 @@ export interface SessionState extends PersistedSession {
   error: string | null;
 
   login: (email: string, password: string) => Promise<void>;
+  /**
+   * Signs in again with the password the signed-in user has just set. The session stays 'authenticated'
+   * meanwhile, so the guarded screen is not left; if it cannot be renewed, it ends.
+   */
+  renewSession: (email: string, newPassword: string) => Promise<void>;
   /** Verifies a pending account with its mailed code and signs in: the code, used once, gives the session. */
   verifyEmailAndSignIn: (email: string, code: string) => Promise<void>;
   logout: () => void;
@@ -171,6 +176,25 @@ export const useSessionStore = create<SessionState>((set, get) => {
     ? canonicalApiUserPath(persisted!.currentUserUri!)
     : null;
 
+  async function signIn(email: string, password: string): Promise<UserDto> {
+    // 1) Basic -> tokens in headers + Link rel="authenticated-user".
+    //    The callbacks (onTokens/onAuthenticatedUser) update the store.
+    await sessionClient.loginBasic(email, password);
+
+    const userUri = get().currentUserUri;
+    if (!get().accessToken || !userUri) {
+      throw new Error('login.missingCredentials');
+    }
+
+    // 2) Follow the user's URN to fetch their PRIVATE UserDto (it is the user's own account: it needs
+    //    email/cbu/role; the navbar and guards read currentUser.role). The server allows it as self.
+    const res = await sessionClient.follow<UserDto>(userUri, {
+      accept: MediaTypes.userPrivate,
+    });
+    set({ currentUser: res.data, status: 'authenticated' });
+    return res.data;
+  }
+
   return {
   accessToken: hasSession ? persisted!.accessToken : null,
   refreshToken: hasSession ? persisted!.refreshToken : null,
@@ -196,26 +220,20 @@ export const useSessionStore = create<SessionState>((set, get) => {
     }
     set({ status: 'authenticating', error: null });
     try {
-      // 1) Basic -> tokens in headers + Link rel="authenticated-user".
-      //    The callbacks (onTokens/onAuthenticatedUser) update the store.
-      await sessionClient.loginBasic(email, password);
-
-      const userUri = get().currentUserUri;
-      if (!get().accessToken || !userUri) {
-        throw new Error('login.missingCredentials');
-      }
-
-      // 2) Follow the user's URN to fetch their PRIVATE UserDto (it is the user's own account: it needs
-      //    email/cbu/role; the navbar and guards read currentUser.role). The server allows it as self.
-      const res = await sessionClient.follow<UserDto>(userUri, {
-        accept: MediaTypes.userPrivate,
-      });
-      set({ currentUser: res.data, status: 'authenticated' });
-      hydrateLocaleFromUser(res.data);
+      hydrateLocaleFromUser(await signIn(email, password));
     } catch (err) {
       get().logout();
       set({ status: 'error', error: err instanceof Error ? err.message : 'login.failed' });
       throw err;
+    }
+  },
+
+  renewSession: async (email, newPassword) => {
+    userFetchSeq++;
+    try {
+      await signIn(email, newPassword);
+    } catch {
+      get().logout();
     }
   },
 

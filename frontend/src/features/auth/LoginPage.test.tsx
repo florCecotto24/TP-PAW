@@ -25,7 +25,7 @@ describe('LoginPage', () => {
   });
 
   it('testAnAuthenticatedSessionGoesBackToWhereItCameFrom', async () => {
-    // 1.Arrange — RequireAuth sent us here, then the session came back (re-login after a password change)
+    // 1.Arrange
     useSessionStore.setState({ status: 'authenticated' });
 
     // 2.Act

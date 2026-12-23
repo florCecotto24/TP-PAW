@@ -42,11 +42,7 @@ export default function PasswordCard({
       const email = context?.email;
       const newPassword = variables.password;
       if (email && newPassword) {
-        try {
-          await useSessionStore.getState().login(email, newPassword);
-        } catch {
-          // login() already logged out.
-        }
+        await useSessionStore.getState().renewSession(email, newPassword);
       }
     },
     onError: (err) => {
