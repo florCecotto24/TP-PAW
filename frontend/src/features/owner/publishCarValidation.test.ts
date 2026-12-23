@@ -77,6 +77,8 @@ describe('the fields of the publish form', () => {
     ['0', 'minimumRentalDaysInvalid'],
     ['2.7', 'minimumRentalDaysInvalid'],
     ['1', null],
+    ['30', null],
+    ['31', 'minimumRentalDaysTooLong'],
   ])('testTheMinimumRentalDays_%s', (days, error) => {
     // 1.Arrange / 2.Act / 3.Assert
     expect(validatePublishMinimumRentalDays(days)).toBe(error && `owner.publish.errors.${error}`);

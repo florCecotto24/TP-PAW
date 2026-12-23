@@ -86,6 +86,9 @@ export function validatePublishMinimumRentalDays(raw: string): string | null {
   if (!Number.isInteger(minDays) || minDays < 1) {
     return 'owner.publish.errors.minimumRentalDaysInvalid';
   }
+  if (minDays > getClientConfig().maxBillableDays) {
+    return 'owner.publish.errors.minimumRentalDaysTooLong';
+  }
   return null;
 }
 
@@ -173,6 +176,7 @@ export function publishValidationI18nParams() {
   const upload = uploadLimits();
   return {
     min: limits.yearMin,
+    maxRentalDays: getClientConfig().maxBillableDays,
     max: currentCarYearMax(),
     brandMin: limits.brandMinLength,
     brandMax: limits.brandMaxLength,

@@ -90,7 +90,7 @@ async function saveAnswered(status: number, body: unknown) {
       : new Response(JSON.stringify(CAR), { status: 200 }));
   renderDetail();
   fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
-  fireEvent.change(screen.getByLabelText('Días mínimos de alquiler'), { target: { value: '400' } });
+  fireEvent.change(screen.getByLabelText('Días mínimos de alquiler'), { target: { value: '20' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   return screen.findByRole('alert');
 }
@@ -114,7 +114,7 @@ describe('OwnerCarDetailPage', () => {
   });
 
   it.each([
-    ['minimumRentalDays', 'Días mínimos de alquiler', 'Los días mínimos de alquiler deben estar entre 1 y 365'],
+    ['minimumRentalDays', 'Días mínimos de alquiler', 'Los días mínimos de alquiler deben estar entre 1 y 30'],
     ['description', 'Descripción', 'La descripción es demasiado larga'],
   ])('testARejectedFieldShowsTheReasonNextToIt_%s', async (field, label, message) => {
     // 1.Arrange / 2.Act

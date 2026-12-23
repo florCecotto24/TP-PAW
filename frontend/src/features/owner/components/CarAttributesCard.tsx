@@ -96,7 +96,8 @@ interface CarAttributesFormProps extends CarAttributesCardProps {
 function CarAttributesForm({ car, busy, onSave, onSaved, onCancel }: CarAttributesFormProps) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
-  const { descriptionMaxLength } = carValidationLimits(useClientConfig());
+  const clientConfig = useClientConfig();
+  const { descriptionMaxLength } = carValidationLimits(clientConfig);
   const [description, setDescription] = useState(car.description ?? '');
   const [minDays, setMinDays] = useState(String(car.minimumRentalDays ?? 1));
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
@@ -162,6 +163,7 @@ function CarAttributesForm({ car, busy, onSave, onSaved, onCancel }: CarAttribut
           id="detailMinDays"
           type="number"
           min={1}
+          max={clientConfig.maxBillableDays}
           className={`form-control${minDaysError ? ' is-invalid' : ''}`}
           style={{ maxWidth: '10rem' }}
           value={minDays}
