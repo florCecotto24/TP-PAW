@@ -624,6 +624,18 @@ public class UserServiceImplTest {
     }
 
     @Test
+    public void testPatchUserRejectsAnAdminChangingAnotherUsersCbu() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
+        Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
+        Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
+        final UserPatchCommand patch = UserPatchCommand.builder().cbu("2850590940090418135201").build();
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 9L, 0));
+    }
+
+    @Test
     public void testPatchUserRejectsAdminFieldsFromAUserBeforeThePassword() {
         // 1. Arrange
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
