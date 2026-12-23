@@ -149,6 +149,7 @@ export interface UserContactView {
   cbu?: string | null;
   /** The account was deleted: no contact details, placeholder names. */
   deleted: boolean;
+  hasProfilePicture?: boolean;
   links: Record<string, string>;
 }
 

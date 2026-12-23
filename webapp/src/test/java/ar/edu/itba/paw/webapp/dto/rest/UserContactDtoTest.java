@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -15,6 +16,7 @@ import javax.ws.rs.core.UriInfo;
 
 import org.junit.jupiter.api.Test;
 
+import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.user.User;
 
 class UserContactDtoTest {
@@ -81,6 +83,54 @@ class UserContactDtoTest {
         // 3.Assert
         assertEquals("ada@example.com", dto.getEmail());
         assertEquals("1155550000", dto.getPhoneNumber());
+    }
+
+    @Test
+    void testFromUserWithAPhotoSaysSo() {
+        // 1.Arrange
+        final User user = userWithAPhoto();
+
+        // 2.Act
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
+
+        // 3.Assert
+        assertTrue(dto.getHasProfilePicture());
+    }
+
+    @Test
+    void testFromUserWithoutAPhotoSaysSoAndKeepsItsLink() {
+        // 1.Arrange
+        final User user = User.identities(42L, "ada@example.com", "Ada", "Lovelace");
+
+        // 2.Act
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
+
+        // 3.Assert — the link is where the first photo is uploaded
+        assertFalse(dto.getHasProfilePicture());
+        assertEquals("http://localhost/webapp/api/users/42/profile-picture", dto.getLinks().getProfilePicture());
+    }
+
+    @Test
+    void testFromDeletedUserHasNoPhoto() {
+        // 1.Arrange
+        final User user = userWithAPhoto();
+        user.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
+
+        // 2.Act
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
+
+        // 3.Assert
+        assertFalse(dto.getHasProfilePicture());
+    }
+
+    private static User userWithAPhoto() {
+        return User.builder()
+                .id(42L)
+                .email("ada@example.com")
+                .forename("Ada")
+                .surname("Lovelace")
+                .profilePicture(Image.identified(7L, "photo.jpg", "image/jpeg", new byte[] { 1 }))
+                .build();
     }
 
     private static User deletedUser() {

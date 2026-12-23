@@ -13,6 +13,7 @@ export interface DisplayableUser {
   forename?: string | null;
   surname?: string | null;
   deleted?: boolean;
+  hasProfilePicture?: boolean;
   links?: { profilePicture?: string; [rel: string]: string | undefined } | null;
 }
 
@@ -37,6 +38,7 @@ export function displayedUser(
     forename,
     surname,
     name: `${forename} ${surname}`.trim(),
-    avatarUrl: profilePictureAssetUrl(user.links),
+    // The link is there without a photo too (it is where the first one is uploaded), but its GET is a 404.
+    avatarUrl: user.hasProfilePicture === false ? null : profilePictureAssetUrl(user.links),
   };
 }

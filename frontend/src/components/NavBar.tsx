@@ -53,7 +53,9 @@ export default function NavBar() {
     void persistLocaleToServer(next);
   }
 
-  const avatarUrl = resolveProfilePictureAssetUrl(currentUser?.links, currentUserUri);
+  const avatarUrl = currentUser?.hasProfilePicture === false
+    ? null
+    : resolveProfilePictureAssetUrl(currentUser?.links, currentUserUri);
 
   const onAuthPage = AUTH_PATHS.some((p) => location.pathname.startsWith(p));
   const loginState = onAuthPage ? undefined : { from: location.pathname + location.search };

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { UserDto } from '../api/types';
 import i18n from '../i18n';
 import NavBar from './NavBar';
 import { useSessionStore } from '../session/sessionStore';
@@ -47,6 +48,29 @@ describe('NavBar', () => {
     expect(screen.getByRole('link', { name: 'Ingresar' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Registrarse' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Menú de tu cuenta' })).toBeNull();
+  });
+
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])('testTheAvatarOnlyAsksForAPhotoThatExists(%s)', (hasProfilePicture, photos) => {
+    // 1.Arrange — the link is there with and without a photo
+    act(() => useSessionStore.setState({
+      status: 'authenticated',
+      currentUser: {
+        forename: 'Ada',
+        surname: 'Lovelace',
+        deleted: false,
+        hasProfilePicture,
+        links: { self: '/api/users/42', profilePicture: '/api/users/42/profile-picture' },
+      } as unknown as UserDto,
+    }));
+
+    // 2.Act
+    renderNavBar();
+
+    // 3.Assert
+    expect(document.querySelectorAll('img[src*="profile-picture"]')).toHaveLength(photos);
   });
 
   it('testTogglerOpensMenu', async () => {

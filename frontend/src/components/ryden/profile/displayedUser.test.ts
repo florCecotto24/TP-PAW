@@ -50,6 +50,23 @@ describe('displayedUser', () => {
     expect(shown.avatarUrl).toContain('/users/42/profile-picture');
   });
 
+  it('testUserWithoutAPictureHasNoAvatarEvenIfThePictureLinkIsPresent', () => {
+    // 1.Arrange — the link is there to upload the first one
+    const user = {
+      forename: 'Ada',
+      surname: 'Lovelace',
+      deleted: false,
+      hasProfilePicture: false,
+      links: { self: '/api/users/42', profilePicture: '/api/users/42/profile-picture' },
+    };
+
+    // 2.Act
+    const shown = displayedUser(user, DELETED_LABEL);
+
+    // 3.Assert
+    expect(shown.avatarUrl).toBeNull();
+  });
+
   it('testUserNotYetLoadedShowsNothing', () => {
     // 1.Arrange — no user: the query has not answered yet
 

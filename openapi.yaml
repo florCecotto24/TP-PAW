@@ -3142,12 +3142,13 @@ components:
           description: >
             True si la cuenta fue borrada. forename y surname quedan con valores de reemplazo
             (el cliente muestra un texto traducido); los links son sólo self, cars y reviews.
+        hasProfilePicture: { type: boolean, readOnly: true, description: "True si tiene foto: sin ella, el link existe y su GET da 404." }
         ratingAsRider: { type: number, nullable: true }
         ratingAsOwner: { type: number, nullable: true }
         links:
           allOf:
             - $ref: "#/components/schemas/UserLinks"
-          description: self, profilePicture (siempre — presencia de bytes vía hasProfilePicture / GET), cars, reviews. Si deleted=true, sólo self, cars y reviews.
+          description: self, profilePicture (siempre; si hay foto lo dice hasProfilePicture), cars, reviews. Si deleted=true, sólo self, cars y reviews.
 
     UserContactDto:
       type: object
@@ -3162,10 +3163,11 @@ components:
         phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la cuenta fue borrada. }
         cbu: { type: string, nullable: true, description: "CBU para transferir el pago (rider a dueño) o el reembolso (dueño a rider). Null si no lo cargó o si la cuenta fue borrada." }
         deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
+        hasProfilePicture: { type: boolean, readOnly: true, description: "True si tiene foto: sin ella, el link existe y su GET da 404." }
         links:
           allOf:
             - $ref: "#/components/schemas/UserLinks"
-          description: self y profilePicture (bytes vía GET; presencia vía hasProfilePicture del user). Si deleted=true, sólo self.
+          description: self y profilePicture (siempre; si hay foto lo dice hasProfilePicture). Si deleted=true, sólo self.
 
     UserPrivateDto:
       type: object
