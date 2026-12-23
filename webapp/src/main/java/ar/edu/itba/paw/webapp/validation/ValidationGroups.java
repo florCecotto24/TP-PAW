@@ -2,7 +2,7 @@ package ar.edu.itba.paw.webapp.validation;
 
 /**
  * Marker interfaces for Bean Validation {@code groups} (never implemented by types).
- * Use with {@link org.springframework.validation.annotation.Validated} on controller parameters.
+ * {@code FormValidationSupport} validates a request body with the ones that apply to it.
  */
 public final class ValidationGroups {
 
@@ -13,11 +13,7 @@ public final class ValidationGroups {
     public interface OnRegistration {
     }
 
-    /** Profile data update ({@code /profile} POST). */
-    public interface OnProfileUpdate {
-    }
-
-    /** Profile password change ({@code /profile/password} POST). */
+    /** Password change by the signed-in user ({@code PATCH /users/{id}}). */
     public interface OnProfilePassword {
     }
 
@@ -25,14 +21,11 @@ public final class ValidationGroups {
     public interface OnPasswordReset {
     }
 
-    /** Owner listing edit form ({@code /my-listings/{id}/edit}). */
-    public interface OnListingEdit {
-    }
-
-    /** Publish car wizard submit ({@code /publish-car} POST). */
+    /** {@code POST /cars}. */
     public interface OnPublishCar {
     }
 
+    /** {@code POST /cars/{id}/availabilities} that offers days. */
     public interface OnCreateListing {
     }
 
@@ -42,14 +35,6 @@ public final class ValidationGroups {
 
     /** {@code PATCH /cars/{id}/availabilities/{availabilityId}}: the fields sent; the absent ones are null. */
     public interface OnPatchAvailability {
-    }
-
-    /** Email verification submit ({@code /verify-email} POST). */
-    public interface OnVerifyEmail {
-    }
-
-    /** Email verification code resend ({@code /verify-email/resend} POST). */
-    public interface OnResendVerification {
     }
 
     /** {@code POST /users} with the {@code admin} role. */

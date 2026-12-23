@@ -10,21 +10,18 @@ public final class ReservationMessageAttachmentDto {
     private final String contentType;
     private final long sizeBytes;
     private final ChatAttachmentKind kind;
-    private final String url;
 
     public ReservationMessageAttachmentDto(
             final long fileId,
             final String fileName,
             final String contentType,
             final long sizeBytes,
-            final ChatAttachmentKind kind,
-            final String url) {
+            final ChatAttachmentKind kind) {
         this.fileId = fileId;
         this.fileName = fileName;
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
         this.kind = kind;
-        this.url = url;
     }
 
     public long getFileId() {
@@ -45,9 +42,5 @@ public final class ReservationMessageAttachmentDto {
 
     public ChatAttachmentKind getKind() {
         return kind;
-    }
-
-    public String getUrl() {
-        return url;
     }
 }
