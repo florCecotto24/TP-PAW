@@ -21,17 +21,18 @@ public final class CarCoverPictures {
         if (carIds == null || carIds.isEmpty()) {
             return Map.of();
         }
+        // The display order is unique within a car, so the database returns one row per car, not its whole gallery.
         final List<Object[]> rows = em.createQuery(
                         "SELECT cp.car.id, cp.id FROM CarPicture cp "
                                 + "WHERE cp.car.id IN :carIds AND cp.image IS NOT NULL "
-                                + "ORDER BY cp.car.id ASC, cp.displayOrder ASC",
+                                + "AND cp.displayOrder = (SELECT MIN(other.displayOrder) FROM CarPicture other "
+                                + "WHERE other.car.id = cp.car.id AND other.image IS NOT NULL)",
                         Object[].class)
                 .setParameter("carIds", carIds)
                 .getResultList();
         final Map<Long, Long> coverByCar = new HashMap<>();
         for (final Object[] row : rows) {
-            // The first row of each car has its lowest display order.
-            coverByCar.putIfAbsent(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+            coverByCar.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
         }
         return coverByCar;
     }
