@@ -164,7 +164,7 @@ public class UserController {
     }
 
     // Self covers the holder of a mailed reset or verification code too (Basic email:code, only for its own account).
-    // Which fields each caller may change is enforced in UserService#patchUser. Every caller let in may read the
+    // Per-field permissions are checked by UserResourceAccess from UserPatchSupport. Every caller let in may read the
     // private view, so it is the type of the body and of the answer.
     @PATCH
     @Path("/{id}")

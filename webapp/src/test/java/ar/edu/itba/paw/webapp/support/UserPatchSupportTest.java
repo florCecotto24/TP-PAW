@@ -1,37 +1,43 @@
 package ar.edu.itba.paw.webapp.support;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
-
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
+import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
 import ar.edu.itba.paw.models.security.UserRole;
+import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.form.user.UserPatchForm;
 import ar.edu.itba.paw.webapp.security.auth.AccountCodeAuthenticationToken;
 import ar.edu.itba.paw.webapp.security.auth.RydenAuthorities;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 
+@ExtendWith(MockitoExtension.class)
 class UserPatchSupportTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    @Mock
+    private UserService userService;
 
     private UserPatchSupport support;
 
     @BeforeEach
     void setUp() {
-        support = new UserPatchSupport(null, null, null, null, null, null);
+        final UserResourceAccess userResourceAccess = new UserResourceAccess(null, userService);
+        support = new UserPatchSupport(userService, null, null, null, null, null, userResourceAccess);
         SecurityContextHolder.clearContext();
     }
 
@@ -41,131 +47,45 @@ class UserPatchSupportTest {
     }
 
     @Test
-    void testPasswordResetOtpAllowsPasswordAndConfirmationOnly() {
+    void testApplyRejectsUnauthorizedEmailVerificationPatch() {
         // 1.Arrange
-        setPasswordResetOtpAuthentication();
+        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
         final UserPatchForm form = new UserPatchForm();
-        form.setPassword("newPass12");
-        form.setPasswordConfirm("newPass12");
-        final UserPatchCommand command = newPasswordCommand().build();
-
-        // 2.Act / 3.Assert
-        assertDoesNotThrow(() -> support.assertPasswordResetOtpPatchAllowed(form, command));
-    }
-
-    @Test
-    void testPasswordResetOtpRejectsProfileFields() {
-        // 1.Arrange
-        setPasswordResetOtpAuthentication();
-        final UserPatchForm form = new UserPatchForm();
-        form.setPassword("newPass12");
-        form.setPasswordConfirm("newPass12");
-        form.setForename("Ada");
-        final UserPatchCommand command = newPasswordCommand().forename("Ada").build();
-
-        // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
-    }
-
-    @Test
-    void testPasswordResetOtpRejectsAdminFields() {
-        // 1.Arrange
-        setPasswordResetOtpAuthentication();
-        final UserPatchForm form = new UserPatchForm();
-        form.setPassword("newPass12");
-        form.setPasswordConfirm("newPass12");
-        form.setBlocked(Boolean.TRUE);
-        final UserPatchCommand command = newPasswordCommand().blocked(Boolean.TRUE).build();
-
-        // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
-    }
-
-    @Test
-    void testPasswordResetOtpRejectsCurrentPasswordField() {
-        // 1.Arrange
-        setPasswordResetOtpAuthentication();
-        final UserPatchForm form = new UserPatchForm();
-        form.setPassword("newPass12");
-        form.setPasswordConfirm("newPass12");
-        form.setCurrentPassword("oldPass12");
-        final UserPatchCommand command = UserPatchCommand.builder()
-                .passwordChange("oldPass12", "newPass12", "newPass12").build();
-
-        // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
-    }
-
-    @Test
-    void testNormalAuthenticationKeepsProfilePatchAllowedForServiceAuthorization() {
-        // 1.Arrange
-        final UserPatchForm form = new UserPatchForm();
-        form.setForename("Ada");
-        final UserPatchCommand command = UserPatchCommand.builder().forename("Ada").build();
-
-        // 2.Act / 3.Assert
-        assertDoesNotThrow(() -> support.assertPasswordResetOtpPatchAllowed(form, command));
-    }
-
-    @Test
-    void testPasswordResetOtpRejectsEmailVerification() {
-        // 1.Arrange
-        setPasswordResetOtpAuthentication();
-        final UserPatchForm form = new UserPatchForm();
-        form.setPassword("newPass12");
-        form.setPasswordConfirm("newPass12");
         form.setEmailVerified(Boolean.TRUE);
-        final UserPatchCommand command = newPasswordCommand().build();
+        form.setForename("Ada");
 
         // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> support.assertPasswordResetOtpPatchAllowed(form, command));
+        assertThrows(AccessDeniedException.class, () -> support.apply(7L, form, null, null, null, null));
     }
 
     @Test
-    void testEmailVerificationOtpAllowsEmailVerifiedTrueAlone() {
+    void testApplyRejectsUnauthorizedPasswordResetPatch() {
         // 1.Arrange
-        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
-        final UserPatchForm form = verifiedForm(Boolean.TRUE);
-        final UserPatchCommand command = UserPatchCommand.builder().build();
-
-        // 2.Act / 3.Assert
-        assertDoesNotThrow(() -> support.assertEmailVerificationOtpPatchAllowed(form, command));
-    }
-
-    @Test
-    void testEmailVerificationOtpRejectsEmailVerifiedFalse() {
-        // 1.Arrange
-        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
-        final UserPatchForm form = verifiedForm(Boolean.FALSE);
-        final UserPatchCommand command = UserPatchCommand.builder().build();
-
-        // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
-    }
-
-    @Test
-    void testEmailVerificationOtpRejectsAPasswordChange() {
-        // 1.Arrange
-        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
-        final UserPatchForm form = verifiedForm(Boolean.TRUE);
+        setCodeAuthentication(RydenAuthorities.PASSWORD_RESET_OTP);
+        final UserPatchForm form = new UserPatchForm();
         form.setPassword("newPass12");
         form.setPasswordConfirm("newPass12");
-        final UserPatchCommand command = newPasswordCommand().build();
+        form.setForename("Ada");
+        Mockito.when(userService.getUserById(7L))
+                .thenReturn(Optional.of(User.identities(7L, "user@example.com", "Ada", "Lovelace")));
 
         // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+        assertThrows(AccessDeniedException.class, () -> support.apply(7L, form, null, null, null, null));
     }
 
     @Test
-    void testEmailVerificationOtpRejectsProfileFields() {
+    void testApplyRejectsEmailVerifiedFromSignedInSession() {
         // 1.Arrange
-        setCodeAuthentication(RydenAuthorities.EMAIL_VERIFICATION_OTP);
-        final UserPatchForm form = verifiedForm(Boolean.TRUE);
-        form.setForename("Ada");
-        final UserPatchCommand command = UserPatchCommand.builder().forename("Ada").build();
+        final RydenUserDetails viewer = RydenUserDetails.builder()
+                .userId(7L)
+                .email("user@example.com")
+                .authorities(List.of())
+                .build();
+        final UserPatchForm form = new UserPatchForm();
+        form.setEmailVerified(Boolean.TRUE);
 
         // 2.Act / 3.Assert
-        assertThrows(AccessDeniedException.class, () -> support.assertEmailVerificationOtpPatchAllowed(form, command));
+        assertThrows(AccessDeniedException.class, () -> support.apply(7L, form, viewer, null, null, null));
     }
 
     @Test
@@ -179,20 +99,6 @@ class UserPatchSupportTest {
 
         // 3.Assert
         assertEquals(UserRole.ADMIN, command.getRole());
-    }
-
-    private static UserPatchCommand.Builder newPasswordCommand() {
-        return UserPatchCommand.builder().passwordChange(null, "newPass12", "newPass12");
-    }
-
-    private static UserPatchForm verifiedForm(final Boolean emailVerified) {
-        final UserPatchForm form = new UserPatchForm();
-        form.setEmailVerified(emailVerified);
-        return form;
-    }
-
-    private static void setPasswordResetOtpAuthentication() {
-        setCodeAuthentication(RydenAuthorities.PASSWORD_RESET_OTP);
     }
 
     private static void setCodeAuthentication(final String authority) {

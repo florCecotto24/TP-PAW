@@ -34,7 +34,6 @@ import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
-import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
@@ -250,7 +249,6 @@ public class UserServiceImpl implements UserService {
         final User user = userDao.getUserByIdForUpdate(userId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         assertSessionStillHolds(user, actingUserId, actingPasswordVersion);
-        assertCanPatchUser(userId, patch, actingUserId);
         if (user.isDeleted()) {
             throw new UserDeletedException();
         }
@@ -313,26 +311,6 @@ public class UserServiceImpl implements UserService {
                 : userDao.findPasswordVersion(actingUserId);
         if (currentVersion.filter(version -> version == actingPasswordVersion).isEmpty()) {
             throw new SessionRevokedException();
-        }
-    }
-
-    private void assertCanPatchUser(
-            final long userId,
-            final UserPatchCommand patch,
-            final long actingUserId) {
-        final boolean isSelf = userId == actingUserId;
-        if (patch.hasProfileFields() || patch.hasAdminFields()) {
-            final boolean isAdmin = findRolesForUser(actingUserId).contains(UserRole.ADMIN);
-            if (patch.hasProfileFields() && !isSelf && !isAdmin) {
-                throw new UserForbiddenException();
-            }
-            if (patch.hasAdminFields() && !isAdmin) {
-                throw new AdminPromoterNotAdminException();
-            }
-        }
-        // Payments and refunds go to the CBU: not even an admin sets it for someone else.
-        if ((patch.hasPasswordChange() || patch.getCbu() != null) && !isSelf) {
-            throw new UserForbiddenException();
         }
     }
 

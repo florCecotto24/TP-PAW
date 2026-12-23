@@ -45,6 +45,7 @@ public final class UserPatchSupport {
     private final TokenService tokenService;
     private final FormValidationSupport formValidationSupport;
     private final UserRepresentationSupport userRepresentationSupport;
+    private final UserResourceAccess userResourceAccess;
 
     @Autowired
     public UserPatchSupport(
@@ -53,13 +54,15 @@ public final class UserPatchSupport {
             final EmailVerificationService emailVerificationService,
             final TokenService tokenService,
             final FormValidationSupport formValidationSupport,
-            final UserRepresentationSupport userRepresentationSupport) {
+            final UserRepresentationSupport userRepresentationSupport,
+            final UserResourceAccess userResourceAccess) {
         this.userService = userService;
         this.passwordResetService = passwordResetService;
         this.emailVerificationService = emailVerificationService;
         this.tokenService = tokenService;
         this.formValidationSupport = formValidationSupport;
         this.userRepresentationSupport = userRepresentationSupport;
+        this.userResourceAccess = userResourceAccess;
     }
 
     public Response apply(
@@ -71,7 +74,9 @@ public final class UserPatchSupport {
             final HttpServletResponse servletResponse) {
         final UserPatchCommand command = toPatchCommand(patch);
         if (isEmailVerificationOtpPatch()) {
-            assertEmailVerificationOtpPatchAllowed(patch, command);
+            if (!userResourceAccess.canVerifyEmailWithCode(userId, patch, command)) {
+                throw new AccessDeniedException(MessageKeys.ERROR_FORBIDDEN);
+            }
             final AccountCodeAuthenticationToken otp = accountCodeOf(userId);
             emailVerificationService.verifyEmailAndConsumeCode(otp.getPrincipal().getUsername(), otp.getCode());
             // Used once, the code gives the normal session a password would (access and refresh tokens).
@@ -79,13 +84,14 @@ public final class UserPatchSupport {
         } else if (isPasswordResetOtpPatch()) {
             final User user = userService.getUserById(userId)
                     .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-            assertPasswordResetOtpPatchAllowed(patch, command);
+            if (!userResourceAccess.canResetPasswordWithCode(userId, patch, command)) {
+                throw new AccessDeniedException(MessageKeys.ERROR_FORBIDDEN);
+            }
             validatePasswordReset(patch);
             completePasswordReset(user, patch);
         } else {
-            if (patch.getEmailVerified() != null) {
-                // Verification is the only way to change it, and a session belongs to a verified account.
-                throw new AccessDeniedException("The email is verified with the mailed code only.");
+            if (!userResourceAccess.canPatchSignedInUser(userId, patch, command, viewer)) {
+                throw new AccessDeniedException(MessageKeys.ERROR_FORBIDDEN);
             }
             if (patch.getPassword() != null) {
                 validatePasswordChange(patch);
@@ -144,37 +150,6 @@ public final class UserPatchSupport {
                 SecurityContextHolder.getContext().getAuthentication());
     }
 
-    /** A verification code can only set {@code emailVerified} to {@code true}, alone. */
-    public void assertEmailVerificationOtpPatchAllowed(
-            final UserPatchForm patch,
-            final UserPatchCommand command) {
-        if (!isEmailVerificationOtpPatch()) {
-            return;
-        }
-        if (!Boolean.TRUE.equals(patch.getEmailVerified())
-                || command.hasProfileFields()
-                || command.hasAdminFields()
-                || patch.getPassword() != null
-                || patch.getPasswordConfirm() != null
-                || patch.getCurrentPassword() != null) {
-            throw new AccessDeniedException("A verification code can only verify the email.");
-        }
-    }
-
-    public void assertPasswordResetOtpPatchAllowed(
-            final UserPatchForm patch,
-            final UserPatchCommand command) {
-        if (!isPasswordResetOtpPatch()) {
-            return;
-        }
-        if (command.hasProfileFields()
-                || command.hasAdminFields()
-                || patch.getCurrentPassword() != null
-                || patch.getEmailVerified() != null) {
-            throw new AccessDeniedException("Password reset credentials can only change the password.");
-        }
-    }
-
     private void completePasswordReset(final User user, final UserPatchForm patch) {
         final AccountCodeAuthenticationToken otp = accountCodeOf(user.getId());
         passwordResetService.completePasswordReset(
@@ -189,7 +164,7 @@ public final class UserPatchSupport {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (!(authentication instanceof AccountCodeAuthenticationToken otp)
                 || otp.getPrincipal().getUserId() != userId) {
-            throw new AccessDeniedException("You do not have permission to perform this action.");
+            throw new AccessDeniedException(MessageKeys.ERROR_FORBIDDEN);
         }
         return otp;
     }

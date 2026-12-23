@@ -37,7 +37,6 @@ import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
-import ar.edu.itba.paw.exception.user.UserForbiddenException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.profile.UserPatchCommand;
@@ -131,7 +130,6 @@ public class UserServiceImplTest {
         deleted.anonymize(OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC), "unusable-hash");
         Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(deleted));
         Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
-        Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
         final UserPatchCommand patch = UserPatchCommand.builder().about("Still here").build();
 
         // 2. Execute and 3. Assert
@@ -593,60 +591,6 @@ public class UserServiceImplTest {
 
         // 2. Execute and 3. Assert
         Assertions.assertThrows(SessionRevokedException.class, () -> userService.patchUser(1L, patch, 9L, 3));
-    }
-
-    @Test
-    public void testPatchUserRejectsAnotherUsersPasswordChange() {
-        // 1. Arrange
-        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
-        final UserPatchCommand patch = UserPatchCommand.builder()
-                .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
-                .build();
-        Mockito.when(userDao.findPasswordVersion(2L)).thenReturn(Optional.of(0));
-
-        // 2. Execute and 3. Assert
-        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 2L, 0));
-    }
-
-    @Test
-    public void testPatchUserRejectsAnAdminChangingAnotherUsersPassword() {
-        // 1. Arrange
-        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
-        Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
-        Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
-        final UserPatchCommand patch = UserPatchCommand.builder()
-                .about("Moderated")
-                .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
-                .build();
-
-        // 2. Execute and 3. Assert
-        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 9L, 0));
-    }
-
-    @Test
-    public void testPatchUserRejectsAnAdminChangingAnotherUsersCbu() {
-        // 1. Arrange
-        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
-        Mockito.when(userDao.findPasswordVersion(9L)).thenReturn(Optional.of(0));
-        Mockito.when(userDao.findRolesForUser(9L)).thenReturn(List.of(UserRole.ADMIN));
-        final UserPatchCommand patch = UserPatchCommand.builder().cbu("2850590940090418135201").build();
-
-        // 2. Execute and 3. Assert
-        Assertions.assertThrows(UserForbiddenException.class, () -> userService.patchUser(1L, patch, 9L, 0));
-    }
-
-    @Test
-    public void testPatchUserRejectsAdminFieldsFromAUserBeforeThePassword() {
-        // 1. Arrange
-        Mockito.when(userDao.getUserByIdForUpdate(1L)).thenReturn(Optional.of(User.identities(1L, "a@test.com", "A", "A")));
-        Mockito.when(userDao.findRolesForUser(1L)).thenReturn(List.of(UserRole.USER));
-        final UserPatchCommand patch = UserPatchCommand.builder()
-                .role(UserRole.ADMIN)
-                .passwordChange("current-pass", "brand-new-pass", "brand-new-pass")
-                .build();
-
-        // 2. Execute and 3. Assert
-        Assertions.assertThrows(AdminPromoterNotAdminException.class, () -> userService.patchUser(1L, patch, 1L, 0));
     }
 
     @Test
