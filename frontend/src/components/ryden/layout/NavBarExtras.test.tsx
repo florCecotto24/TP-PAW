@@ -66,6 +66,19 @@ describe('BlockedUserBanner', () => {
     expect(screen.queryByText(/Toyota Yaris/)).not.toBeInTheDocument();
   });
 
+  it('testARefundBlockWithoutOverdueProofsSaysItLiftsItselfAndAsksForNoUpload', () => {
+    // 1.Arrange
+    const waiting = i18n.t('navbar.blockedBanner.bodyWaiting');
+
+    // 2.Act
+    renderBanner({ blockReason: 'refund_overdue', overdueRefundProofCount: 0 });
+
+    // 3.Assert
+    expect(screen.getByText(waiting)).toBeInTheDocument();
+    expect(screen.queryByText(/No subiste a tiempo/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('testSingleOverdueRefundNamesTheReservationAndLinksTheUpload', async () => {
     // 1.Arrange
     const detail = '/my-reservations/23?role=OWNER';

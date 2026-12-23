@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
-import { useSessionStore } from '../../../session/sessionStore';
+import { sessionClient, useSessionStore } from '../../../session/sessionStore';
 import { ApiError, type ApiResponse } from '../../../api/client';
 import {
   getCar,
@@ -14,8 +14,10 @@ import {
   listReviews,
   patchReservation,
   submitPaymentReceipt,
+  uploadReceipt,
   type UserContactView,
 } from '../api';
+import type { UserDto } from '../../../api/types';
 import type { ReservationDto } from '../types';
 import ReservationDetailPage from './ReservationDetailPage';
 
@@ -29,6 +31,7 @@ vi.mock('../api', async (importOriginal) => ({
   listReviews: vi.fn(),
   patchReservation: vi.fn(),
   submitPaymentReceipt: vi.fn(),
+  uploadReceipt: vi.fn(),
 }));
 
 const RESERVATION_URI = '/paw-2026a-08/api/reservations/42';
@@ -336,7 +339,8 @@ describe('ReservationDetailPage actions', () => {
 
   afterEach(() => {
     cleanup();
-    useSessionStore.setState({ currentUserUri: null });
+    vi.restoreAllMocks();
+    useSessionStore.setState({ currentUserUri: null, currentUser: null, accessToken: null, refreshToken: null });
   });
 
   it('testAFailedDateEditShowsItsErrorBesideTheActions', async () => {
@@ -402,6 +406,42 @@ describe('ReservationDetailPage actions', () => {
       i18n.t('error.byCode.reservation.paymentReceipt.conflict'),
     );
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('testUploadingARefundReceiptReadsTheSignedInUserAgain', async () => {
+    // 1.Arrange — an owner blocked for this refund; the server no longer counts it once the file is in
+    const refundUri = `${RESERVATION_URI}/refund-receipt`;
+    const blockedOwner = {
+      blocked: true,
+      blockReason: 'refund_overdue',
+      overdueRefundProofCount: 1,
+      links: { self: OWNER_URI },
+    } as UserDto;
+    serveReservation({
+      ...RESERVATION,
+      status: 'cancelled_by_owner',
+      paymentRefundRequired: true,
+      links: { ...RESERVATION.links, 'refund-receipt': refundUri },
+    });
+    useSessionStore.setState({ accessToken: 'access', refreshToken: 'refresh', currentUser: blockedOwner });
+    const receipt = new File(['%PDF'], 'reembolso.pdf', { type: 'application/pdf' });
+    vi.mocked(uploadReceipt).mockImplementation(async (uri, file) => {
+      if (uri !== refundUri || file !== receipt) unexpected(uri);
+      vi.spyOn(sessionClient, 'follow').mockImplementation(async (userUri) => {
+        if (userUri !== OWNER_URI) unexpected(userUri);
+        return ok({ ...blockedOwner, overdueRefundProofCount: 0 }) as never;
+      });
+      return ok(undefined) as never;
+    });
+    renderAs(OWNER_URI);
+    const upload = await screen.findByRole('button', { name: i18n.t('res.confirmation.uploadAria') });
+    fireEvent.change(document.getElementById('refundFile') as HTMLInputElement, { target: { files: [receipt] } });
+
+    // 2.Act
+    fireEvent.click(upload);
+
+    // 3.Assert
+    await waitFor(() => expect(useSessionStore.getState().currentUser?.overdueRefundProofCount).toBe(0));
   });
 
   describe('when the receipt was already uploaded from another tab', () => {

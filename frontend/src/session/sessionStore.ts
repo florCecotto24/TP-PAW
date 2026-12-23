@@ -152,7 +152,8 @@ function fetchCurrentUser(
   loadUser(0);
 }
 
-function bootstrapCurrentUserFromSession(): void {
+/** Reads the signed-in user again, in the background: on boot, and after an action that changes their account. */
+export function refreshCurrentUser(): void {
   const state = useSessionStore.getState();
   if (state.accessToken && state.refreshToken && state.currentUserUri) {
     fetchCurrentUser(state.currentUserUri, useSessionStore.getState, useSessionStore.setState);
@@ -279,7 +280,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
       currentUserUri: persistedUserUri,
       status: 'authenticated',
     });
-    // User DTO rehydration runs once from {@link bootstrapCurrentUserFromSession} after
+    // User DTO rehydration runs once from {@link refreshCurrentUser} after
     // {@link sessionClient} exists; avoid a second parallel fetch here (it could race login).
   },
   };
@@ -332,5 +333,5 @@ export async function persistLocaleToServer(locale: Locale): Promise<void> {
 }
 
 if (typeof window !== 'undefined') {
-  queueMicrotask(bootstrapCurrentUserFromSession);
+  queueMicrotask(refreshCurrentUser);
 }

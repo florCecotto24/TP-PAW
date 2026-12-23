@@ -36,6 +36,7 @@ import {
   type Side,
 } from '../reservationActions';
 import { useCurrentUser } from '../useCurrentUser';
+import { refreshCurrentUser } from '../../../session/sessionStore';
 import type { ReviewDto } from '../types';
 
 import { useClientConfig } from '../../../api/clientConfig';
@@ -247,6 +248,11 @@ export default function ReservationDetailPage() {
     if (!reservation) throw new Error('missing reservation');
     const refundUri = reservation.links['refund-receipt'];
     if (kind === 'refund' && !refundUri) throw new Error('missing refund-receipt link');
+    const reload = async () => {
+      // The banner of a blocked owner counts the refund proofs still owed.
+      if (kind === 'refund') refreshCurrentUser();
+      await invalidate();
+    };
     setBusy(true);
     setActionError(null);
     setUploadConflict(null);
@@ -257,12 +263,12 @@ export default function ReservationDetailPage() {
       } else {
         await uploadReceipt(refundUri as string, file);
       }
-      await invalidate();
+      await reload();
       setNotice(t('res.confirmation.uploadSuccess'));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setUploadConflict(describeUploadError(err));
-        await invalidate();
+        await reload();
       }
       throw err;
     } finally {

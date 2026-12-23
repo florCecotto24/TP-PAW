@@ -259,6 +259,8 @@ export const rydenI18n = {
       'No subiste a tiempo el comprobante de reembolso de una reserva. Subí los comprobantes pendientes para desbloquear tu cuenta.',
     'navbar.blockedBanner.bodyMany':
       'No subiste a tiempo el comprobante de reembolso de {{count}} reservas. Subí los comprobantes pendientes para desbloquear tu cuenta.',
+    'navbar.blockedBanner.bodyWaiting':
+      'Ya no te queda ningún comprobante de reembolso vencido. Tu cuenta se desbloquea sola en unos minutos: recargá la página para verlo.',
     'navbar.blockedBanner.overdueReservation': 'Reserva vencida:',
     'navbar.blockedBanner.andMore': 'y {{count}} más',
     'navbar.blockedBanner.adminBody':
@@ -543,6 +545,8 @@ export const rydenI18n = {
       'A refund payment proof for one of your reservations was not submitted in time. Upload the missing receipts to automatically unblock your account.',
     'navbar.blockedBanner.bodyMany':
       'Refund payment proofs for {{count}} of your reservations were not submitted in time. Upload the missing receipts to automatically unblock your account.',
+    'navbar.blockedBanner.bodyWaiting':
+      'You have no overdue refund proofs left. Your account unblocks by itself in a few minutes: reload the page to see it.',
     'navbar.blockedBanner.overdueReservation': 'Overdue reservation:',
     'navbar.blockedBanner.andMore': 'and {{count}} more',
     'navbar.blockedBanner.adminBody':
