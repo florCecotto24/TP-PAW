@@ -151,6 +151,27 @@ describe('CarDetailPage', () => {
     expect(screen.queryByText('Sin períodos disponibles.')).toBeNull();
   });
 
+  it.each([
+    ['reviews', '/reviews', 'No se pudieron cargar las reseñas.', 'carDetail.reviews.empty'],
+    ['similar', '/cars?similarTo', 'No se pudieron cargar los autos.', 'carDetail.similarCarsWhenAvailable'],
+  ])('testAFailedListIsNotShownAsEmpty_%s', async (_list, failing, error, emptyKey) => {
+    // 1.Arrange
+    const car = { ...CAR, links: { ...CAR.links, similar: '/cars?similarTo=/cars/999999' } };
+    vi.mocked(sessionClient.follow).mockImplementation((async (link: string) => {
+      if (link.startsWith(failing)) throw new ApiError(500);
+      return link.split('?')[0] === '/cars/999999'
+        ? { data: car, status: 200, page: {} }
+        : { data: [], status: 200, page: { total: 0 } };
+    }) as unknown as typeof sessionClient.follow);
+
+    // 2.Act
+    renderPage();
+
+    // 3.Assert
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t(emptyKey))).toBeNull();
+  });
+
   it('testRetryingAFailedAvailabilityLoadShowsTheCalendar', async () => {
     // 1.Arrange
     answerWithTwoCars();

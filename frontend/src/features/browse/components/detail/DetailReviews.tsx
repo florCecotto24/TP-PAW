@@ -33,6 +33,7 @@ export interface DetailReviewsProps {
   reviews: ReviewDto[];
   total: number;
   loading: boolean;
+  failed: boolean;
   rating?: number | null;
   listView: boolean;
   /** "See all" / "See less": the same detail URL with the other view. */
@@ -48,6 +49,7 @@ export default function DetailReviews({
   reviews,
   total,
   loading,
+  failed,
   rating,
   listView,
   toggleHref,
@@ -91,7 +93,9 @@ export default function DetailReviews({
 
       {loading ? <LoadingBlock variant="inline" /> : null}
       {!loading && reviews.length === 0 ? (
-        <p className="ry-detail-panel__lead">{t('carDetail.reviews.empty')}</p>
+        <p className="ry-detail-panel__lead">
+          {t(failed ? 'browse.detail.reviewsError' : 'carDetail.reviews.empty')}
+        </p>
       ) : null}
       {reviews.length > 0 ? (
         <div className="ry-detail-reviews__grid">

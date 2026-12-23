@@ -436,6 +436,22 @@ describe('OwnerCarDetailPage', () => {
     expect(screen.queryByText(i18n.t('owner.detail.modelPendingHint'))).not.toBeInTheDocument();
   });
 
+  it('testReservationsThatFailToLoadAreNotShownAsNone', async () => {
+    // 1.Arrange
+    const car = { ...CAR, links: { ...CAR.links, reservations: '/reservations?car=/cars/33' } };
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.includes('/reservations')
+        ? new Response(JSON.stringify({ status: 500 }), { status: 500 })
+        : new Response(JSON.stringify(car), { status: 200 }));
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('res.list.error'))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('owner.detail.upcomingReservations.empty'))).not.toBeInTheDocument();
+  });
+
   it('testGoingToTheReservationsOfTheCarCarriesItsLink', async () => {
     // 1.Arrange
     stubCarWithStatus('active');

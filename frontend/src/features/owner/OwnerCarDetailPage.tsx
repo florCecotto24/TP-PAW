@@ -19,6 +19,7 @@ import { carName } from '../../i18n/carName';
 import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
 import { ApiErrorView, LoadingBlock, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import ReservationListCard from '../reservations/components/ReservationListCard';
+import { reservationListError } from '../reservations/reservationError';
 import AvailabilityManager from './AvailabilityManager';
 import CarAttributesCard from './components/CarAttributesCard';
 import CarEarningsDashboard from './components/CarEarningsDashboard';
@@ -615,6 +616,10 @@ export default function OwnerCarDetailPage() {
               </div>
               {reservationsPreview.isLoading ? (
                 <LoadingBlock variant="inline" />
+              ) : reservationsPreview.isLoadingError ? (
+                <div className="alert alert-danger mb-0" role="alert">
+                  {reservationListError(t, reservationsPreview.error)}
+                </div>
               ) : reservationsPreview.data?.preview.length ? (
                 <div className="d-flex flex-column gap-3">
                   {reservationsPreview.data.preview.map((reservation) => (

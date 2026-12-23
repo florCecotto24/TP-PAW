@@ -218,6 +218,7 @@ function CarDetail() {
             reviews={reviewItems}
             total={reviewTotal}
             loading={reviewsQuery.isLoading}
+            failed={reviewsQuery.isLoadingError}
             rating={car.ratingAvg}
             listView={reviewsIsListView}
             toggleHref={reviewsToggleHref}
@@ -267,7 +268,9 @@ function CarDetail() {
         />
         {similarQuery.isLoading ? <LoadingBlock variant="grid" /> : null}
         {(similarQuery.data ?? []).length === 0 && !similarQuery.isLoading ? (
-          <p className="ry-similar__empty">{t('carDetail.similarCarsWhenAvailable')}</p>
+          <p className="ry-similar__empty">
+            {t(similarQuery.isLoadingError ? 'browse.home.loadError' : 'carDetail.similarCarsWhenAvailable')}
+          </p>
         ) : (
           <div className="ry-similar__grid">
             {(similarQuery.data ?? []).map((similar) => (
