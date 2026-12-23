@@ -185,12 +185,10 @@ public class ReservationEmailSenderTest {
         // 1.Arrange
         stubReservationMailUrlsAndSender();
         Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq(SUBJECT_KEY_RIDER), Mockito.eq(new Object[] { "brandTest modelTest" }),
-                        Mockito.eq(Locale.ENGLISH)))
+                        SUBJECT_KEY_RIDER, new Object[] { "brandTest modelTest" }, Locale.ENGLISH))
                 .thenReturn("Subject rider");
         Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq(SUBJECT_KEY_OWNER), Mockito.eq(new Object[] { "brandTest modelTest" }),
-                        Mockito.eq(Locale.ENGLISH)))
+                        SUBJECT_KEY_OWNER, new Object[] { "brandTest modelTest" }, Locale.ENGLISH))
                 .thenReturn("Subject owner");
         Mockito.when(htmlTemplateEngine.process(Mockito.eq(TEMPLATE_RIDER), Mockito.isA(Context.class)))
                 .thenReturn("<html>rider</html>");
@@ -209,16 +207,11 @@ public class ReservationEmailSenderTest {
         // 1.Arrange
         stubReservationMailUrlsAndSender();
         Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq(SUBJECT_KEY_CANCELLED), Mockito.eq(new Object[] { "brandTest modelTest" }),
-                        Mockito.eq(Locale.ENGLISH)))
+                        SUBJECT_KEY_CANCELLED, new Object[] { "brandTest modelTest" }, Locale.ENGLISH))
                 .thenReturn("Subject cancelled");
-        Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq("mail.reservationCancelled.introRider.byRider"), Mockito.isNull(),
-                        Mockito.eq(Locale.ENGLISH)))
+        Mockito.when(emailMessageSource.getMessage("mail.reservationCancelled.introRider.byRider", null, Locale.ENGLISH))
                 .thenReturn("You cancelled");
-        Mockito.when(emailMessageSource.getMessage(
-                        Mockito.eq("mail.reservationCancelled.introOwner.byRider"), Mockito.isNull(),
-                        Mockito.eq(Locale.ENGLISH)))
+        Mockito.when(emailMessageSource.getMessage("mail.reservationCancelled.introOwner.byRider", null, Locale.ENGLISH))
                 .thenReturn("The rider cancelled");
         Mockito.when(htmlTemplateEngine.process(
                         Mockito.eq(TEMPLATE_CANCELLATION_RIDER), Mockito.isA(Context.class)))
@@ -240,12 +233,10 @@ public class ReservationEmailSenderTest {
     }
 
     private void stubReservationMailUrlsAndSender() {
-        Mockito.when(mailPublicUrls.absolutePath(Mockito.eq("/"))).thenReturn("http://localhost/");
-        Mockito.when(mailPublicUrls.absolutePathWithSelf(
-                        Mockito.eq("/my-reservations/1"), Mockito.eq("reservations"), Mockito.eq(1L)))
+        Mockito.when(mailPublicUrls.absolutePath("/")).thenReturn("http://localhost/");
+        Mockito.when(mailPublicUrls.absolutePathWithSelf("/my-reservations/1", "reservations", 1L))
                 .thenReturn(RIDER_RESERVATION_URL);
-        Mockito.when(mailPublicUrls.absolutePathWithSelf(
-                        Mockito.eq("/my-reservations/1?role=owner"), Mockito.eq("reservations"), Mockito.eq(1L)))
+        Mockito.when(mailPublicUrls.absolutePathWithSelf("/my-reservations/1?role=owner", "reservations", 1L))
                 .thenReturn(OWNER_RESERVATION_URL);
         Mockito.when(environment.getProperty("mail.server.username", "noreply@localhost"))
                 .thenReturn("noreply@localhost");
