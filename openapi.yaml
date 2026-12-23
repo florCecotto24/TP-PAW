@@ -752,6 +752,9 @@ paths:
         required: true
         schema: { type: integer, format: int64 }
     get:
+      description: >
+        Una reseña con puntaje es pública. Una omitida (sin puntaje) la ven solo los participantes de la reserva y
+        los admins: sin sesión es un `401`, con otra cuenta un `403`.
       tags: [reviews]
       summary: Reseña individual por id (URN canónica)
       security: []
@@ -759,6 +762,7 @@ paths:
         "200":
           description: La reseña.
           content:
+        "401": { $ref: "#/components/responses/Unauthorized" }
             application/vnd.paw.review.v1+json:
               schema: { $ref: "#/components/schemas/ReviewDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -780,8 +784,10 @@ paths:
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "200":
           $ref: "#/components/responses/BinaryImage"
+        "406": { $ref: "#/components/responses/NotAcceptable" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
