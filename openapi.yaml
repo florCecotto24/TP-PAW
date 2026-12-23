@@ -997,7 +997,10 @@ paths:
           schema: { type: string, enum: [price_asc, price_desc, rating_desc, recent, name] }
           description: >
             `name` ordena por marca+modelo (asc). `recent` es createdAt desc
-            (default). Un token desconocido → `400`.
+            (default). Un token desconocido → `400`. Con `owner` y un `status` que no
+            sea sólo `active` (`all` incluido), van primero los autos que deben un
+            comprobante de reembolso, y el orden pedido se aplica entre ellos y entre
+            los demás.
       security: []
       responses:
         "400": { $ref: "#/components/responses/ValidationError" }
