@@ -146,9 +146,9 @@ class ReservationListSupportTest {
     }
 
     @Test
-    void testTheStartDateSortListsTheEarliestPickupFirst() {
+    void testTheOldestSortListsTheFirstCreatedFirst() {
         // 2.Act
-        final String hubSort = ReservationListSupport.toHubSort("start_date");
+        final String hubSort = ReservationListSupport.toHubSort("oldest");
 
         // 3.Assert
         Assertions.assertEquals("date,asc", hubSort);

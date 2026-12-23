@@ -13,7 +13,7 @@ export const RESERVATION_SORT_OPTIONS: readonly SortValue[] = [
 export function urlReservationSortToApi(sort?: string): ReservationListQuery['sort'] {
   switch (sort) {
     case 'date,asc':
-      return 'start_date';
+      return 'oldest';
     case 'price,asc':
       return 'price_asc';
     case 'price,desc':

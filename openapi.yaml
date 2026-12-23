@@ -1721,7 +1721,10 @@ paths:
           description: Piso de calificación, como en `GET /cars`. Otro valor es un `400`.
         - name: sort
           in: query
-          schema: { type: string, enum: [recent, start_date, price_asc, price_desc] }
+          schema: { type: string, enum: [recent, oldest, price_asc, price_desc] }
+          description: >
+            `recent` (default) y `oldest` ordenan por fecha de creación de la reserva, desc y asc.
+            Un token desconocido → `400`.
       responses:
         "200":
           description: >

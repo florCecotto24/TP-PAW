@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseOwnerReservationFilters } from './ownerReservationFilters';
+import { urlReservationSortToApi } from './reservationListSort';
 import { parseRiderReservationFilters } from './riderReservationFilters';
 
 describe('reservation list sorts', () => {
@@ -35,5 +36,13 @@ describe('reservation list sorts', () => {
 
     // 3.Assert
     expect(filters.sort).toBe('date,asc');
+  });
+
+  it('testOldestFirstAsksTheApiForTheOldest', () => {
+    // 2.Act
+    const sort = urlReservationSortToApi('date,asc');
+
+    // 3.Assert
+    expect(sort).toBe('oldest');
   });
 });

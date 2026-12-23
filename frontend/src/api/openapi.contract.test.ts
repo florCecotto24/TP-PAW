@@ -10,6 +10,7 @@ import {
 import { hrefToRelativeApiPath } from './uri';
 import type { PriceMarketPosition } from '../components/ryden/car/CarCard';
 import { filtersToApiParams } from '../features/browse/searchFilters';
+import { RESERVATION_SORT_OPTIONS, urlReservationSortToApi } from '../features/reservations/reservationListSort';
 import type { ReservationStatus } from '../features/reservations/types';
 
 const OPENAPI_PATH = resolve(
@@ -181,6 +182,18 @@ describe('openapi.yaml contract (frontend)', () => {
 
     // 3.Assert
     expect(frontendStatuses).toEqual(specStatuses);
+  });
+
+  it('testReservationSortsMatchOpenApi', () => {
+    // 1.Arrange
+    const reservations = yaml.slice(yaml.search(/^ {2}\/reservations:/m));
+    const specSorts = reservations.match(/- name: sort\s+in: query\s+schema: \{ type: string, enum: \[(.+?)\]/)?.[1];
+
+    // 2.Act
+    const frontendSorts = RESERVATION_SORT_OPTIONS.map((option) => urlReservationSortToApi(option) ?? '');
+
+    // 3.Assert
+    expect(frontendSorts.sort()).toEqual(specSorts?.split(', ').sort());
   });
 
   it('testPriceMarketPositionMatchesOpenApi', () => {

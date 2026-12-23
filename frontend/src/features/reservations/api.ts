@@ -35,7 +35,7 @@ export interface ReservationListQuery {
   priceMin?: number;
   priceMax?: number;
   rating?: string | string[];
-  sort?: 'recent' | 'start_date' | 'price_asc' | 'price_desc';
+  sort?: 'recent' | 'oldest' | 'price_asc' | 'price_desc';
   page?: number;
   pageSize?: number;
 }
