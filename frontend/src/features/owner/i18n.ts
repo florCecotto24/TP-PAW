@@ -149,7 +149,7 @@ export const ownerI18n = {
         unpause: 'Despausar',
         confirmPause: '¿Querés pausar este auto? No va a aparecer en las búsquedas hasta que lo reactives.',
         deactivate: 'Desactivar',
-        confirmDeactivate: '¿Seguro que querés desactivar este auto? Es irreversible.',
+        confirmDeactivate: '¿Seguro que querés desactivar este auto? Es irreversible y no vas a poder volver a publicar un auto con esta patente.',
         insuranceSection: 'Seguro',
         uploadInsurance: 'Subir / reemplazar seguro',
         insurance: {
@@ -465,7 +465,7 @@ export const ownerI18n = {
         unpause: 'Unpause',
         confirmPause: 'Pause this car? It will not appear in searches until you resume it.',
         deactivate: 'Deactivate',
-        confirmDeactivate: 'Are you sure you want to deactivate this car? This is irreversible.',
+        confirmDeactivate: 'Are you sure you want to deactivate this car? This is irreversible, and you will not be able to publish a car with this plate again.',
         insuranceSection: 'Insurance',
         uploadInsurance: 'Upload / replace insurance',
         insurance: {

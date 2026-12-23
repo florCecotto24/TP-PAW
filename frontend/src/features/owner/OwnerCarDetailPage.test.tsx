@@ -193,6 +193,20 @@ describe('OwnerCarDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['es', /patente/],
+    ['en', /plate/],
+  ])('testDeactivatingWarnsThatThePlateCannotBePublishedAgain_%s', (lang, plate) => {
+    // 1.Arrange
+    const translate = i18n.getFixedT(lang);
+
+    // 2.Act
+    const warning = translate('owner.detail.confirmDeactivate');
+
+    // 3.Assert
+    expect(warning).toMatch(plate);
+  });
+
   it('testADeactivatedCarWithoutInsuranceDoesNotAskForIt', async () => {
     // 1.Arrange
     stubCarWithStatus('deactivated');
