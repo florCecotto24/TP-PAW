@@ -139,10 +139,10 @@ public class CarServiceImpl implements CarService {
         try {
             return carDao.createCar(ownerId, plate, carModelId, year, powertrain, transmission);
         } catch (final EmptyResultDataAccessException ex) {
-            throw new CarModelNotFoundException(carModelId, ex);
+            throw CarModelNotFoundException.wrapping(carModelId, ex);
         } catch (final DataIntegrityViolationException ex) {
             if (isForeignKeyViolation(ex)) {
-                throw new CarModelNotFoundException(carModelId, ex);
+                throw CarModelNotFoundException.wrapping(carModelId, ex);
             }
             throw DuplicatePlateException.wrapping(plate, ex);
         }
@@ -411,7 +411,7 @@ public class CarServiceImpl implements CarService {
             carDao.updateModel(carId, modelId);
         } catch (final DataIntegrityViolationException ex) {
             if (isForeignKeyViolation(ex)) {
-                throw new CarModelNotFoundException(modelId, ex);
+                throw CarModelNotFoundException.wrapping(modelId, ex);
             }
             throw ex;
         }
