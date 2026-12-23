@@ -30,6 +30,8 @@ export interface DetailReservationPanelProps {
   totalAmount?: number | null;
   showPricingSummary?: boolean;
   showDateAlert?: boolean;
+  /** The dates the visitor came with are not offered, so none is selected. */
+  showUnavailableDatesAlert?: boolean;
   showMaxBillableAlert?: boolean;
   minRentalDaysAlert?: string | null;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
@@ -92,6 +94,7 @@ export default function DetailReservationPanel({
   totalAmount,
   showPricingSummary = false,
   showDateAlert = false,
+  showUnavailableDatesAlert = false,
   showMaxBillableAlert = false,
   minRentalDaysAlert,
   onSubmit,
@@ -258,6 +261,11 @@ export default function DetailReservationPanel({
           </>
         ) : null}
 
+        {showUnavailableDatesAlert ? (
+          <div className="alert alert-warning mb-0" role="alert">
+            {t('detailReservationPanel.unavailableDatesAlert')}
+          </div>
+        ) : null}
         <div className="alert alert-danger mb-0" id="detail_date_alert" role="alert" hidden={!showDateAlert}>
           {t('detailReservationPanel.dateAlert')}
         </div>

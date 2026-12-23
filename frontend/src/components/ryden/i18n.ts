@@ -225,6 +225,8 @@ export const rydenI18n = {
     'detailReservationPanel.totalLine_one': '{{count}} día × {{price}}',
     'detailReservationPanel.totalLine_other': '{{count}} días × {{price}}',
     'detailReservationPanel.dateAlert': 'Seleccioná fechas válidas de retiro y devolución para continuar.',
+    'detailReservationPanel.unavailableDatesAlert':
+      'Las fechas que buscaste no están disponibles para este auto. Elegí otras en el calendario.',
     'detailReservationPanel.startReservation': 'Hacer reserva',
     'detailReservationPanel.disclaimer': 'Todavía no se cobra ningún pago.',
     'detailReservationPanel.transferNote': 'Pagás por transferencia al dueño y subís el comprobante en la reserva.',
@@ -510,6 +512,8 @@ export const rydenI18n = {
     'detailReservationPanel.totalLine_one': '{{count}} day × {{price}}',
     'detailReservationPanel.totalLine_other': '{{count}} days × {{price}}',
     'detailReservationPanel.dateAlert': 'Please select valid pickup and return dates to continue.',
+    'detailReservationPanel.unavailableDatesAlert':
+      'The dates you searched for are not available for this car. Pick other dates in the calendar.',
     'detailReservationPanel.startReservation': 'Make reservation',
     'detailReservationPanel.disclaimer': 'No payment is collected yet.',
     'detailReservationPanel.transferNote': 'You pay the owner by bank transfer and upload the receipt in the reservation.',

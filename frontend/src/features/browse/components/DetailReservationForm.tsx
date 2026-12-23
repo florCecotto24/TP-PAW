@@ -8,6 +8,7 @@ import { hrefToRelativeApiPath } from '../../../api/uri';
 import type { NewReservationLocationState } from '../../../routes/navigationState';
 import {
   applyRangeProjection,
+  areBookableDates,
   dayStartFromYmd,
   groupTotalByPrice,
   hasCompleteRange,
@@ -40,6 +41,8 @@ export interface DetailReservationFormProps {
   minimumRentalDays?: number | null;
   onRangeChange?: (range: BookingRangeSummary | null) => void;
 }
+
+const NO_DATES: Date[] = [];
 
 function parseInitialDates(fromParam?: string, untilParam?: string): Date[] {
   const out: Date[] = [];
@@ -75,10 +78,13 @@ export default function DetailReservationForm({
   const untilParam = searchParams.get('until') ?? undefined;
   const segments = useMemo(() => toBookableSegments(segmentsQuery.data), [segmentsQuery.data]);
 
-  const initialDates = useMemo(
+  const urlDates = useMemo(
     () => parseInitialDates(fromParam, untilParam),
     [fromParam, untilParam],
   );
+  // The URL may carry days the car no longer offers: the search filters by day, the segments also by hour.
+  const urlDatesBookable = useMemo(() => areBookableDates(urlDates, segments), [urlDates, segments]);
+  const initialDates = urlDatesBookable ? urlDates : NO_DATES;
 
   const [projection, setProjection] = useState(() =>
     applyRangeProjection([], segments),
@@ -86,7 +92,7 @@ export default function DetailReservationForm({
   const [showDateAlert, setShowDateAlert] = useState(false);
 
   useEffect(() => {
-    if (initialDates.length > 0 && segments.length > 0) {
+    if (segments.length > 0) {
       setProjection(applyRangeProjection(initialDates, segments));
     }
   }, [initialDates, segments]);
@@ -195,6 +201,9 @@ export default function DetailReservationForm({
         totalAmount={projection.total}
         showPricingSummary={projection.showPricing}
         showDateAlert={showDateAlert}
+        showUnavailableDatesAlert={
+          urlDates.length > 0 && !urlDatesBookable && segments.length > 0 && !projection.fromDateTime
+        }
         showMaxBillableAlert={maxViolated}
         minRentalDaysAlert={minRentalDaysAlert}
         submitDisabled={submitDisabled}

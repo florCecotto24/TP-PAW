@@ -85,6 +85,18 @@ export function billableDaysInclusive(fromIso: string, untilIso: string): number
   return Math.max(1, diff + 1);
 }
 
+/** Whether every day from the first of those dates to the last one is bookable; false without dates. */
+export function areBookableDates(dates: Date[], segments: BookableSegment[]): boolean {
+  if (dates.length === 0) return false;
+  const fromYmd = ymdFromDate(dates[0]);
+  const untilYmd = ymdFromDate(dates[dates.length - 1]);
+  if (ymdCompare(fromYmd, untilYmd) > 0) return false;
+  for (let d = fromYmd; ymdCompare(d, untilYmd) <= 0; d = ymdPlusOne(d)) {
+    if (!findSegmentForYmd(d, segments)) return false;
+  }
+  return true;
+}
+
 function computeSubtotalForRange(fromYmd: string, untilYmd: string, segments: BookableSegment[]) {
   let total = 0;
   let days = 0;
