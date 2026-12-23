@@ -2,7 +2,6 @@ package ar.edu.itba.paw.models.domain.file;
 
 import java.time.OffsetDateTime;
 
-import javax.persistence.Basic;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
@@ -39,12 +38,9 @@ public class StoredFile {
     private String contentType;
 
     /**
-     * Marked LAZY so navigations that only need metadata (filename, content type, uploader)
-     * do not pull the full byte array. Requires Hibernate bytecode enhancement to actually defer
-     * the load; without enhancement Hibernate ignores the {@code LAZY} flag and the column is
-     * still loaded eagerly. The annotation stays so it takes effect as soon as enhancement is on.
+     * Loaded with the row, so whoever does not serve the file must not load the entity: every association to it is
+     * {@code LAZY}, its id needs no query, and the lists read ids or metadata, never the file.
      */
-    @Basic(fetch = FetchType.LAZY)
     @Column(name = "byte_array", nullable = false)
     private byte[] data;
 
