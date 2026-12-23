@@ -202,7 +202,7 @@ export default function NewReservationPage() {
     );
   }
 
-  const loadError = carQuery.error ?? segmentsQuery.error;
+  const loadError = carQuery.error ?? segmentsQuery.error ?? userQuery.error;
   if (loadError) {
     return (
       <ApiErrorView
@@ -210,6 +210,7 @@ export default function NewReservationPage() {
         onRetry={() => {
           void carQuery.refetch();
           void segmentsQuery.refetch();
+          void userQuery.refetch();
         }}
         backHref={paths.search}
         backLabel={t('browse.detail.backToSearch')}

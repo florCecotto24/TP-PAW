@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ApiError, type ApiResponse } from '../../../api/client';
 import i18n from '../../../i18n';
 import { useSessionStore } from '../../../session/sessionStore';
-import { uploadUserDocument } from '../api';
+import { getUser, uploadUserDocument } from '../api';
 import { formatDateTime } from '../../../i18n/dateFormat';
 import { formatPrice } from '../format';
 import NewReservationPage from './NewReservationPage';
@@ -22,7 +22,7 @@ vi.mock('../api', async (importOriginal) => ({
   uploadUserDocument: vi.fn(),
   getCarSummary: async () =>
     ok({ brandName: 'Fiat', modelName: 'Cronos', links: { self: CAR_URI, owner: '/users/7', 'bookable-segments': '/cars/9/bookable-segments' } }),
-  getUser: async () => ok({ forename: 'Rita', surname: 'Rider', email: 'rita@example.com', links: { self: '/users/5' } }),
+  getUser: vi.fn(async () => ok({ forename: 'Rita', surname: 'Rider', email: 'rita@example.com', links: { self: '/users/5' } })),
 }));
 
 vi.mock('../../browse/hooks', async (importOriginal) => ({
@@ -101,6 +101,18 @@ describe('NewReservationPage', () => {
 
     // 3.Assert
     expect(line).toHaveTextContent(`${pickup} → ${dropOff}`);
+  });
+
+  it('testAUserThatFailsToLoadOffersARetry', async () => {
+    // 1.Arrange
+    vi.mocked(getUser).mockRejectedValueOnce(new ApiError(500));
+
+    // 2.Act
+    renderAt(SEARCH);
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: i18n.t('apiError.retry') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i18n.t('res.new.confirm') })).toBeNull();
   });
 
   it('testADocumentOverTheLimitSaysTheMaximum', async () => {
