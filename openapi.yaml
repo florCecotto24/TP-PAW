@@ -2805,13 +2805,33 @@ components:
         application/vnd.paw.error.v1+json:
           schema: { $ref: "#/components/schemas/ErrorDto" }
     BinaryFile:
-      description: Bytes de un archivo (pdf/imagen/video; content-type detectado).
+      description: Bytes del adjunto, con el tipo con el que se subió.
       content:
-        application/octet-stream:
-          schema: { type: string, format: binary }
         image/*:
           schema: { type: string, format: binary }
         video/*:
+          schema: { type: string, format: binary }
+        application/pdf:
+          schema: { type: string, format: binary }
+        application/msword:
+          schema: { type: string, format: binary }
+        application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+          schema: { type: string, format: binary }
+        application/vnd.ms-excel:
+          schema: { type: string, format: binary }
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema: { type: string, format: binary }
+        application/vnd.ms-powerpoint:
+          schema: { type: string, format: binary }
+        application/vnd.openxmlformats-officedocument.presentationml.presentation:
+          schema: { type: string, format: binary }
+        text/plain:
+          schema: { type: string, format: binary }
+        application/zip:
+          schema: { type: string, format: binary }
+        application/x-zip-compressed:
+          schema: { type: string, format: binary }
+        application/octet-stream:
           schema: { type: string, format: binary }
 
   schemas:

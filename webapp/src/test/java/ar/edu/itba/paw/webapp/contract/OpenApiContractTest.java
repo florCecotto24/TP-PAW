@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import javax.ws.rs.Produces;
 import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
@@ -36,6 +37,7 @@ import org.mockito.Mockito;
 import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.JacksonConfig;
+import ar.edu.itba.paw.webapp.controller.reservation.ReservationMessageAttachmentController;
 import ar.edu.itba.paw.webapp.dto.rest.ApiIndexDto;
 import ar.edu.itba.paw.webapp.dto.rest.BookableSegmentDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarDto;
@@ -657,6 +659,26 @@ class OpenApiContractTest {
                 IllegalArgumentException.class,
                 () -> OpenApiContractSupport.operationResponseStatusCodes(
                         openapiYaml, "/cars/{id}/availabilities/{availabilityId}", "put"));
+    }
+
+    @Test
+    void testChatAttachmentDocumentsEveryTypeItServes() throws Exception {
+        // 1.Arrange
+        final String[] served = ReservationMessageAttachmentController.class
+                .getMethod("download", long.class, long.class)
+                .getAnnotation(Produces.class)
+                .value();
+        final Matcher response = Pattern.compile(
+                "^    BinaryFile:\\R((?:      .*\\R)+)", Pattern.MULTILINE).matcher(openapiYaml);
+        assertTrue(response.find());
+
+        // 2.Act
+        final List<String> undocumented = Arrays.stream(served)
+                .filter(type -> !response.group(1).contains("        " + type + ":"))
+                .toList();
+
+        // 3.Assert
+        assertEquals(List.of(), undocumented);
     }
 
     @Test
