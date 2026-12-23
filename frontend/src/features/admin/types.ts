@@ -65,12 +65,8 @@ export interface ReservationSummaryDto {
   links: Links;
 }
 
-/** A message of a reservation chat. The name of the sender comes with it, and `links.sender` is the user. */
+/** A message of a reservation chat. The name of the sender comes from `links.sender`. */
 export interface MessageDto {
-  senderForename?: string;
-  senderSurname?: string;
-  /** The sender deleted their account: the names are placeholders (show a translated label). */
-  senderDeleted?: boolean;
   body: string;
   createdAt?: string;
   seen?: boolean;

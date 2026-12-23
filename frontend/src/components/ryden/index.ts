@@ -36,6 +36,7 @@ export { default as SpecCard } from './ui/SpecCard';
 export type { SpecCardProps } from './ui/SpecCard';
 export { default as LoadingBlock } from './ui/LoadingBlock';
 export type { LoadingBlockProps, LoadingBlockVariant } from './ui/LoadingBlock';
+export { default as TextPlaceholder } from './ui/TextPlaceholder';
 export { default as EmptyState } from './ui/EmptyState';
 export type { EmptyStateProps } from './ui/EmptyState';
 export { default as NotFoundPanel } from './ui/NotFoundPanel';

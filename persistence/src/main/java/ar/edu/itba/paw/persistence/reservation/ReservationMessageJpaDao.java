@@ -34,13 +34,10 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
 
     private static final String MESSAGE_PROJECTION_SELECT =
             "SELECT m.id AS message_id, m.reservation_id AS reservation_id, "
-                    + "u.id AS sender_user_id, u.forename AS sender_forename, "
-                    + "u.surname AS sender_surname, u.deleted_at IS NOT NULL AS sender_deleted, "
-                    + "m.body AS body, m.created_at AS created_at, "
+                    + "m.sender_user_id AS sender_user_id, m.body AS body, m.created_at AS created_at, "
                     + "m.seen AS seen, sf.id AS attachment_file_id, sf.file_name AS attachment_file_name, "
                     + "sf.content_type AS attachment_content_type, sf.size_bytes AS attachment_size_bytes "
                     + "FROM reservation_messages m "
-                    + "JOIN users u ON u.id = m.sender_user_id "
                     + "LEFT JOIN stored_files sf ON sf.id = m.attachment_file_id ";
 
     @PersistenceContext
@@ -229,15 +226,12 @@ public class ReservationMessageJpaDao implements ReservationMessageDao {
                 asLong(row[1]),
                 asLong(row[2]),
                 (String) row[3],
-                (String) row[4],
+                asOffsetDateTime(row[4]),
                 asBoolean(row[5]),
-                (String) row[6],
-                asOffsetDateTime(row[7]),
-                asBoolean(row[8]),
-                asNullableLong(row[9]),
-                (String) row[10],
-                (String) row[11],
-                asNullableLong(row[12]));
+                asNullableLong(row[6]),
+                (String) row[7],
+                (String) row[8],
+                asNullableLong(row[9]));
     }
 
     private static long asLong(final Object value) {

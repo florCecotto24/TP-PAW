@@ -107,7 +107,7 @@ class ReservationMessagePatchHttpTest {
     @ParameterizedTest
     @ValueSource(strings = {
         "{\"seen\": true, \"body\": \"Another text\"}",
-        "{\"seen\": true, \"senderForename\": \"Ada\"}",
+        "{\"seen\": true, \"hasAttachment\": true}",
         "{\"seen\": true, \"links\": {}}"
     })
     void testAnyOtherFieldIsABadRequestThatChangesNothing(final String body) throws Exception {

@@ -86,13 +86,9 @@ export interface MessageAttachmentDto {
 
 /**
  * A chat message of a reservation. `links`: self, reservation, sender and attachment (when there is one).
- * The sender's name comes inline, which saves a GET.
+ * The sender's name comes from `links.sender`.
  */
 export interface MessageDto {
-  senderForename: string;
-  senderSurname: string;
-  /** The sender deleted their account: the names are placeholders (show a translated label). */
-  senderDeleted: boolean;
   body: string;
   createdAt: string;
   seen: boolean;

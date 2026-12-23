@@ -140,7 +140,7 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
     }
 
     @Test
-    void testFindProjectedByReservationIdMarksMessageOfDeletedSender() {
+    void testFindProjectedByReservationIdKeepsTheMessageOfADeletedSender() {
         // 1. Arrange — the rider deleted the account after writing.
         insertMessage(reservationId, riderId, BODY);
         jdbcTemplate.update(
@@ -150,19 +150,7 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
         final var messages = dao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, 0, 10);
 
         // 3. Assert
-        Assertions.assertTrue(messages.get(0).isSenderDeleted());
-    }
-
-    @Test
-    void testFindProjectedByReservationIdLeavesLiveSenderNotDeleted() {
-        // 1. Arrange
-        insertMessage(reservationId, riderId, BODY);
-
-        // 2. Act
-        final var messages = dao.findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, 0, 10);
-
-        // 3. Assert
-        Assertions.assertFalse(messages.get(0).isSenderDeleted());
+        Assertions.assertEquals(riderId, messages.get(0).getSenderUserId());
     }
 
     @Test
@@ -198,7 +186,6 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals("application/pdf", messages.get(0).getAttachmentContentType());
         Assertions.assertEquals(4L, messages.get(0).getAttachmentSizeBytes());
         Assertions.assertEquals(riderId, messages.get(0).getSenderUserId());
-        Assertions.assertEquals("Rider", messages.get(0).getSenderForename());
     }
 
     @Test

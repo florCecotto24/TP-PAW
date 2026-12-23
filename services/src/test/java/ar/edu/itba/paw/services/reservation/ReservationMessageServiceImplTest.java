@@ -216,20 +216,20 @@ class ReservationMessageServiceImplTest {
     }
 
     @Test
-    void testGetAdminChatMessagesMarksMessageOfDeletedSender() {
+    void testGetAdminChatMessagesTellsWhoSentEachMessage() {
         // 1.Arrange
-        final ReservationMessageProjection fromDeletedRider = new ReservationMessageProjection(
-                1L, RESERVATION_ID, RIDER_ID, User.DELETED_FORENAME, User.DELETED_SURNAME, true,
+        final ReservationMessageProjection fromRider = new ReservationMessageProjection(
+                1L, RESERVATION_ID, RIDER_ID,
                 "Hello", OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), false,
                 null, null, null, null);
         Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 0, 50))
-                .thenReturn(List.of(fromDeletedRider));
+                .thenReturn(List.of(fromRider));
 
         // 2.Act
         final List<ReservationMessageDto> messages = service.getAdminChatMessages(RESERVATION_ID, 0, 50);
 
         // 3.Assert
-        Assertions.assertTrue(messages.get(0).isSenderDeleted());
+        Assertions.assertEquals(RIDER_ID, messages.get(0).getSenderUserId());
     }
 
     @Test

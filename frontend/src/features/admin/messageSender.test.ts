@@ -1,21 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import type { UserDto } from '../../api/types';
 import { messageSender } from './messageSender';
-import type { MessageDto } from './types';
 
 const DELETED_LABEL = 'Usuario eliminado';
 const UNKNOWN_LABEL = 'Desconocido';
 
-function message(fields: Partial<MessageDto>): MessageDto {
-  return { body: 'Hola', links: { self: '/api/reservations/1/messages/9' }, ...fields };
+function user(fields: Partial<UserDto>): UserDto {
+  return {
+    forename: 'Ada',
+    surname: 'Lovelace',
+    deleted: false,
+    licenseValidated: false,
+    identityValidated: false,
+    links: { self: '/api/users/9' },
+    ...fields,
+  };
 }
 
 describe('messageSender', () => {
   it('testDeletedSenderShowsTheTranslatedLabelInsteadOfThePlaceholderName', () => {
     // 1.Arrange
-    const msg = message({ senderForename: 'Deleted', senderSurname: 'user', senderDeleted: true });
+    const deleted = user({ forename: 'Deleted', surname: 'user', deleted: true });
 
     // 2.Act
-    const sender = messageSender(msg, DELETED_LABEL, UNKNOWN_LABEL);
+    const sender = messageSender(deleted, DELETED_LABEL, UNKNOWN_LABEL);
 
     // 3.Assert
     expect(sender).toEqual({ forename: DELETED_LABEL, surname: '', name: DELETED_LABEL });
@@ -23,21 +31,20 @@ describe('messageSender', () => {
 
   it('testLiveSenderShowsItsOwnName', () => {
     // 1.Arrange
-    const msg = message({ senderForename: 'Ada', senderSurname: 'Lovelace', senderDeleted: false });
+    const live = user({});
 
     // 2.Act
-    const sender = messageSender(msg, DELETED_LABEL, UNKNOWN_LABEL);
+    const sender = messageSender(live, DELETED_LABEL, UNKNOWN_LABEL);
 
     // 3.Assert
     expect(sender).toEqual({ forename: 'Ada', surname: 'Lovelace', name: 'Ada Lovelace' });
   });
 
-  it('testSenderWithoutNameShowsTheUnknownLabel', () => {
-    // 1.Arrange
-    const msg = message({});
+  it('testSenderThatCannotBeReadShowsTheUnknownLabel', () => {
+    // 1.Arrange — the user behind the link did not load
 
     // 2.Act
-    const sender = messageSender(msg, DELETED_LABEL, UNKNOWN_LABEL);
+    const sender = messageSender(undefined, DELETED_LABEL, UNKNOWN_LABEL);
 
     // 3.Assert
     expect(sender.name).toBe(UNKNOWN_LABEL);

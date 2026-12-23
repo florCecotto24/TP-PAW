@@ -318,9 +318,6 @@ describe('openapi.yaml contract (frontend)', () => {
       'hasAttachment',
       'links',
       'seen',
-      'senderDeleted',
-      'senderForename',
-      'senderSurname',
     ];
 
     // 2.Act
