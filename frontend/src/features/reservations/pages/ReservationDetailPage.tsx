@@ -126,7 +126,8 @@ export default function ReservationDetailPage() {
   });
 
   const reviews = reviewsQuery.data ?? [];
-  const showReviewForm = Boolean(actions?.canReview && !userAlreadyReviewed(reviews, side));
+  // Without the reviews already written there is no telling whether this side still owes one.
+  const showReviewForm = Boolean(actions?.canReview && reviewsQuery.data && !userAlreadyReviewed(reviews, side));
   // The review invite mails link to #review; the router does not scroll to a hash by itself.
   useEffect(() => {
     if (showReviewForm && location.hash === REVIEW_ANCHOR) {
@@ -601,6 +602,19 @@ export default function ReservationDetailPage() {
                 ))}
               </div>
             </section>
+          ) : null}
+
+          {reviewsQuery.isLoadingError ? (
+            <div className="alert alert-danger d-flex flex-wrap align-items-center gap-2 mt-4" role="alert">
+              <span className="me-auto">{t('res.review.loadError')}</span>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() => void reviewsQuery.refetch()}
+              >
+                {t('apiError.retry')}
+              </button>
+            </div>
           ) : null}
 
           {showReviewForm ? (

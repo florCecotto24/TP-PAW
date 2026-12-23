@@ -301,6 +301,53 @@ describe('ReservationDetailPage contact panel', () => {
   });
 });
 
+describe('ReservationDetailPage review', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    serveReservation({
+      ...RESERVATION,
+      status: 'finished',
+      startDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      endDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    });
+    serveCarAndReviews();
+    serveContacts(CONTACTS);
+  });
+
+  afterEach(() => {
+    cleanup();
+    useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it('testTheReviewFormWaitsForTheReviewsAlreadyWritten', async () => {
+    // 1.Arrange — the reviews never arrive
+    vi.mocked(listReviews).mockImplementation(() => new Promise(() => {}));
+
+    // 2.Act
+    renderAs(RIDER_URI);
+    await screen.findByRole('link', { name: 'olga@example.com' });
+
+    // 3.Assert
+    expect(screen.queryByRole('button', { name: i18n.t('res.review.submit') })).toBeNull();
+  });
+
+  it('testAFailedReviewLoadOffersARetryInsteadOfTheForm', async () => {
+    // 1.Arrange
+    vi.mocked(listReviews).mockRejectedValue(new ApiError(500));
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findByText('No se pudieron cargar las reseñas.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: i18n.t('apiError.retry') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i18n.t('res.review.submit') })).toBeNull();
+  });
+});
+
 describe('ReservationDetailPage load errors', () => {
   beforeAll(async () => {
     await i18n.changeLanguage('es');
