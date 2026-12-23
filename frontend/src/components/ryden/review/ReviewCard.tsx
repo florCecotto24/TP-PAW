@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ReviewerAvatar from './ReviewerAvatar';
@@ -16,6 +17,8 @@ export interface ReviewCardProps {
   imagePreviewUrl?: string | null;
   /** Profile picture of the author; the initials when missing. */
   avatarUrl?: string | null;
+  /** What the review is about, where the page does not say it. */
+  subject?: ReactNode;
 }
 
 export default function ReviewCard({
@@ -27,6 +30,7 @@ export default function ReviewCard({
   imageUrl,
   imagePreviewUrl,
   avatarUrl,
+  subject,
 }: ReviewCardProps) {
   const { t } = useTranslation();
   const starProps = starsFromRating(rating);
@@ -41,6 +45,7 @@ export default function ReviewCard({
               {forename} {surname}
             </p>
             <p className="text-secondary small mb-0">{dateLabel}</p>
+            {subject}
           </div>
         </div>
         <div aria-label={t('reviewCard.ratingAria')}>

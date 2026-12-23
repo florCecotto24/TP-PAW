@@ -327,6 +327,19 @@ export function useUserBrief(userLink: string | undefined) {
   });
 }
 
+/** The car another resource links to, such as a review in a list of reviews of different cars. */
+export function useCarBrief(carLink: string | undefined) {
+  const canonicalPath = carLink ? hrefToRelativeApiPath(carLink) : undefined;
+  return useQuery({
+    queryKey: ['browse', 'car-brief', canonicalPath],
+    enabled: !!canonicalPath,
+    queryFn: async () => {
+      const res = await sessionClient.follow<CarDto>(carLink!, { accept: MediaTypes.car });
+      return res.data;
+    },
+  });
+}
+
 export interface BookableSegmentDto {
   from: string;
   to: string;

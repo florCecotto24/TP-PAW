@@ -1,16 +1,16 @@
 import { useTranslation } from 'react-i18next';
-import { useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { fetchUser, fetchUserCars, getUserReviews, userCarsLink, userReviewsLink } from './api';
 import { formatDateLong, formatMonthYear } from '../../i18n/dateFormat';
 import { formatDecimal } from '../../i18n/numberFormat';
 import { ApiErrorView, Avatar, LoadingBlock, ReviewCard, ReviewStarsRow, displayedUser, starsFromRating } from '../../components/ryden';
-import { apiAssetUrl, imageAssetUrl } from '../../api/uri';
-import { useUserBrief } from '../browse/hooks';
+import { apiAssetUrl, idFromUri, imageAssetUrl } from '../../api/uri';
+import { useCarBrief, useUserBrief } from '../browse/hooks';
 import type { ReviewDto } from '../browse/types';
 import CarCard from './CarCard';
 import { resolveResourceUri } from '../../api/resourceUri';
-import type { PublicProfileLocationState } from '../../routes/navigationState';
+import { carDetailTo, type PublicProfileLocationState } from '../../routes/navigationState';
 import type { UserDto } from './types';
 
 // Public profile of a user, with their active cars (`user.links.cars`).
@@ -221,7 +221,32 @@ function ProfileReviewItem({ review }: { review: ReviewDto }) {
       imageUrl={imageUrl}
       imagePreviewUrl={imagePreviewUrl}
       avatarUrl={avatarUrl}
+      subject={<ReviewSubject review={review} />}
     />
+  );
+}
+
+/** The role the user had in the reservation and its car, linked while the car can still be read. */
+function ReviewSubject({ review }: { review: ReviewDto }) {
+  const { t } = useTranslation();
+  const carQuery = useCarBrief(review.links.car);
+  const car = carQuery.data;
+  const carId = idFromUri(review.links.car);
+  const target = car && carId && !carQuery.isError ? carDetailTo(carId, review.links.car) : null;
+
+  return (
+    <p className="text-secondary small mb-0 ryden-text-break">
+      {t(review.madeByRider ? 'profile.public.reviewAsOwner' : 'profile.public.reviewAsRider')}
+      {target ? (
+        <>
+          {' · '}
+          <Link to={target.pathname} state={target.state}>
+            {[car?.brandName, car?.modelName].filter(Boolean).join(' ') || t('profile.public.viewCar')}
+          </Link>
+        </>
+      ) : null}
+      {carQuery.isError ? ` · ${t('profile.public.reviewCarUnavailable')}` : null}
+    </p>
   );
 }
 
