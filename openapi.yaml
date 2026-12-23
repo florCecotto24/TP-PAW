@@ -159,10 +159,11 @@ paths:
       tags: [index]
       summary: Descriptor de la API
       description: >
-        Devuelve los recursos top-level y los query params que aceptan, para
-        clientes genéricos / crawlers. También es un buen endpoint "neutro"
-        para autenticar con Basic (login) o renovar con Refresh: la respuesta
-        traerá los tokens en headers y el Link rel="authenticated-user".
+        Devuelve los recursos top-level, los query params que aceptan y los MIME
+        types de los cuerpos que reciben, para clientes genéricos / crawlers.
+        También es un buen endpoint "neutro" para autenticar con Basic (login) o
+        renovar con Refresh: la respuesta traerá los tokens en headers y el Link
+        rel="authenticated-user".
       security:
         - {}
         - basicAuth: []
@@ -266,6 +267,8 @@ paths:
           se use el código.
         - `application/vnd.paw.user.verification-code.v1+json` con `{"email": …}`: pide un código de
           verificación nuevo para una cuenta sin verificar.
+
+        `GET /` publica estos MIME types en `resources.users.accepts`.
 
         Los dos pedidos de código no necesitan sesión y responden siempre 204, haya o no una cuenta con
         ese email, esté o no verificada, tenga ya un código vigente o haya pasado la cuota de pedidos:
@@ -2947,7 +2950,22 @@ components:
         queryParams:
           type: array
           items: { type: string }
-      required: [queryParams]
+        accepts:
+          type: object
+          description: >-
+            Body MIME types by verb: `POST` on `href`, `PATCH` on `itemTemplate`. A verb the collection does
+            not take is left out.
+          additionalProperties:
+            type: array
+            items: { type: string }
+          example:
+            POST:
+              - application/vnd.paw.user.create.v1+json
+              - application/vnd.paw.user.password-reset.v1+json
+              - application/vnd.paw.user.verification-code.v1+json
+            PATCH:
+              - application/vnd.paw.user.private.v1+json
+      required: [queryParams, accepts]
 
     ClientConfig:
       type: object

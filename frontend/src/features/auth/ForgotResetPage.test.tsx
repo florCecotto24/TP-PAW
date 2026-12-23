@@ -58,7 +58,9 @@ describe('ForgotResetPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
 
     // 3.Assert
-    expect(await screen.findByText(/el código vale 7 min\./)).toBeTruthy();
+    expect(
+      await screen.findByText(/Si hay una cuenta con ese email, te mandamos un código que vale 7 min\./),
+    ).toBeTruthy();
   });
 
   it('testTheConfirmationOfTheSentCodeLinksToTheEmailVerification', async () => {

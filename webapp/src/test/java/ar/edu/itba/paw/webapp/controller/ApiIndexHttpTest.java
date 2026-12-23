@@ -3,8 +3,21 @@ package ar.edu.itba.paw.webapp.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
 import javax.servlet.Filter;
 import javax.servlet.http.HttpServletResponse;
+import javax.ws.rs.Consumes;
+import javax.ws.rs.PATCH;
+import javax.ws.rs.POST;
+import javax.ws.rs.Path;
+
+import org.glassfish.jersey.server.ResourceConfig;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -124,6 +137,22 @@ class ApiIndexHttpTest {
         assertTrue(queryParams.toString().contains("\"page\",\"pageSize\""), queryParams::toString);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"users", "cars", "reservations", "reviews", "brands", "models", "neighborhoods"})
+    void testEveryCollectionAnnouncesTheBodyTypesItsControllerTakes(final String collection) throws Exception {
+        // 1.Arrange
+        final Set<String> takenByPost = consumedTypes(collection, POST.class);
+        final Set<String> takenByPatch = consumedTypes(collection, PATCH.class);
+
+        // 2.Act
+        final JsonNode accepts = json(api.get("/", VndMediaType.API_V1_JSON, null))
+                .path("resources").path(collection).path("accepts");
+
+        // 3.Assert
+        assertEquals(takenByPost, textValues(accepts.path("POST")));
+        assertEquals(takenByPatch, textValues(accepts.path("PATCH")));
+    }
+
     @Test
     void testTheIndexAnnouncesNoResourceThatNoControllerServes() throws Exception {
         // 1.Arrange — no session
@@ -167,6 +196,28 @@ class ApiIndexHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
+    }
+
+    /** Media types in {@code @Consumes} of the methods with that verb in the controller of the collection. */
+    private static Set<String> consumedTypes(final String collection, final Class<? extends Annotation> verb) {
+        return new ResourceConfig().packages("ar.edu.itba.paw.webapp.controller").getClasses().stream()
+                .filter(controller -> controller.isAnnotationPresent(Path.class))
+                .filter(controller -> controller.getAnnotation(Path.class).value().equals("/" + collection))
+                .flatMap(controller -> Arrays.stream(controller.getDeclaredMethods()))
+                .filter(method -> method.isAnnotationPresent(verb))
+                .map(ApiIndexHttpTest::consumes)
+                .flatMap(Arrays::stream)
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static String[] consumes(final Method method) {
+        return method.getAnnotation(Consumes.class).value();
+    }
+
+    private static Set<String> textValues(final JsonNode array) {
+        final Set<String> values = new TreeSet<>();
+        array.forEach(value -> values.add(value.asText()));
+        return values;
     }
 
     private static JsonNode json(final MockHttpServletResponse response) throws Exception {

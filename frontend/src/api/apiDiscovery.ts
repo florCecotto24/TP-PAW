@@ -11,6 +11,8 @@ export interface ApiIndexResourceDescriptor {
   /** RFC 6570-style canonical item URI template published by the API index. */
   itemTemplate?: string;
   queryParams?: string[];
+  /** Body MIME types by verb: POST on `href`, PATCH on `itemTemplate`. */
+  accepts?: Record<string, string[]>;
 }
 
 /** Relations of {@code GET /api/} ({@code ApiIndexLinks} in openapi.yaml). */
