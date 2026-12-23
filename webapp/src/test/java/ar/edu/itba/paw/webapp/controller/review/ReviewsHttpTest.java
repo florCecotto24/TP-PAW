@@ -421,6 +421,21 @@ class ReviewsHttpTest {
                 response.getContentAsString());
     }
 
+    @Test
+    void testATooLongCommentNamesTheLimit() throws Exception {
+        // 1.Arrange - one character more than the 200 allowed
+        final String body = formField("reservationUri", "/paw-2026a-08/api/reservations/" + secondReservationId)
+                + formField("rating", "5") + formField("comment", "a".repeat(201));
+
+        // 2.Act
+        final MockHttpServletResponse response = post(RIDER, body);
+
+        // 3.Assert
+        final JsonNode error = json(response).path("errors").get(0);
+        assertEquals("comment", error.path("field").asText());
+        assertTrue(error.path("message").asText().contains("200"), error.toString());
+    }
+
     private MockHttpServletResponse review(final String author, final long reservationId) throws Exception {
         return post(author, formField("reservationUri", "/paw-2026a-08/api/reservations/" + reservationId)
                 + formField("rating", "5"));
