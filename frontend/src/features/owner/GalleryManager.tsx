@@ -5,8 +5,11 @@ import { AuthenticatedImg, AuthenticatedVideo, FileInputField, ConfirmModal } fr
 import { useApiErrorMessage } from './hooks';
 import type { CarDto, PictureDto } from './types';
 
-/** `onPhotoAdded` runs after each upload, also a partial one: the first photo can change the status of the car. */
-export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onPhotoAdded?: () => void }) {
+/**
+ * `onChanged` runs after each upload, also a partial one, and after each removal: the cover of the car can be another
+ * one, and the first photo can change its status.
+ */
+export default function GalleryManager({ car, onChanged }: { car: CarDto; onChanged: () => void }) {
   const { t } = useTranslation();
   const errorMessage = useApiErrorMessage();
 
@@ -35,7 +38,7 @@ export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onP
     } catch (err) {
       setError(errorMessage(err, 'owner.gallery.errors.uploadFailed'));
     } finally {
-      onPhotoAdded?.();
+      onChanged();
       setTick((n) => n + 1);
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -50,6 +53,7 @@ export default function GalleryManager({ car, onPhotoAdded }: { car: CarDto; onP
     setBusy(true);
     try {
       await deletePicture(target);
+      onChanged();
       setTick((n) => n + 1);
     } catch (err) {
       setError(errorMessage(err, 'owner.gallery.errors.deleteFailed'));

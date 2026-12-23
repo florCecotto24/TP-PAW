@@ -52,6 +52,7 @@ export default function OwnerCarDetailPage() {
 
   const [car, setCar] = useState<CarDto | null>(null);
   const [coverMedia, setCoverMedia] = useState<PictureDto | null>(null);
+  const [galleryChanges, setGalleryChanges] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loadFailure, setLoadFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -113,7 +114,7 @@ export default function OwnerCarDetailPage() {
       .catch(() => { /* the header falls back to the placeholder icon */ });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [car?.links.self, ownerId]);
+  }, [car?.links.self, ownerId, galleryChanges]);
 
   async function applyPatch(patch: CarPatchDto) {
     if (!car) return;
@@ -192,7 +193,8 @@ export default function OwnerCarDetailPage() {
     setModelSaved(true);
   }
 
-  function onPhotoAdded() {
+  function onGalleryChanged() {
+    setGalleryChanges((n) => n + 1);
     if (car?.status === 'lack_doc') refreshCar();
   }
 
@@ -366,7 +368,7 @@ export default function OwnerCarDetailPage() {
 
           <CarAttributesCard car={car} busy={busy} onSave={applyPatch} />
 
-          <GalleryManager car={car} onPhotoAdded={onPhotoAdded} />
+          <GalleryManager car={car} onChanged={onGalleryChanged} />
           </>
           )}
         </div>
