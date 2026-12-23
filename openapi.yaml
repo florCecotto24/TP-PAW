@@ -171,8 +171,9 @@ paths:
       tags: [index]
       summary: Descriptor de la API
       description: >
-        Devuelve los recursos top-level, los query params que aceptan y los MIME
-        types de los cuerpos que reciben, para clientes genéricos / crawlers.
+        Describe cada recurso de la API, de primer nivel o anidado: dónde está, los query params que
+        acepta, los MIME types de los cuerpos que recibe y aquellos en los que se puede leer, para
+        clientes genéricos / crawlers.
         También es un buen endpoint "neutro" para autenticar con Basic (login) o
         renovar con Refresh: la respuesta traerá los tokens en headers y el Link
         rel="authenticated-user".
@@ -3176,19 +3177,33 @@ components:
         href:
           type: string
           format: uri
-          description: Absolute collection href.
+          description: Absolute URI of a top-level resource.
+        hrefTemplate:
+          type: string
+          format: uri-template
+          description: >-
+            Instead of `href`, where a nested resource is (for example `/cars/{id}/availabilities`). The links of
+            its parent carry it already filled in.
         itemTemplate:
           type: string
           format: uri-template
-          description: Canonical item URI template published for bookmark/deep-link recovery (for example `/cars/{id}`).
+          description: >-
+            Canonical item URI template of a collection, published for bookmark/deep-link recovery (for example
+            `/cars/{id}`).
         queryParams:
           type: array
+          description: Query params of the `GET` on `href`.
           items: { type: string }
+        itemQueryParams:
+          type: array
+          description: Query params of the `GET` on `itemTemplate`; left out when it takes none.
+          items: { type: string }
+          example: [size]
         accepts:
           type: object
           description: >-
-            Body MIME types by verb: `POST` on `href`, `PATCH` on `itemTemplate`. A verb the collection does
-            not take is left out.
+            Body MIME types by verb: `POST` and `PUT` on `href`, `PATCH` on `itemTemplate`. A verb the resource
+            does not take is left out.
           additionalProperties:
             type: array
             items: { type: string }
@@ -3199,7 +3214,28 @@ components:
               - application/vnd.paw.user.verification-code.v1+json
             PATCH:
               - application/vnd.paw.user.private.v1+json
-      required: [queryParams, accepts]
+        formParts:
+          type: object
+          description: The parts of a `POST` that takes `multipart/form-data`, each with its MIME types.
+          additionalProperties:
+            type: array
+            items: { type: string }
+          example:
+            reservationUri: [text/plain]
+            image: [image/jpeg, image/png, image/gif, image/webp]
+        representations:
+          type: array
+          description: MIME types a `GET` on `href` can answer.
+          items: { type: string }
+        itemRepresentations:
+          type: array
+          description: MIME types a `GET` on `itemTemplate` can answer; the ones not everybody may ask for are here too.
+          items: { type: string }
+          example:
+            - application/vnd.paw.car.v1+json
+            - application/vnd.paw.car.summary.v1+json
+            - application/vnd.paw.car.private.v1+json
+      required: [queryParams, accepts, representations]
 
     ClientConfig:
       type: object

@@ -6,13 +6,23 @@ import { MediaTypes } from './mediaTypes';
 import { hrefToRelativeApiPath } from './uri';
 
 export interface ApiIndexResourceDescriptor {
-  /** Absolute collection href. */
-  href: string;
+  /** Absolute href of a top-level resource. */
+  href?: string;
+  /** Where a nested resource is; the links of its parent carry it already filled in. */
+  hrefTemplate?: string;
   /** RFC 6570-style canonical item URI template published by the API index. */
   itemTemplate?: string;
   queryParams?: string[];
-  /** Body MIME types by verb: POST on `href`, PATCH on `itemTemplate`. */
+  /** Query params of a GET on `itemTemplate`, if it takes any. */
+  itemQueryParams?: string[];
+  /** Body MIME types by verb: POST and PUT on `href`, PATCH on `itemTemplate`. */
   accepts?: Record<string, string[]>;
+  /** MIME types of each part of a multipart POST. */
+  formParts?: Record<string, string[]>;
+  /** MIME types a GET on `href` can answer. */
+  representations?: string[];
+  /** MIME types a GET on `itemTemplate` can answer. */
+  itemRepresentations?: string[];
 }
 
 /** Relations of {@code GET /api/} ({@code ApiIndexLinks} in openapi.yaml). */
