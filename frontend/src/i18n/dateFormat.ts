@@ -95,16 +95,12 @@ function timeOptions(language: string | undefined): Intl.DateTimeFormatOptions {
   };
 }
 
-/** Date and time in the business zone. */
-export function formatDateTime(value: string | null | undefined, language?: string): string {
-  if (!value) return '';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
+function dateTimeText(d: Date, language: string | undefined, timeZone: string): string {
   const locale = resolveIntlLocale(language);
   // Do not mix dateStyle/timeStyle with hour/minute — V8 throws "Invalid option : option".
   if (isSpanishLanguage(language)) {
     return new Intl.DateTimeFormat(locale, {
-      timeZone: APP_TIMEZONE,
+      timeZone,
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -112,12 +108,32 @@ export function formatDateTime(value: string | null | undefined, language?: stri
     }).format(d);
   }
   return new Intl.DateTimeFormat(locale, {
-    timeZone: APP_TIMEZONE,
+    timeZone,
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     ...timeOptions(language),
   }).format(d);
+}
+
+/** Date and time in the business zone. */
+export function formatDateTime(value: string | null | undefined, language?: string): string {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return dateTimeText(d, language, APP_TIMEZONE);
+}
+
+/**
+ * A date and time already in the business zone, without offset ("2027-01-10T10:00"): shown as written,
+ * whatever the zone of the browser. A date alone is shown without a time.
+ */
+export function formatWallDateTime(value: string, language?: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(value);
+  if (!match) return formatDateTime(value, language);
+  const [, year, month, day, hour, minute] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour ?? 12), Number(minute ?? 0)));
+  return hour == null ? formatDate(date, language) : dateTimeText(date, language, 'UTC');
 }
 
 export function formatWallTime(hhmm: string | null | undefined, language?: string): string {

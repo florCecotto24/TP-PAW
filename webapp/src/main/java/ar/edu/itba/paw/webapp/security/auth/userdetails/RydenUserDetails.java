@@ -2,39 +2,29 @@ package ar.edu.itba.paw.webapp.security.auth.userdetails;
 
 import java.util.Collection;
 import java.util.Objects;
-import java.util.Optional;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-/** {@link UserDetails} view of a domain user (id, names, encoded password, authorities). */
+/** {@link UserDetails} view of a domain user (id, email, encoded password, authorities). */
 public final class RydenUserDetails implements UserDetails {
 
     private final long userId;
     private final String email;
-    private final String forename;
-    private final String surname;
     private final String encodedPassword;
     private final Collection<? extends GrantedAuthority> authorities;
-    private final Long roleAssignedBy;
     private final int passwordVersion;
 
     private RydenUserDetails(
             final long userId,
             final String email,
-            final String forename,
-            final String surname,
             final String encodedPassword,
             final Collection<? extends GrantedAuthority> authorities,
-            final Long roleAssignedBy,
             final int passwordVersion) {
         this.userId = userId;
         this.email = email;
-        this.forename = forename;
-        this.surname = surname;
         this.encodedPassword = encodedPassword;
         this.authorities = authorities;
-        this.roleAssignedBy = roleAssignedBy;
         this.passwordVersion = passwordVersion;
     }
 
@@ -46,11 +36,8 @@ public final class RydenUserDetails implements UserDetails {
     public static final class Builder {
         private long userId;
         private String email;
-        private String forename;
-        private String surname;
         private String encodedPassword;
         private Collection<? extends GrantedAuthority> authorities;
-        private Long roleAssignedBy;
         private int passwordVersion;
 
         public Builder userId(final long userId) {
@@ -60,16 +47,6 @@ public final class RydenUserDetails implements UserDetails {
 
         public Builder email(final String email) {
             this.email = email;
-            return this;
-        }
-
-        public Builder forename(final String forename) {
-            this.forename = forename;
-            return this;
-        }
-
-        public Builder surname(final String surname) {
-            this.surname = surname;
             return this;
         }
 
@@ -83,11 +60,6 @@ public final class RydenUserDetails implements UserDetails {
             return this;
         }
 
-        public Builder roleAssignedBy(final Long roleAssignedBy) {
-            this.roleAssignedBy = roleAssignedBy;
-            return this;
-        }
-
         public Builder passwordVersion(final int passwordVersion) {
             this.passwordVersion = passwordVersion;
             return this;
@@ -96,21 +68,12 @@ public final class RydenUserDetails implements UserDetails {
         public RydenUserDetails build() {
             Objects.requireNonNull(email, "email");
             Objects.requireNonNull(authorities, "authorities");
-            return new RydenUserDetails(
-                    userId, email, forename, surname, encodedPassword, authorities, roleAssignedBy, passwordVersion);
+            return new RydenUserDetails(userId, email, encodedPassword, authorities, passwordVersion);
         }
     }
 
     public long getUserId() {
         return userId;
-    }
-
-    public String getForename() {
-        return forename;
-    }
-
-    public String getSurname() {
-        return surname;
     }
 
     public int getPasswordVersion() {
@@ -150,9 +113,5 @@ public final class RydenUserDetails implements UserDetails {
     @Override
     public boolean isEnabled() {
         return true;
-    }
-
-    public Optional<Long> getRoleAssignedBy() {
-        return Optional.ofNullable(roleAssignedBy);
     }
 }

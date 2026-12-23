@@ -591,6 +591,23 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
     }
 
     @Test
+    void testSearchCarCardsByMarketBandComparesWithThePeerAverageInCents() {
+        // 1. Arrange — the other three average 99.996..., which the badge shows and compares as 100.00.
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long cheapId = insertOfferedCar("COR001", modelId, "90.00");
+        insertOfferedCar("COR002", modelId, "99.99");
+        insertOfferedCar("COR003", modelId, "100.00");
+        insertOfferedCar("COR004", modelId, "100.00");
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().priceMarketPositions(List.of(PriceMarketPosition.BELOW_MARKET)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(cheapId), idsOf(result));
+    }
+
+    @Test
     void testSearchCarCardsByMarketBandLeavesOutACarWithOneComparableCar() {
         // 1. Arrange
         final long modelId = insertModel("Toyota", "Corolla");

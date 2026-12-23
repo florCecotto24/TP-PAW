@@ -7,6 +7,7 @@ import type { BookableSegmentDto } from '../../hooks';
 export interface DetailAvailabilityListProps {
   segments: BookableSegmentDto[];
   loading: boolean;
+  failed: boolean;
 }
 
 /** The segments carry wall-clock "HH:mm" times, not instants: shown as they come. */
@@ -14,7 +15,7 @@ function wallTime(value: string | null): string {
   return value ?? '—';
 }
 
-export default function DetailAvailabilityList({ segments, loading }: DetailAvailabilityListProps) {
+export default function DetailAvailabilityList({ segments, loading, failed }: DetailAvailabilityListProps) {
   const { t, i18n } = useTranslation();
   const today = wallTodayYmd();
   const upcoming = segments.filter((s) => s.to >= today);
@@ -29,7 +30,9 @@ export default function DetailAvailabilityList({ segments, loading }: DetailAvai
       </div>
       {loading ? <LoadingBlock variant="inline" /> : null}
       {!loading && upcoming.length === 0 ? (
-        <p className="ry-detail-panel__lead">{t('browse.detail.noAvailability')}</p>
+        <p className="ry-detail-panel__lead">
+          {t(failed ? 'browse.detail.availabilityError' : 'browse.detail.noAvailability')}
+        </p>
       ) : null}
       {upcoming.length > 0 ? (
         <ul className="ry-period-list">

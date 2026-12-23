@@ -56,10 +56,9 @@ public final class CarPriceMarketInsight {
             return Optional.empty();
         }
         final BigDecimal scaledDayPrice = dayPrice.setScale(2, RoundingMode.HALF_UP);
-        final BigDecimal lowBound = averagePrice.multiply(BELOW_MARKET_THRESHOLD)
-                .setScale(2, RoundingMode.HALF_UP);
-        final BigDecimal highBound = averagePrice.multiply(ABOVE_MARKET_THRESHOLD)
-                .setScale(2, RoundingMode.HALF_UP);
+        // The average is in cents and the bounds are exact, as in the search filter by market position.
+        final BigDecimal lowBound = averagePrice.multiply(BELOW_MARKET_THRESHOLD);
+        final BigDecimal highBound = averagePrice.multiply(ABOVE_MARKET_THRESHOLD);
         if (scaledDayPrice.compareTo(lowBound) <= 0) {
             return Optional.of(PriceMarketPosition.BELOW_MARKET);
         }

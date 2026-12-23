@@ -17,7 +17,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.webapp.exception.PayloadTooLargeException;
 import ar.edu.itba.paw.webapp.support.BoundedRequestStream;
 import ar.edu.itba.paw.webapp.support.MultipartUpload;
-import ar.edu.itba.paw.webapp.support.UploadLimits;
+import ar.edu.itba.paw.webapp.support.UploadLimitResolver;
 
 /**
  * Registers a bounded multipart size filter per JAX-RS resource method using the limit declared
@@ -26,11 +26,11 @@ import ar.edu.itba.paw.webapp.support.UploadLimits;
 @Provider
 public final class MultipartSizeFilter implements DynamicFeature {
 
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
 
     @Autowired
-    public MultipartSizeFilter(final UploadLimits uploadLimits) {
-        this.uploadLimits = uploadLimits;
+    public MultipartSizeFilter(final UploadLimitResolver uploadLimitResolver) {
+        this.uploadLimitResolver = uploadLimitResolver;
     }
 
     @Override
@@ -38,7 +38,7 @@ public final class MultipartSizeFilter implements DynamicFeature {
         final Method method = resourceInfo.getResourceMethod();
         final MultipartUpload upload = method == null ? null : method.getAnnotation(MultipartUpload.class);
         final MultipartUpload.Kind kind = upload == null ? MultipartUpload.Kind.CAR_PUBLISH : upload.value();
-        context.register(new BoundMultipartSizeFilter(uploadLimits.multipartMaxBytes(kind)));
+        context.register(new BoundMultipartSizeFilter(uploadLimitResolver.multipartMaxBytes(kind)));
     }
 
     private static final class BoundMultipartSizeFilter implements ContainerRequestFilter {

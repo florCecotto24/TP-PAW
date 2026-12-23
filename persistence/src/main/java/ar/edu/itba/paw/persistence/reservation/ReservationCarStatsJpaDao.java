@@ -113,7 +113,16 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
     }
 
     @Override
-    public List<OffsetDateTime[]> findCarFinishedReservationBounds(final long ownerId, final long carId) {
+    public long sumCarFinishedBillableDays(final long ownerId, final long carId) {
+        long total = 0L;
+        for (final OffsetDateTime[] bounds : findCarFinishedReservationBounds(ownerId, carId)) {
+            total += BillableDays.between(bounds[0], bounds[1]);
+        }
+        return total;
+    }
+
+    /** {@code [startDate, endDate]} of each finished reservation of the car. */
+    private List<OffsetDateTime[]> findCarFinishedReservationBounds(final long ownerId, final long carId) {
         final List<Object[]> rows = em.createQuery(
                         "SELECT r.startDate, r.endDate FROM Reservation r "
                                 + "WHERE r.car.owner.id = :ownerId AND r.car.id = :carId "
@@ -126,14 +135,5 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
         return rows.stream()
                 .map(row -> new OffsetDateTime[] {(OffsetDateTime) row[0], (OffsetDateTime) row[1]})
                 .toList();
-    }
-
-    @Override
-    public long sumCarFinishedBillableDays(final long ownerId, final long carId) {
-        long total = 0L;
-        for (final OffsetDateTime[] bounds : findCarFinishedReservationBounds(ownerId, carId)) {
-            total += BillableDays.between(bounds[0], bounds[1]);
-        }
-        return total;
     }
 }

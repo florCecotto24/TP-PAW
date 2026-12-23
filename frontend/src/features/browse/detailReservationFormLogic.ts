@@ -1,6 +1,5 @@
 /** Dates, times and price of the car detail's booking panel, from the bookable segments. */
 
-import { hrefToRelativeApiPath } from '../../api/uri';
 import type { BookableSegmentDto } from './hooks';
 
 export interface BookableSegment {
@@ -10,7 +9,6 @@ export interface BookableSegment {
   checkInTime: string | null;
   checkOutTime: string | null;
   location: string;
-  neighborhoodUri?: string;
   availabilityUri?: string;
 }
 
@@ -85,6 +83,18 @@ export function billableDaysInclusive(fromIso: string, untilIso: string): number
   const d1 = new Date(Number(q[0]), Number(q[1]) - 1, Number(q[2]));
   const diff = Math.round((d1.getTime() - d0.getTime()) / 86_400_000);
   return Math.max(1, diff + 1);
+}
+
+/** Whether every day from the first of those dates to the last one is bookable; false without dates. */
+export function areBookableDates(dates: Date[], segments: BookableSegment[]): boolean {
+  if (dates.length === 0) return false;
+  const fromYmd = ymdFromDate(dates[0]);
+  const untilYmd = ymdFromDate(dates[dates.length - 1]);
+  if (ymdCompare(fromYmd, untilYmd) > 0) return false;
+  for (let d = fromYmd; ymdCompare(d, untilYmd) <= 0; d = ymdPlusOne(d)) {
+    if (!findSegmentForYmd(d, segments)) return false;
+  }
+  return true;
 }
 
 function computeSubtotalForRange(fromYmd: string, untilYmd: string, segments: BookableSegment[]) {
@@ -172,7 +182,6 @@ export function toBookableSegments(raw: BookableSegmentDto[] | undefined): Booka
     checkInTime: s.checkInTime,
     checkOutTime: s.checkOutTime,
     location: s.location ?? '',
-    neighborhoodUri: s.links?.neighborhood,
     availabilityUri: s.links?.availability,
   }));
 }
@@ -249,26 +258,6 @@ export function isMinRentalDaysViolated(
   return billableDaysInclusive(fromDateTime, untilDateTime) < minD;
 }
 
-export function initialDefaultDates(
-  segments: BookableSegment[],
-  searchNeighborhoodUris: readonly string[],
-): Date[] {
-  if (searchNeighborhoodUris.length === 0) return [];
-  const targetPaths = new Set(searchNeighborhoodUris.map(hrefToRelativeApiPath));
-  const matchSeg = segments.find(
-    (seg) =>
-      seg.neighborhoodUri != null &&
-      targetPaths.has(hrefToRelativeApiPath(seg.neighborhoodUri)),
-  );
-  if (!matchSeg) return [];
-  const d1 = dayStartFromYmd(matchSeg.from);
-  const d2 = dayStartFromYmd(matchSeg.to);
-  const out: Date[] = [];
-  if (d1) out.push(d1);
-  if (d2) out.push(d2);
-  return out;
-}
-
 export function dayStartFromYmd(s: string): Date | null {
   if (!s || s.length < 10) return null;
   const p = s.substring(0, 10).split('-');
@@ -305,19 +294,25 @@ export function groupTotalByPrice(dayPrices: number[]): GroupedTotal {
   return { groups, total };
 }
 
-export type ReservationBlockReason = 'owner' | 'blocked' | 'noDates';
+export type ReservationBlockReason = 'owner' | 'loadError' | 'blocked' | 'noDates';
 
-/** Why the viewer can't book this car, if they can't: the owner first, then a blocked account, then no dates. */
+/**
+ * Why the viewer can't book this car, if they can't: the owner first, then dates that failed to load,
+ * then a blocked account, then no dates.
+ */
 export function reservationBlockReason({
   viewerIsOwner,
   viewerBlocked,
+  loadFailed,
   hasSegments,
 }: {
   viewerIsOwner: boolean;
   viewerBlocked: boolean;
+  loadFailed: boolean;
   hasSegments: boolean;
 }): ReservationBlockReason | null {
   if (viewerIsOwner) return 'owner';
+  if (loadFailed) return 'loadError';
   if (viewerBlocked) return 'blocked';
   if (!hasSegments) return 'noDates';
   return null;

@@ -131,6 +131,25 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public boolean hasBlockingByCarId(final long carId) {
+        return hasReservationOfCarIn(carId, BLOCKING_STATUSES);
+    }
+
+    @Override
+    public boolean hasPendingByCarId(final long carId) {
+        return hasReservationOfCarIn(carId, List.of(Reservation.Status.PENDING));
+    }
+
+    private boolean hasReservationOfCarIn(final long carId, final List<Reservation.Status> statuses) {
+        return em.createQuery(
+                        "SELECT COUNT(r) FROM Reservation r WHERE r.car.id = :carId AND r.status IN :statuses",
+                        Long.class)
+                .setParameter("carId", carId)
+                .setParameter("statuses", statuses)
+                .getSingleResult() > 0L;
+    }
+
+    @Override
     public List<BlockingReservationProjection> findBlockingByCarIds(final Collection<Long> carIds) {
         if (carIds == null || carIds.isEmpty()) {
             return List.of();
@@ -596,7 +615,7 @@ public class ReservationJpaDao implements ReservationDao {
         }
         final Reservation.Status current = r.getStatus();
         if (current == Reservation.Status.PENDING) {
-            // A PENDING row with a receipt is being accepted: not cancellable through this path.
+            // With a receipt it waits for the rider to confirm the payment, or for the deadline to accept it.
             if (r.getPaymentReceiptFileId().isPresent()) {
                 return 0;
             }
@@ -640,6 +659,10 @@ public class ReservationJpaDao implements ReservationDao {
                 r.setPendingRefundEmailSent(false);
             }
             case ACCEPTED -> {
+                // Past its pickup the car is with the rider, even before the sweep marks it as started.
+                if (!OffsetDateTime.now(clock).isBefore(r.getStartDate())) {
+                    return 0;
+                }
                 final int updated = applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
                 if (updated == 0) {
                     return 0;

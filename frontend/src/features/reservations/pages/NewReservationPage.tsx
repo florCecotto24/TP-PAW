@@ -16,10 +16,12 @@ import {
 import { useCarBookableSegments } from '../../browse/hooks';
 import { quoteReservation, toBookableSegments } from '../../browse/detailReservationFormLogic';
 import { formatPrice } from '../format';
-import { formatDateTime } from '../../../i18n/dateFormat';
+import { formatWallDateTime } from '../../../i18n/dateFormat';
 import { reservationActionError } from '../reservationError';
 import { useCurrentUser } from '../useCurrentUser';
 import { useSessionStore } from '../../../session/sessionStore';
+import { apiErrorMessage } from '../../../api/apiErrorMessage';
+import { megabytesToBytes, useClientConfig } from '../../../api/clientConfig';
 import { paths } from '../../../routes/paths';
 import { resolveResourceUri } from '../../../api/resourceUri';
 import {
@@ -37,6 +39,7 @@ export default function NewReservationPage() {
   const carSelfFromNav = (location.state as NewReservationLocationState | null)?.carSelf;
   const [searchParams] = useSearchParams();
   const { uri: myUri, isAuthenticated } = useCurrentUser();
+  const maxDocumentMegabytes = useClientConfig().upload.maxProfileDocumentMegabytes;
   const userUri = useSessionStore((s) => s.currentUserUri);
 
   const carUri = resolveResourceUri({
@@ -93,8 +96,6 @@ export default function NewReservationPage() {
 
   const isOwnCar = sameResource(carQuery.data?.links.owner, myUri);
 
-  const ownCarMessage = t('error.byCode.reservation.rider.cannotReserveOwnListing');
-
   const carName = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
 
   const submitReservation = async () => {
@@ -130,10 +131,6 @@ export default function NewReservationPage() {
 
   const onSubmit = () => {
     setActionError(null);
-    if (isOwnCar) {
-      setActionError(ownCarMessage);
-      return;
-    }
     if (!docsOk) {
       setDocsError(null);
       setDocsModalOpen(true);
@@ -153,6 +150,11 @@ export default function NewReservationPage() {
       else setDocsError(t('res.new.docs.needIdentity'));
       return;
     }
+    const chosen = [needLicense ? pendingLicenseFile : null, needIdentity ? pendingIdentityFile : null];
+    if (chosen.some((file) => file && file.size > megabytesToBytes(maxDocumentMegabytes))) {
+      setDocsError(t('res.new.docs.fileTooLarge', { maxMb: maxDocumentMegabytes }));
+      return;
+    }
     setDocsSaving(true);
     setDocsError(null);
     try {
@@ -167,8 +169,8 @@ export default function NewReservationPage() {
       setPendingLicenseFile(null);
       setPendingIdentityFile(null);
       await submitReservation();
-    } catch {
-      setDocsError(t('res.new.docs.saveFailed'));
+    } catch (err) {
+      setDocsError(apiErrorMessage(t, err, 'res.new.docs.saveFailed'));
     } finally {
       setDocsSaving(false);
     }
@@ -194,7 +196,7 @@ export default function NewReservationPage() {
     );
   }
 
-  const loadError = carQuery.error ?? segmentsQuery.error;
+  const loadError = carQuery.error ?? segmentsQuery.error ?? userQuery.error;
   if (loadError) {
     return (
       <ApiErrorView
@@ -202,6 +204,7 @@ export default function NewReservationPage() {
         onRetry={() => {
           void carQuery.refetch();
           void segmentsQuery.refetch();
+          void userQuery.refetch();
         }}
         backHref={paths.search}
         backLabel={t('browse.detail.backToSearch')}
@@ -253,9 +256,9 @@ export default function NewReservationPage() {
                         <p className="mb-1"><strong>{t('res.new.car')}</strong> {carName}</p>
                         <p className="mb-1">
                           <strong>{t('res.new.pickupReturn')}</strong>{' '}
-                          {startIso ? formatDateTime(startIso, i18n.language) : fromDateTimeParam}
+                          {formatWallDateTime(startIso, i18n.language)}
                           {' → '}
-                          {endIso ? formatDateTime(endIso, i18n.language) : untilDateTimeParam}
+                          {formatWallDateTime(endIso, i18n.language)}
                         </p>
                         {quote.pickupLocation ? (
                           <p className="mb-1">
@@ -277,6 +280,12 @@ export default function NewReservationPage() {
                           <strong>{t('res.new.account.email')}</strong> {userQuery.data?.email}
                         </p>
                       </div>
+
+                      {isOwnCar ? (
+                        <div className="alert alert-warning" role="alert">
+                          {t('error.byCode.reservation.rider.cannotReserveOwnListing')}
+                        </div>
+                      ) : null}
 
                       <div className="d-flex gap-2 mt-2">
                         <Link

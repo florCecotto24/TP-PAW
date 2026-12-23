@@ -3,7 +3,6 @@ package ar.edu.itba.paw.persistence.car;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -136,26 +135,7 @@ public class CarPictureJpaDao implements CarPictureDao {
 
     @Override
     public Map<Long, Long> findCoverPictureIdsByCarIds(final Collection<Long> carIds) {
-        if (carIds == null || carIds.isEmpty()) {
-            return Map.of();
-        }
-        // Multi-select projection (carId, pictureId) ordered by displayOrder; the first row per car
-        // is the cover. Avoids loading the full entities and any LAZY proxy access for ids.
-        final List<Object[]> rows = em.createQuery(
-                        "SELECT cp.car.id, cp.id FROM CarPicture cp "
-                                + "WHERE cp.car.id IN :carIds AND cp.image IS NOT NULL "
-                                + "ORDER BY cp.car.id ASC, cp.displayOrder ASC",
-                        Object[].class)
-                .setParameter("carIds", carIds)
-                .getResultList();
-        final Map<Long, Long> result = new HashMap<>();
-        for (final Object[] row : rows) {
-            final long carId = ((Number) row[0]).longValue();
-            final long pictureId = ((Number) row[1]).longValue();
-            // First row per car wins (lowest displayOrder thanks to ORDER BY).
-            result.putIfAbsent(carId, pictureId);
-        }
-        return result;
+        return CarCoverPictures.byCarIds(em, carIds);
     }
 
     @Override

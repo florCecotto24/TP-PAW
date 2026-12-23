@@ -56,7 +56,6 @@ function resetStore() {
     currentUserUri: null,
     currentUser: null,
     status: 'anonymous',
-    error: null,
   });
   memoryStorage.clear();
 }
@@ -132,7 +131,7 @@ describe('sessionStore', () => {
     // 3.Assert
     await expect(login).rejects.toMatchObject({ status: 401 });
     expect(useSessionStore.getState()).toMatchObject({
-      status: 'error', accessToken: null, refreshToken: null, currentUserUri: null, currentUser: null,
+      status: 'anonymous', accessToken: null, refreshToken: null, currentUserUri: null, currentUser: null,
     });
   });
 
@@ -155,6 +154,48 @@ describe('sessionStore', () => {
     await expect(login).rejects.toMatchObject({ status: 403 });
     expect(useSessionStore.getState().accessToken).toBeNull();
     expect(localStorage.getItem('ryden.session')).toBeNull();
+  });
+
+  it('testRenewingTheSessionNeverLeavesTheAuthenticatedStatus', async () => {
+    // 1.Arrange
+    useSessionStore.setState({
+      accessToken: 'access-1', refreshToken: 'refresh-1', currentUserUri: '/users/42', status: 'authenticated',
+    });
+    const statuses = new Set<string>();
+    const unsubscribe = useSessionStore.subscribe((state) => statuses.add(state.status));
+    fetchMock
+      .mockResolvedValueOnce(
+        makeResponse(200, { resources: {} }, {
+          'X-Access-Token': 'access-2',
+          'X-Refresh-Token': 'refresh-2',
+          Link: '<http://localhost:8080/webapp/api/users/42>; rel="authenticated-user"',
+        }),
+      )
+      .mockResolvedValueOnce(makeResponse(200, USER_DTO));
+
+    // 2.Act
+    await useSessionStore.getState().renewSession('a@b.com', 'new-secret');
+    unsubscribe();
+
+    // 3.Assert
+    expect([...statuses]).toEqual(['authenticated']);
+    expect(useSessionStore.getState()).toMatchObject({ accessToken: 'access-2', refreshToken: 'refresh-2' });
+  });
+
+  it('testARejectedRenewalLeavesNoSession', async () => {
+    // 1.Arrange
+    useSessionStore.setState({
+      accessToken: 'access-1', refreshToken: 'refresh-1', currentUserUri: '/users/42', status: 'authenticated',
+    });
+    fetchMock.mockResolvedValueOnce(makeResponse(429, { status: 429, code: 'login_rate_limited' }));
+
+    // 2.Act
+    await useSessionStore.getState().renewSession('a@b.com', 'new-secret');
+
+    // 3.Assert
+    expect(useSessionStore.getState()).toMatchObject({
+      status: 'anonymous', accessToken: null, refreshToken: null, currentUserUri: null, currentUser: null,
+    });
   });
 
   function stubVerification(): void {

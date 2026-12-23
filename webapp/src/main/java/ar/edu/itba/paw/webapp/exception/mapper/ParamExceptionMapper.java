@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.webapp.exception.mapper;
 
-import java.util.List;
-
 import javax.ws.rs.core.Response;
 import javax.ws.rs.ext.ExceptionMapper;
 import javax.ws.rs.ext.Provider;
@@ -50,15 +48,9 @@ public final class ParamExceptionMapper implements ExceptionMapper<ParamExceptio
                     .build();
         }
         final String message = localeMessages.msg(MessageKeys.ERROR_INVALID_REQUEST_PARAMETER);
-        final ValidationErrorDto body = new ValidationErrorDto();
-        body.setMessage(message);
-        final ValidationErrorDto.FieldError fieldError = new ValidationErrorDto.FieldError();
-        fieldError.setField(exception.getParameterName());
-        fieldError.setMessage(message);
-        body.setErrors(List.of(fieldError));
         return Response.status(Response.Status.BAD_REQUEST)
                 .type(ValidationErrorDto.mediaType())
-                .entity(body)
+                .entity(ValidationErrorDto.ofField(exception.getParameterName(), message, message))
                 .build();
     }
 }

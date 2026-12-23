@@ -40,7 +40,7 @@ public final class ReservationMessageHttpSupport {
     private final CurrentUserResolver currentUserResolver;
     private final FormValidationSupport formValidationSupport;
     private final BinaryPayloadSupport binaryPayloadSupport;
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
 
     @Autowired
     public ReservationMessageHttpSupport(
@@ -50,14 +50,14 @@ public final class ReservationMessageHttpSupport {
             final CurrentUserResolver currentUserResolver,
             final FormValidationSupport formValidationSupport,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final UploadLimits uploadLimits) {
+            final UploadLimitResolver uploadLimitResolver) {
         this.reservationMessageService = reservationMessageService;
         this.adminService = adminService;
         this.reservationResourceAccess = reservationResourceAccess;
         this.currentUserResolver = currentUserResolver;
         this.formValidationSupport = formValidationSupport;
         this.binaryPayloadSupport = binaryPayloadSupport;
-        this.uploadLimits = uploadLimits;
+        this.uploadLimitResolver = uploadLimitResolver;
     }
 
     public Response list(
@@ -212,7 +212,7 @@ public final class ReservationMessageHttpSupport {
         if (stream == null) {
             return null;
         }
-        final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimits.chatAttachment());
+        final byte[] bytes = binaryPayloadSupport.readBounded(stream, uploadLimitResolver.chatAttachment());
         return bytes.length == 0 ? null : bytes;
     }
 }

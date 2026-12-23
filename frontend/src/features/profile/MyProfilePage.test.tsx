@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
+import RequireAuth from '../../components/RequireAuth';
 import i18n from '../../i18n';
 import { useSessionStore } from '../../session/sessionStore';
 import MyProfilePage from './MyProfilePage';
@@ -75,7 +76,10 @@ describe('MyProfilePage', () => {
   afterEach(() => {
     cleanup();
     vi.resetAllMocks();
-    useSessionStore.setState({ status: 'anonymous', currentUser: null, currentUserUri: null });
+    vi.unstubAllGlobals();
+    useSessionStore.setState({
+      status: 'anonymous', currentUser: null, currentUserUri: null, accessToken: null, refreshToken: null,
+    });
   });
 
   const PICTURE = new File(['x'], 'me.png', { type: 'image/png' });
@@ -230,5 +234,69 @@ describe('MyProfilePage', () => {
     await waitFor(() =>
       expect(useSessionStore.getState().currentUser?.hasProfilePicture).toBe(false),
     );
+  });
+
+  function LoginProbe() {
+    return <p>{`login ${JSON.stringify(useLocation().state)}`}</p>;
+  }
+
+  /** The API once the password is changed: the PATCH goes through, and Basic answers `signIn`. */
+  function answerThePasswordChange(signIn: () => Response) {
+    useSessionStore.setState({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+    const user = userDto(`${USER_URI}/profile-picture?v=1`);
+    vi.mocked(fetchUser).mockResolvedValue(user);
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+      (init.headers as Headers).get('Authorization')?.startsWith('Basic ')
+        ? signIn()
+        : new Response(JSON.stringify(user), { status: 200 }));
+  }
+
+  function changePasswordInTheGuardedProfile() {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/my-profile?edit=password']}>
+          <Routes>
+            <Route path="/my-profile" element={<RequireAuth><MyProfilePage /></RequireAuth>} />
+            <Route path="/login" element={<LoginProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'old-pass-1234' } });
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'new-pass-1234' } });
+    fireEvent.change(screen.getByLabelText('Confirmar nueva contraseña'), { target: { value: 'new-pass-1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
+  }
+
+  it('testChangingThePasswordStaysInTheProfileAndReadsThatItWasSaved', async () => {
+    // 1.Arrange
+    answerThePasswordChange(() => new Response('{}', {
+      status: 200,
+      headers: {
+        'X-Access-Token': 'access-2',
+        'X-Refresh-Token': 'refresh-2',
+        Link: `<${USER_URI}>; rel="authenticated-user"`,
+      },
+    }));
+
+    // 2.Act
+    changePasswordInTheGuardedProfile();
+
+    // 3.Assert
+    await waitFor(() => expect(useSessionStore.getState().refreshToken).toBe('refresh-2'));
+    await waitFor(() => expect(useSessionStore.getState().status).toBe('authenticated'));
+    expect(screen.getByText('Contraseña actualizada.')).toBeInTheDocument();
+  });
+
+  it('testASessionThatCannotBeRenewedAfterThePasswordChangeGoesToSignIn', async () => {
+    // 1.Arrange
+    answerThePasswordChange(() => new Response(JSON.stringify({ status: 429, code: 'login_rate_limited' }), { status: 429 }));
+
+    // 2.Act
+    changePasswordInTheGuardedProfile();
+
+    // 3.Assert
+    expect(await screen.findByText('login {"from":"/my-profile"}')).toBeInTheDocument();
+    await waitFor(() => expect(useSessionStore.getState().refreshToken).toBeNull());
   });
 });

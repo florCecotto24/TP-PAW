@@ -171,9 +171,6 @@ public class CarServiceImpl implements CarService {
             final String insuranceFilename,
             final String insuranceContentType,
             final byte[] insuranceData) {
-        // Defense-in-depth: the UI hides the publish entry point and the controller redirects blocked
-        // owners away from GET /publish-car. A direct POST still needs the same guard because the form
-        // could be replayed from a cached page or hit via cURL.
         final User owner = userService.getUserByIdForUpdate(ownerId)
                 .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
         carListingPolicyService.requireOwnerNotBlocked(ownerId);
@@ -332,7 +329,7 @@ public class CarServiceImpl implements CarService {
                 || carOpt.get().getStatus() == Car.Status.DEACTIVATED) {
             throw new CarNotFoundException(carId);
         }
-        if (!reservationService.findBlockingReservationsByCarId(carId).isEmpty()) {
+        if (reservationService.hasBlockingReservations(carId)) {
             throw new CarHasActiveReservationsException(carId);
         }
         carDao.setCarStatus(carId, Car.Status.DEACTIVATED);

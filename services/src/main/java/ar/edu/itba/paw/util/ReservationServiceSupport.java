@@ -13,8 +13,8 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 
 /**
- * Reservation-related helpers shared by {@code ReservationWorkflowServiceImpl} and
- * {@code ReservationPaymentServiceImpl}, so neither duplicates them.
+ * Reservation-related helpers: the owner, pickup place and vehicle label that {@link ReservationMailComposer}
+ * and {@code ReservationPaymentServiceImpl} read, and the string utilities the reservation services share.
  */
 @Component
 public final class ReservationServiceSupport {

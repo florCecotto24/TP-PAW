@@ -48,7 +48,13 @@ function fromSearchOf(state: CarDetailLocationState | null): string | undefined 
   return typeof value === 'string' && value.startsWith('?') ? value : undefined;
 }
 
+/** The route keeps the page mounted between cars: the key drops the picked dates and the rest of the previous one. */
 export default function CarDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  return <CarDetail key={id} />;
+}
+
+function CarDetail() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const { id: resolvedId } = useParams<{ id: string }>();
@@ -102,6 +108,7 @@ export default function CarDetailPage() {
   const blockReason = reservationBlockReason({
     viewerIsOwner: isOwnerRequesting,
     viewerBlocked: currentUser?.blocked === true,
+    loadFailed: segmentsQuery.isLoadingError,
     hasSegments: segmentsQuery.isLoading || (segmentsQuery.data ?? []).some((s) => s.to >= today),
   });
   const { minPrice, variable: priceFrom } = priceSummary(toBookableSegments(segmentsQuery.data), today);
@@ -202,6 +209,7 @@ export default function CarDetailPage() {
           <DetailAvailabilityList
             segments={segmentsQuery.data ?? []}
             loading={segmentsQuery.isLoading}
+            failed={segmentsQuery.isLoadingError}
           />
 
           <DetailReviews

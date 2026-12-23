@@ -12,7 +12,8 @@ import ar.edu.itba.paw.models.dto.car.ConsumerCarCardMarketContext;
 
 /**
  * Brand/model day-price market insight for browse badges and owner pricing UI.
- * Persistence reads go through {@link CarService}; aggregation is in-memory (no {@code CarDao}).
+ * Persistence reads go through {@link CarSearchService}. The figures of a model are aggregated by the database;
+ * the badges of a page of cards are computed in memory, from one query for all their models.
  */
 public interface CarMarketInsightService {
 

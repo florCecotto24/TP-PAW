@@ -14,14 +14,14 @@ public interface CarSearchService {
 
     /**
      * Public browse ({@code GET /cars} with no owner, favorites or similar-car filter). Without any filter and
-     * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the precomputed
-     * cheapest / most recent queries; otherwise the full search.
+     * sorted by lowest price ({@code price,asc}) or newest ({@code date,desc}), it uses the cheapest / most
+     * recent queries, which have no filters; otherwise the full search.
      */
     Page<CarCardWithMarket> browseCarCards(CarSearchRequest request);
 
     /**
      * Page of the cars of the same type as {@code carId}, without it, best rated first. Same rule as the public
-     * browse: active cars with some day still offered.
+     * browse: active cars with some day still offered. Empty when {@code carId} has no model, and so no type.
      */
     Page<CarCardWithMarket> findSimilarCarCards(long carId, int page, int pageSize);
 

@@ -70,18 +70,17 @@ public class CarSearchJpaDao implements CarSearchDao {
                 .getResultList()
                 .stream()
                 .findFirst();
-        if (anchorOpt.isEmpty()) {
+        // A car without a model has no type, so no other car is similar to it.
+        final Car.Type refType = anchorOpt.map(Car::getType).orElse(null);
+        if (refType == null) {
             return new Page<>(List.of(), Math.max(0, page), Math.max(1, pageSize), 0L);
         }
-        final Car.Type refType = anchorOpt.get().getType();
         final Map<String, Object> params = new HashMap<>();
         final StringBuilder fromWhere = new StringBuilder(browseFromWhere(params, browseWallDate, null))
-                .append("AND c.id <> :carId ");
+                .append("AND c.id <> :carId ")
+                .append("AND UPPER(cm.type) = :refType ");
         params.put("carId", carId);
-        if (refType != null) {
-            fromWhere.append("AND UPPER(cm.type) = :refType ");
-            params.put("refType", refType.name());
-        }
+        params.put("refType", refType.name());
         return loadCarCardsPage(
                 fromWhere.toString(), params, "c.rating_avg DESC NULLS LAST, c.id ASC", page, pageSize);
     }
@@ -112,9 +111,7 @@ public class CarSearchJpaDao implements CarSearchDao {
     public Optional<CarPriceMarketInsight> findActiveDayPriceMarketInsightByBrandAndModel(
             final String brand, final String model, final Long excludeCarId) {
         // Aggregates the per-car minimum offered day price across the eligible active listings
-        // for {@code brand}+{@code model} in a single round-trip. Previous version pulled every
-        // per-car min into memory and folded them in Java, which scales linearly with how popular
-        // the model is and adds nothing the database cannot do.
+        // for {@code brand}+{@code model} in a single round-trip.
         //
         // We use a derived-table form so the outer aggregate operates on the per-car minima
         // rather than on the raw availability rows: a car with multiple OFFERED periods at
@@ -452,7 +449,9 @@ public class CarSearchJpaDao implements CarSearchDao {
         }
         sql.append("AND EXISTS (")
                 .append("SELECT 1 FROM (")
-                .append("  SELECT AVG(peer.min_price) AS avg_price, COUNT(*) AS sample_count ")
+                // In cents, as the badge; the cast keeps HSQLDB from truncating the average before rounding.
+                .append("  SELECT ROUND(AVG(CAST(peer.min_price AS DECIMAL(14, 6))), 2) AS avg_price, ")
+                .append("  COUNT(*) AS sample_count ")
                 .append("  FROM (")
                 .append("    SELECT MIN(la_peer.day_price) AS min_price ")
                 .append("    FROM car_availability la_peer ")

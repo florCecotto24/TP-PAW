@@ -14,7 +14,7 @@ import ar.edu.itba.paw.services.file.ImageService;
 
 /** The {@link UploadLimit} of each upload, and the size of each multipart body, from the policies of the services. */
 @Component
-public final class UploadLimits {
+public final class UploadLimitResolver {
 
     /** A full {@code CarCreateForm} with every character escaped takes under 4 KiB. */
     static final int CAR_FORM_MAX_BYTES = 16 * 1024;
@@ -30,7 +30,7 @@ public final class UploadLimits {
     private final ImageService imageService;
 
     @Autowired
-    public UploadLimits(
+    public UploadLimitResolver(
             final CarGalleryUploadPolicy carGalleryUploadPolicy,
             final ChatAttachmentUploadPolicy chatAttachmentUploadPolicy,
             final PaymentReceiptUploadPolicy paymentReceiptUploadPolicy,

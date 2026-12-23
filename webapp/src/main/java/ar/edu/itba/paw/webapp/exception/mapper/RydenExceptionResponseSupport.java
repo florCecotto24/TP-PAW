@@ -1,8 +1,7 @@
 package ar.edu.itba.paw.webapp.exception.mapper;
 
+import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
-
-import org.springframework.http.HttpHeaders;
 
 import ar.edu.itba.paw.exception.RydenException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;

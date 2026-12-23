@@ -56,6 +56,21 @@ public class CarPriceMarketInsightTest {
     }
 
     @Test
+    public void testClassifyDayPriceDoesNotRoundTheThresholdsUpToTheNextCent() {
+        // 1.Arrange — ninety and one hundred and ten percent of the average are 90.045 and 110.055.
+        final CarPriceMarketInsight insight = new CarPriceMarketInsight(
+                new BigDecimal("100.00"), new BigDecimal("100.10"), new BigDecimal("100.05"), 2L);
+
+        // 2.Act
+        final Optional<PriceMarketPosition> justOverTheLow = insight.classifyDayPrice(new BigDecimal("90.05"));
+        final Optional<PriceMarketPosition> justOverTheHigh = insight.classifyDayPrice(new BigDecimal("110.06"));
+
+        // 3.Assert
+        Assertions.assertEquals(Optional.of(PriceMarketPosition.AT_MARKET), justOverTheLow);
+        Assertions.assertEquals(Optional.of(PriceMarketPosition.ABOVE_MARKET), justOverTheHigh);
+    }
+
+    @Test
     public void testClassifyDayPriceAboveMarketAboveOneTenPercentThreshold() {
         final CarPriceMarketInsight insight = insightWithSampleCount(2L);
 

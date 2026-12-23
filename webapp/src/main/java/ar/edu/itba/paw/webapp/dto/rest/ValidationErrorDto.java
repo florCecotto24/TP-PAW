@@ -38,6 +38,17 @@ public final class ValidationErrorDto {
         return dto;
     }
 
+    /** A single field error, for a failure that is not a constraint violation. */
+    public static ValidationErrorDto ofField(final String field, final String fieldMessage, final String message) {
+        final ValidationErrorDto dto = new ValidationErrorDto();
+        dto.message = message;
+        final FieldError fieldError = new FieldError();
+        fieldError.field = field;
+        fieldError.message = fieldMessage;
+        dto.errors.add(fieldError);
+        return dto;
+    }
+
     private static String normalizePropertyPath(final String rawPath) {
         if (rawPath == null || rawPath.isBlank()) {
             return rawPath;

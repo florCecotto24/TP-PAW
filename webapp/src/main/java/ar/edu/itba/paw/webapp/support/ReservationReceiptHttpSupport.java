@@ -30,7 +30,7 @@ public final class ReservationReceiptHttpSupport {
     private final ReservationService reservationService;
     private final CurrentUserResolver currentUserResolver;
     private final BinaryPayloadSupport binaryPayloadSupport;
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
     private final ReservationResourceAccess reservationResourceAccess;
 
     @Autowired
@@ -38,12 +38,12 @@ public final class ReservationReceiptHttpSupport {
             final ReservationService reservationService,
             final CurrentUserResolver currentUserResolver,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final UploadLimits uploadLimits,
+            final UploadLimitResolver uploadLimitResolver,
             final ReservationResourceAccess reservationResourceAccess) {
         this.reservationService = reservationService;
         this.currentUserResolver = currentUserResolver;
         this.binaryPayloadSupport = binaryPayloadSupport;
-        this.uploadLimits = uploadLimits;
+        this.uploadLimitResolver = uploadLimitResolver;
         this.reservationResourceAccess = reservationResourceAccess;
     }
 
@@ -65,7 +65,7 @@ public final class ReservationReceiptHttpSupport {
             final long reservationId, final InputStream body, final HttpHeaders httpHeaders, final UriInfo uriInfo)
             throws IOException {
         return upload(
-                reservationId, body, httpHeaders, uploadLimits.paymentReceipt(), "payment-receipt",
+                reservationId, body, httpHeaders, uploadLimitResolver.paymentReceipt(), "payment-receipt",
                 reservationService::attachPaymentReceipt,
                 RestUriUtils.reservationPaymentReceiptUri(uriInfo, reservationId));
     }
@@ -74,7 +74,7 @@ public final class ReservationReceiptHttpSupport {
             final long reservationId, final InputStream body, final HttpHeaders httpHeaders, final UriInfo uriInfo)
             throws IOException {
         return upload(
-                reservationId, body, httpHeaders, uploadLimits.refundReceipt(), "refund-receipt",
+                reservationId, body, httpHeaders, uploadLimitResolver.refundReceipt(), "refund-receipt",
                 reservationService::attachRefundReceiptByOwner,
                 RestUriUtils.reservationRefundReceiptUri(uriInfo, reservationId));
     }

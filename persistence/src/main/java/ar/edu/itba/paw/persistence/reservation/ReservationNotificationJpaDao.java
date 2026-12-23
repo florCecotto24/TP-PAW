@@ -34,7 +34,7 @@ public class ReservationNotificationJpaDao implements ReservationNotificationDao
         // boundary on findReminderReservations closes when the query returns) and reads
         // reservation.getCar(), car.getOwner(), car.getBrand()/getModel() and reservation.getRider().
         // Without JOIN FETCH those LAZY associations would trip LazyInitializationException once the
-        // session is closed; mirror the patterns used by getOwner/getRiderReservationById further down.
+        // session is closed.
         return em.createQuery(
                         "FROM Reservation r "
                                 + "JOIN FETCH r.rider rider "

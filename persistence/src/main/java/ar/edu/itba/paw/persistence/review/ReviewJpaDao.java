@@ -102,22 +102,7 @@ public class ReviewJpaDao implements ReviewDao {
                 .setParameter("limit", pageSize)
                 .setParameter("offset", page * pageSize));
 
-        if (idRows.isEmpty()) {
-            return new Page<>(Collections.emptyList(), page, pageSize, total != null ? total : 0L);
-        }
-
-        final List<Long> ids = idRows.stream().map(Number::longValue).collect(Collectors.toList());
-        final List<Review> reviews = hydrateInOrder(ids, em.createQuery(
-                        "FROM Review r "
-                                + "JOIN FETCH r.reservation res "
-                                + "JOIN FETCH res.rider rider "
-                                + "JOIN FETCH res.car c "
-                                + "JOIN FETCH c.owner owner "
-                                + "WHERE r.id IN :ids",
-                        Review.class)
-                .setParameter("ids", ids)
-                .getResultList());
-        return new Page<>(reviews, page, pageSize, total != null ? total : 0L);
+        return loadPage(idRows, page, pageSize, total != null ? total : 0L);
     }
 
     @Override
@@ -164,22 +149,7 @@ public class ReviewJpaDao implements ReviewDao {
                 .setParameter("limit", pageSize)
                 .setParameter("offset", page * pageSize));
 
-        if (idRows.isEmpty()) {
-            return new Page<>(Collections.emptyList(), page, pageSize, total != null ? total : 0L);
-        }
-
-        final List<Long> ids = idRows.stream().map(Number::longValue).collect(Collectors.toList());
-        final List<Review> reviews = hydrateInOrder(ids, em.createQuery(
-                        "FROM Review r "
-                                + "JOIN FETCH r.reservation res "
-                                + "JOIN FETCH res.rider rider "
-                                + "JOIN FETCH res.car c "
-                                + "JOIN FETCH c.owner owner "
-                                + "WHERE r.id IN :ids",
-                        Review.class)
-                .setParameter("ids", ids)
-                .getResultList());
-        return new Page<>(reviews, page, pageSize, total != null ? total : 0L);
+        return loadPage(idRows, page, pageSize, total != null ? total : 0L);
     }
 
     @Override
@@ -204,22 +174,7 @@ public class ReviewJpaDao implements ReviewDao {
                 .setParameter("limit", pageSize)
                 .setParameter("offset", page * pageSize));
 
-        if (idRows.isEmpty()) {
-            return new Page<>(Collections.emptyList(), page, pageSize, total != null ? total : 0L);
-        }
-
-        final List<Long> ids = idRows.stream().map(Number::longValue).collect(Collectors.toList());
-        final List<Review> reviews = hydrateInOrder(ids, em.createQuery(
-                        "FROM Review r "
-                                + "JOIN FETCH r.reservation res "
-                                + "JOIN FETCH res.rider rider "
-                                + "JOIN FETCH res.car c "
-                                + "JOIN FETCH c.owner owner "
-                                + "WHERE r.id IN :ids",
-                        Review.class)
-                .setParameter("ids", ids)
-                .getResultList());
-        return new Page<>(reviews, page, pageSize, total != null ? total : 0L);
+        return loadPage(idRows, page, pageSize, total != null ? total : 0L);
     }
 
     @Override
@@ -295,12 +250,7 @@ public class ReviewJpaDao implements ReviewDao {
             return new Page<>(Collections.emptyList(), page, pageSize, 0L);
         }
 
-        final List<Long> ids = findReviewsReceivedByUserIds(userId, page, pageSize);
-        if (ids.isEmpty()) {
-            return new Page<>(Collections.emptyList(), page, pageSize, total);
-        }
-        final List<Review> content = hydrateReviewsReceivedByUserIds(ids);
-        return new Page<>(content, page, pageSize, total);
+        return loadPage(findReviewIdRowsReceivedByUser(userId, page, pageSize), page, pageSize, total);
     }
 
     private long countReviewsReceivedByUser(final long userId) {
@@ -316,9 +266,9 @@ public class ReviewJpaDao implements ReviewDao {
         return total != null ? total : 0L;
     }
 
-    private List<Long> findReviewsReceivedByUserIds(
+    private List<Number> findReviewIdRowsReceivedByUser(
             final long userId, final int page, final int pageSize) {
-        final List<Number> idRows = NativeRows.numbers(em.createNativeQuery(
+        return NativeRows.numbers(em.createNativeQuery(
                         "SELECT r.id "
                                 + "FROM reviews r "
                                 + "JOIN reservations res ON res.id = r.reservation_id "
@@ -332,11 +282,25 @@ public class ReviewJpaDao implements ReviewDao {
                 .setParameter("userId", userId)
                 .setParameter("limit", pageSize)
                 .setParameter("offset", page * pageSize));
-        return idRows.stream().map(Number::longValue).collect(Collectors.toList());
     }
 
-    private List<Review> hydrateReviewsReceivedByUserIds(final List<Long> ids) {
-        final List<Review> hydrated = em.createQuery(
+    private static BigDecimal round2(final Double avg) {
+        return avg == null ? null : BigDecimal.valueOf(avg).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * The page of the reviews named by the rows of the native id query, each with its reservation, rider, car and
+     * owner. A JPQL {@code WHERE r.id IN :ids} query does NOT preserve the {@code :ids} order, so the reviews are
+     * reordered to keep the {@code created_at DESC, id DESC} order of the id query: without it, rows would appear
+     * duplicated or missing across pages.
+     */
+    private Page<Review> loadPage(
+            final List<Number> idRows, final int page, final int pageSize, final long total) {
+        if (idRows.isEmpty()) {
+            return new Page<>(Collections.emptyList(), page, pageSize, total);
+        }
+        final List<Long> ids = idRows.stream().map(Number::longValue).collect(Collectors.toList());
+        final Map<Long, Review> byId = em.createQuery(
                         "FROM Review r "
                                 + "JOIN FETCH r.reservation res "
                                 + "JOIN FETCH res.rider rider "
@@ -345,8 +309,8 @@ public class ReviewJpaDao implements ReviewDao {
                                 + "WHERE r.id IN :ids",
                         Review.class)
                 .setParameter("ids", ids)
-                .getResultList();
-        final Map<Long, Review> byId = hydrated.stream()
+                .getResultList()
+                .stream()
                 .collect(Collectors.toMap(Review::getId, Function.identity()));
         final List<Review> ordered = new ArrayList<>(ids.size());
         for (final Long id : ids) {
@@ -355,30 +319,6 @@ public class ReviewJpaDao implements ReviewDao {
                 ordered.add(review);
             }
         }
-        return ordered;
-    }
-
-    private static BigDecimal round2(final Double avg) {
-        return avg == null ? null : BigDecimal.valueOf(avg).setScale(2, RoundingMode.HALF_UP);
-    }
-
-    /**
-     * Reorders the JPQL-hydrated reviews to match the order of the native id step. A JPQL
-     * {@code WHERE r.id IN :ids} query does NOT preserve the {@code :ids} order, so without this the
-     * page would come back in an arbitrary (implementation-defined) order — breaking the stable,
-     * tie-broken {@code created_at DESC, id DESC} ordering established by the id query and causing rows
-     * to appear duplicated or missing across pages.
-     */
-    private static List<Review> hydrateInOrder(final List<Long> ids, final List<Review> hydrated) {
-        final Map<Long, Review> byId = hydrated.stream()
-                .collect(Collectors.toMap(Review::getId, Function.identity()));
-        final List<Review> ordered = new ArrayList<>(ids.size());
-        for (final Long id : ids) {
-            final Review review = byId.get(id);
-            if (review != null) {
-                ordered.add(review);
-            }
-        }
-        return ordered;
+        return new Page<>(ordered, page, pageSize, total);
     }
 }

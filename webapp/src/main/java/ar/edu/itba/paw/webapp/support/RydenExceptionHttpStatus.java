@@ -40,6 +40,7 @@ import ar.edu.itba.paw.exception.reservation.RiderReservationException;
 import ar.edu.itba.paw.exception.user.EmailAlreadyExistsException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.PasswordResetCodeInvalidException;
+import ar.edu.itba.paw.exception.user.ProfileDocumentMissingException;
 import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
@@ -111,6 +112,7 @@ public final class RydenExceptionHttpStatus {
                 || exception instanceof AdminCannotDemoteSelfException
                 || exception instanceof AdminCannotDemoteGrantorException
                 || exception instanceof LastAdminDeletionException
+                || exception instanceof ProfileDocumentMissingException
                 || exception instanceof AdminCannotPauseAdminCarException) {
             return Response.Status.CONFLICT;
         }

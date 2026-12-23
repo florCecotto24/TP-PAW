@@ -11,14 +11,14 @@ import javax.validation.Payload;
 
 import ar.edu.itba.paw.webapp.validation.car.ValidCarStatusListValidator;
 
-/** Every list element must be a valid REST car status token. */
+/** Every element is a REST car status, or the only one is {@code all}. */
 @Documented
 @Target({ElementType.FIELD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = ValidCarStatusListValidator.class)
 public @interface ValidCarStatusList {
 
-    String message() default "{validation.car.status.unknown}";
+    String message() default "{validation.car.status.list.invalid}";
 
     Class<?>[] groups() default {};
 

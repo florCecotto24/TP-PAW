@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.controller.user;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -120,6 +121,38 @@ class UserProfilePictureHttpTest {
         assertNotNull(response.getHeader("ETag"));
         assertTrue(response.getHeader("Cache-Control").contains("no-cache"), response.getHeader("Cache-Control"));
         assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
+    }
+
+    @Test
+    void testThePictureOfTheCurrentVersionIsCachedWithoutRevalidating() throws Exception {
+        // 1.Arrange — the v that links.profilePicture carries
+        final long imageId = jdbcTemplate.queryForObject(
+                "SELECT profile_picture_id FROM users WHERE email = ?", Long.class, WITH_PICTURE);
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                picture(WITH_PICTURE), null, null, request -> request.setQueryString("v=" + imageId));
+
+        // 3.Assert
+        final String cacheControl = response.getHeader("Cache-Control");
+        assertTrue(cacheControl.contains("private"), cacheControl);
+        assertTrue(cacheControl.contains("max-age=31536000"), cacheControl);
+        assertTrue(cacheControl.contains("immutable"), cacheControl);
+        assertFalse(cacheControl.contains("no-cache"), cacheControl);
+    }
+
+    @Test
+    void testThePictureOfAnOldVersionIsRevalidated() throws Exception {
+        // 1.Arrange — a v no current photo has
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                picture(WITH_PICTURE), null, null, request -> request.setQueryString("v=0"));
+
+        // 3.Assert
+        final String cacheControl = response.getHeader("Cache-Control");
+        assertTrue(cacheControl.contains("no-cache"), cacheControl);
+        assertFalse(cacheControl.contains("immutable"), cacheControl);
     }
 
     @Test

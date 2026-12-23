@@ -107,6 +107,8 @@ public interface UserService {
      * @throws ar.edu.itba.paw.exception.admin.AdminPromoterNotAdminException when a non-admin sends admin fields
      * @throws ar.edu.itba.paw.exception.user.UserDeletedException when the account was deleted
      * @throws ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException if the current password does not match
+     * @throws ar.edu.itba.paw.exception.user.ProfileDocumentMissingException when a document the user has not
+     *         uploaded is marked as validated
      */
     void patchUser(long userId, UserPatchCommand patch, long actingUserId, int actingPasswordVersion);
 
@@ -238,11 +240,17 @@ public interface UserService {
 
     /**
      * Updates only the {@code identity_validated} flag (admin moderation).
+     *
+     * @throws ar.edu.itba.paw.exception.user.ProfileDocumentMissingException when a document the user has not
+     *         uploaded is marked as validated
      */
     void updateIdentityValidated(long userId, boolean validated);
 
     /**
      * Updates only the {@code license_validated} flag (admin moderation).
+     *
+     * @throws ar.edu.itba.paw.exception.user.ProfileDocumentMissingException when a document the user has not
+     *         uploaded is marked as validated
      */
     void updateLicenseValidated(long userId, boolean validated);
 

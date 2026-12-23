@@ -135,6 +135,23 @@ class CarSearchHttpTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {
+            "status=all&status=paused",
+            "status=paused&status=all",
+            "status=all&status=all"
+    })
+    void testTheAllStatusCannotBeCombinedWithAnother(final String queryString) throws Exception {
+        // 1.Arrange — the admin catalog, the only listing without an owner that takes a status
+
+        // 2.Act
+        final MockHttpServletResponse response = search(queryString, emailOf("ADMIN"));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        assertEquals("status", rejectedField(response));
+    }
+
+    @ParameterizedTest
     @CsvSource({
             "status=all&q=corolla, ADMIN, q",
             "status=active&favoriteOf={owner}, ADMIN, favoriteOf",
@@ -166,6 +183,7 @@ class CarSearchHttpTest {
     @ParameterizedTest
     @CsvSource({
             "status=all&page=1&pageSize=8, ADMIN, 200",
+            "status=all&status=&page=1, ADMIN, 200",
             "status=paused&status=lack_doc&q=, ADMIN, 204",
             "similarTo={car}&pageSize=4, , 204",
             "favoriteOf={owner}&page=1&pageSize=8, OWNER, 204",

@@ -182,6 +182,12 @@ public interface ReservationService {
      */
     List<BlockingReservationProjection> findBlockingReservationsByCarId(long carId);
 
+    /** Whether the car has a {@code pending}, {@code accepted} or {@code started} reservation. */
+    boolean hasBlockingReservations(long carId);
+
+    /** Whether the car has a {@code pending} reservation, still waiting for its payment. */
+    boolean hasPendingReservations(long carId);
+
     /**
      * Batch variant of {@link #findBlockingReservationsByCarId(long)} returning blocking
      * reservations for many cars at once, indexed by car id. Cars without any blocking
@@ -223,6 +229,9 @@ public interface ReservationService {
      * is pending. Ordered by deadline ascending (most overdue first).
      */
     List<Long> findOverdueRefundProofReservationIdsForOwner(long ownerUserId);
+
+    /** Whether {@code ownerUserId} has a refund-proof deadline lapsed with no receipt yet. */
+    boolean hasOverdueRefundProofs(long ownerUserId);
 
     /**
      * Batch variant of {@link #findOverdueRefundProofReservationIdsForOwner} for admin user pages.
@@ -292,12 +301,12 @@ public interface ReservationService {
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * The reservations of {@code carId} an admin pause cancels (pending or accepted), with the rider, the car,
-     * its owner, model and brand loaded for the cancellation mails.
+     * The pending and accepted reservations of {@code carId}, which an admin pause may cancel, with the rider,
+     * the car, its owner, model and brand loaded for the cancellation mails.
      */
     List<Reservation> findReservationsCancelledByAdminPause(long carId);
 
-    /** Marks the car as returned and transitions status to {@code finished} when the gate holds. */
+    /** Marks the car of an ended reservation as returned; the status does not change. */
     int markCarReturned(long reservationId, long ownerUserId);
 
     /** Stores or replaces the payment receipt of a pending reservation; the status does not change. */

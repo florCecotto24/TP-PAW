@@ -86,6 +86,7 @@ public final class MessageKeys {
     public static final String USER_PROFILE_SURNAME_TOO_LONG = "user.profile.surnameTooLong";
     public static final String USER_PROFILE_ABOUT_TOO_LONG = "user.profile.aboutTooLong";
     public static final String USER_PROFILE_DOCUMENT_INVALID = "user.profile.document.invalid";
+    public static final String USER_PROFILE_DOCUMENT_MISSING = "user.profile.document.missing";
     public static final String USER_PROFILE_DOCUMENT_TOO_LARGE = "user.profile.document.tooLarge";
     public static final String USER_PROFILE_CBU_INVALID = "user.profile.cbuInvalid";
 
@@ -215,6 +216,9 @@ public final class MessageKeys {
 
     /** The request body is not valid JSON or its values do not fit the expected types. */
     public static final String ERROR_MALFORMED_JSON = "error.malformedJson";
+
+    /** A field that the request body does not take. */
+    public static final String ERROR_UNKNOWN_FIELD = "error.unknownField";
 
     /** The path or the verb of the request is one the security firewall never lets through (400). */
     public static final String ERROR_REQUEST_REJECTED = "error.requestRejected";

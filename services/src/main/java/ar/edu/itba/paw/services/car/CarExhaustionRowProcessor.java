@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.models.domain.car.Car;
-import ar.edu.itba.paw.models.domain.reservation.Reservation;
 import ar.edu.itba.paw.persistence.car.CarDao;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 
@@ -95,12 +94,7 @@ public class CarExhaustionRowProcessor {
     }
 
     private boolean hasNothingLeftToOffer(final long carId, final Instant now) {
-        return !hasBookableDay(carId, now) && !hasUnpaidReservation(carId);
-    }
-
-    private boolean hasUnpaidReservation(final long carId) {
-        return reservationService.findBlockingReservationsByCarId(carId).stream()
-                .anyMatch(reservation -> reservation.getStatus() == Reservation.Status.PENDING);
+        return !hasBookableDay(carId, now) && !reservationService.hasPendingReservations(carId);
     }
 
     private boolean hasBookableDay(final long carId, final Instant now) {

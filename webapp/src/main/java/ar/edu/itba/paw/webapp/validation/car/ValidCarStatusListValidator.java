@@ -5,6 +5,7 @@ import java.util.List;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
+import ar.edu.itba.paw.webapp.support.CarRestEnums;
 import ar.edu.itba.paw.webapp.validation.constraint.car.ValidCarStatusList;
 
 public final class ValidCarStatusListValidator implements ConstraintValidator<ValidCarStatusList, List<String>> {
@@ -13,17 +14,9 @@ public final class ValidCarStatusListValidator implements ConstraintValidator<Va
 
     @Override
     public boolean isValid(final List<String> values, final ConstraintValidatorContext context) {
-        if (values == null || values.isEmpty()) {
+        if (values == null || CarRestEnums.isEveryStatus(values)) {
             return true;
         }
-        for (final String value : values) {
-            if (value != null && "all".equalsIgnoreCase(value.trim())) {
-                continue;
-            }
-            if (!delegate.isValid(value, context)) {
-                return false;
-            }
-        }
-        return true;
+        return values.stream().allMatch(value -> delegate.isValid(value, context));
     }
 }

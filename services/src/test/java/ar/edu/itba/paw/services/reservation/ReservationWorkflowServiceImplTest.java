@@ -504,11 +504,14 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(reservationService.getReservationById(reservationId))
                 .thenReturn(Optional.of(existingReservation(reservationId)));
 
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(
+        // 2.Act
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
                 ReservationAccessDeniedException.class,
                 () -> workflowService.patchReservation(
                         ownerId, reservationId, Reservation.Status.ACCEPTED, null, null, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.ERROR_FORBIDDEN, thrown.getMessageCode());
     }
 
     @Test
@@ -713,6 +716,21 @@ class ReservationWorkflowServiceImplTest {
 
         // 3. Assert
         Assertions.assertEquals(MessageKeys.RESERVATION_PAYMENT_PROOF_DEADLINE_PASSED, thrown.getMessageCode());
+    }
+
+    @Test
+    void testEditPendingReservationByRiderRejectsADayOutOfTheSupportedRange() {
+        // 1. Arrange
+        final Reservation pending = pendingReservation(80L, OffsetDateTime.now(CLOCK).plusHours(6));
+        Mockito.when(reservationService.getRiderReservationById(20L, 80L)).thenReturn(Optional.of(pending));
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class,
+                () -> workflowService.editPendingReservationByRider(20L, 80L, "+999999999-12-31", "+999999999-12-31"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT, thrown.getMessageCode());
     }
 
     @Test

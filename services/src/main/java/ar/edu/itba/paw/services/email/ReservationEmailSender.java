@@ -92,15 +92,18 @@ class ReservationEmailSender {
         ctx.setVariable("vehicleLabel", payload.getVehicleLabel());
         ctx.setVariable("startDateFormatted", mailDispatch.formatWallDateTime(payload.getStartDate(), mailLocale));
         ctx.setVariable("endDateFormatted", mailDispatch.formatWallDateTime(payload.getEndDate(), mailLocale));
-        final String delivery = payload.getDeliveryLocation();
-        final boolean hasDelivery = delivery != null && !delivery.isBlank();
-        ctx.setVariable("hasDeliveryLocation", hasDelivery);
-        ctx.setVariable("deliveryLocation", hasDelivery ? delivery : "");
+        setDeliveryLocation(ctx, payload.getDeliveryLocation());
         ctx.setVariable("ownerFullName", payload.getOwnerFullName());
         final Locale loc = mailLocale != null ? mailLocale : SupportedLocales.DEFAULT;
         ctx.setVariable("ownerEmail", mailDispatch.nonBlankEmailForDisplay(payload.getOwnerEmail(), loc));
         ctx.setVariable("ownerCbu", payload.getOwnerCbu() != null ? payload.getOwnerCbu() : "");
         return ctx;
+    }
+
+    private static void setDeliveryLocation(final Context ctx, final String delivery) {
+        final boolean hasDelivery = delivery != null && !delivery.isBlank();
+        ctx.setVariable("hasDeliveryLocation", hasDelivery);
+        ctx.setVariable("deliveryLocation", hasDelivery ? delivery : "");
     }
 
     private Context buildReservationConfirmationMailContext(final ReservationMailPayload payload, final Locale mailLocale) {
@@ -136,6 +139,8 @@ class ReservationEmailSender {
             final Locale mailLocale,
             final String introKey) {
         final Context ctx = buildReservationNotificationContext(payload, mailLocale);
+        // The owner reads her own address whole; only the rider waits for the payment receipt to see it.
+        setDeliveryLocation(ctx, payload.getOwnerHandoverLocation());
         ctx.setVariable("ctaUrl", mailPublicUrls.absolutePathWithSelf(
                 "/my-reservations/" + payload.getReservationId() + "?role=owner",
                 "reservations",
@@ -217,6 +222,7 @@ class ReservationEmailSender {
         riderCtx.setVariable("requestMailKeys", keys.rider);
         final Context ownerCtx = buildReservationConfirmationMailContext(payload, payload.getOwnerMailLocale());
         ownerCtx.setVariable("requestMailKeys", keys.owner);
+        setDeliveryLocation(ownerCtx, payload.getOwnerHandoverLocation());
         try {
             sendReservationConfirmationToClient(payload, riderCtx, keys.rider + ".subject");
             sendReservationConfirmationToOwner(payload, ownerCtx, keys.owner + ".subject");

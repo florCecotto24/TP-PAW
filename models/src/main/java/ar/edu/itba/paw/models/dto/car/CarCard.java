@@ -5,9 +5,8 @@ import java.math.BigDecimal;
 import ar.edu.itba.paw.models.domain.car.Car;
 
 /**
- * Car teaser projected from {@code cars} and the latest listing data: identity, cover image,
- * lowest day price (when published), status, average rating and (optionally) the owner id used
- * by views to hide the "favorite" heart on own cars.
+ * Car teaser projected from {@code cars} and its offered days: identity, cover picture, lowest day price
+ * (when it offers some day), status, average rating and the owner's id.
  */
 public final class CarCard {
 
@@ -25,7 +24,7 @@ public final class CarCard {
     private final int minimumRentalDays;
     /** Optional manufacture year; {@code null} when the owner did not set one. */
     private final Integer year;
-    /** Optional: the user that owns the car. Used by views to hide the favorite heart on own cars. */
+    /** Optional: the user that owns the car. */
     private final Long ownerId;
 
     private CarCard(final Builder b) {

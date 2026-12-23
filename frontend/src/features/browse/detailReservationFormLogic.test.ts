@@ -8,7 +8,6 @@ import {
   findSegmentForYmd,
   groupTotalByPrice,
   hasCompleteRange,
-  initialDefaultDates,
   isMaxBillableViolated,
   isMinRentalDaysViolated,
   monthStartFromParam,
@@ -30,7 +29,6 @@ describe('detailReservationFormLogic', () => {
       checkInTime: '10:00',
       checkOutTime: '20:00',
       location: 'Palermo',
-      neighborhoodUri: '/neighborhoods/3',
     },
     {
       from: '2026-09-01',
@@ -39,35 +37,8 @@ describe('detailReservationFormLogic', () => {
       checkInTime: '10:00',
       checkOutTime: '20:00',
       location: 'Recoleta',
-      neighborhoodUri: '/api/neighborhoods/9?x=1',
     },
   ];
-
-  it('testInitialDefaultDatesReturnsEmptyWhenNoSearchNeighborhoods', () => {
-    // 2.Act / 3.Assert
-    expect(initialDefaultDates(segments, [])).toEqual([]);
-  });
-
-  it('testInitialDefaultDatesMatchesNeighborhoodByCanonicalUri', () => {
-    // 1.Arrange / 2.Act
-    const dates = initialDefaultDates(segments, ['/neighborhoods/9']);
-    // 3.Assert — canonical path strips query and normalizes /api prefix
-    expect(dates).toHaveLength(2);
-    expect(dates[0].getFullYear()).toBe(2026);
-    expect(dates[0].getMonth()).toBe(8); // September
-    expect(dates[0].getDate()).toBe(1);
-    expect(dates[1].getDate()).toBe(3);
-  });
-
-  it('testInitialDefaultDatesRejectsDifferentCollectionWithSameTrailingId', () => {
-    // 2.Act / 3.Assert
-    expect(initialDefaultDates(segments, ['/cars/9'])).toEqual([]);
-  });
-
-  it('testInitialDefaultDatesReturnsEmptyWhenNoSegmentMatches', () => {
-    // 2.Act / 3.Assert
-    expect(initialDefaultDates(segments, ['/neighborhoods/99'])).toEqual([]);
-  });
 
   /** 8–10 Jan at 95.000 from one availability, 11 Jan at 99.000 from a newer one over it. */
   const twoPrices: BookableSegment[] = [
@@ -282,7 +253,6 @@ describe('detailReservationFormLogic', () => {
         checkInTime: '09:00',
         checkOutTime: '18:00',
         location: 'Palermo',
-        neighborhoodUri: '/neighborhoods/3',
         availabilityUri: '/cars/1/availabilities/7',
       },
     ]);
@@ -321,15 +291,23 @@ describe('detailReservationFormLogic', () => {
 
   it('testReservationBlockReasonOwner', () => {
     // 2.Act
-    const reason = reservationBlockReason({ viewerIsOwner: true, viewerBlocked: true, hasSegments: false });
+    const reason = reservationBlockReason({ viewerIsOwner: true, viewerBlocked: true, loadFailed: false, hasSegments: false });
 
     // 3.Assert
     expect(reason).toBe('owner');
   });
 
+  it('testReservationBlockReasonLoadError', () => {
+    // 2.Act
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: true, loadFailed: true, hasSegments: false });
+
+    // 3.Assert
+    expect(reason).toBe('loadError');
+  });
+
   it('testReservationBlockReasonBlocked', () => {
     // 2.Act
-    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: true, hasSegments: false });
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: true, loadFailed: false, hasSegments: false });
 
     // 3.Assert
     expect(reason).toBe('blocked');
@@ -337,7 +315,7 @@ describe('detailReservationFormLogic', () => {
 
   it('testReservationBlockReasonNoDates', () => {
     // 2.Act
-    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, hasSegments: false });
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, loadFailed: false, hasSegments: false });
 
     // 3.Assert
     expect(reason).toBe('noDates');
@@ -345,7 +323,7 @@ describe('detailReservationFormLogic', () => {
 
   it('testReservationBlockReasonNullForRider', () => {
     // 2.Act
-    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, hasSegments: true });
+    const reason = reservationBlockReason({ viewerIsOwner: false, viewerBlocked: false, loadFailed: false, hasSegments: true });
 
     // 3.Assert
     expect(reason).toBeNull();

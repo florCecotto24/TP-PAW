@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../../api/client';
@@ -44,11 +44,41 @@ function answerWithTenReviews() {
   }) as unknown as typeof sessionClient.follow);
 }
 
+/** Two cars with the same offered days. */
+function answerWithTwoCars() {
+  vi.mocked(sessionClient.follow).mockImplementation((async (link: string) => {
+    const uri = link.split('?')[0];
+    const car = /^\/cars\/\d+$/.test(uri)
+      ? { ...CAR, links: { self: uri, 'bookable-segments': `${uri}/bookable-segments` } }
+      : null;
+    return car ? { data: car, status: 200, page: {} } : { data: [], status: 200, page: { total: 0 } };
+  }) as unknown as typeof sessionClient.follow);
+  vi.mocked(sessionClient.get).mockImplementation((async (link: string) => ({
+    data: link.endsWith('/bookable-segments')
+      ? [{ from: '2031-01-05', to: '2031-01-10', dayPrice: 95000, checkInTime: '10:00', checkOutTime: '18:00', location: 'Palermo', links: {} }]
+      : [],
+    status: 200,
+    page: {},
+  })) as unknown as typeof sessionClient.get);
+}
+
+let navigate: NavigateFunction;
+
+function CaptureNavigate() {
+  navigate = useNavigate();
+  return null;
+}
+
+function pickupDate(): string | undefined {
+  return document.querySelector<HTMLInputElement>('input[name="fromDateTime"]')?.value;
+}
+
 function renderPage(entry = '/cars/999999') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <CaptureNavigate />
         <Routes>
           <Route path="/cars/:id" element={<CarDetailPage />} />
         </Routes>
@@ -90,6 +120,49 @@ describe('CarDetailPage', () => {
 
     // 3.Assert
     expect(alert).toHaveTextContent('No se pudo cargar el auto.');
+  });
+
+  it('testAnotherCarStartsWithoutTheDatesOfThePreviousOne', async () => {
+    // 1.Arrange — the second car is already cached when the visitor comes back to it
+    answerWithTwoCars();
+    renderPage('/cars/888888');
+    await waitFor(() => expect(pickupDate()).toBe(''));
+    act(() => navigate('/cars/999999?from=2031-01-06&until=2031-01-08'));
+    await waitFor(() => expect(pickupDate()).toBe('2031-01-06T10:00'));
+
+    // 2.Act
+    act(() => navigate('/cars/888888'));
+
+    // 3.Assert
+    expect(pickupDate()).toBe('');
+  });
+
+  it('testAFailedAvailabilityLoadIsNotShownAsNoPeriods', async () => {
+    // 1.Arrange
+    answerWithTwoCars();
+    vi.mocked(sessionClient.get).mockRejectedValue(new ApiError(500));
+
+    // 2.Act
+    renderPage();
+    const errors = await screen.findAllByText('No se pudo cargar la disponibilidad.');
+
+    // 3.Assert
+    expect(errors).toHaveLength(2);
+    expect(screen.queryByText('Sin períodos disponibles.')).toBeNull();
+  });
+
+  it('testRetryingAFailedAvailabilityLoadShowsTheCalendar', async () => {
+    // 1.Arrange
+    answerWithTwoCars();
+    vi.mocked(sessionClient.get).mockRejectedValueOnce(new ApiError(500));
+    renderPage();
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+
+    // 2.Act
+    fireEvent.click(retry);
+
+    // 3.Assert
+    await waitFor(() => expect(pickupDate()).toBe(''));
   });
 
   it.each([

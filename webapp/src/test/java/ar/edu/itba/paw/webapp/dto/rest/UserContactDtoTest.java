@@ -15,6 +15,8 @@ import javax.ws.rs.core.UriBuilder;
 import javax.ws.rs.core.UriInfo;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import ar.edu.itba.paw.models.domain.file.Image;
 import ar.edu.itba.paw.models.domain.user.User;
@@ -85,6 +87,40 @@ class UserContactDtoTest {
         assertEquals("1155550000", dto.getPhoneNumber());
     }
 
+    @ParameterizedTest
+    @CsvSource({"true, false", "false, true"})
+    void testFromUserTellsWhichDocumentsAreValidated(final boolean license, final boolean identity) {
+        // 1.Arrange
+        final User user = User.builder()
+                .id(42L)
+                .email("ada@example.com")
+                .forename("Ada")
+                .surname("Lovelace")
+                .licenseValidated(license)
+                .identityValidated(identity)
+                .build();
+
+        // 2.Act
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
+
+        // 3.Assert
+        assertEquals(license, dto.isLicenseValidated());
+        assertEquals(identity, dto.isIdentityValidated());
+    }
+
+    @Test
+    void testFromDeletedUserHasNothingValidated() {
+        // 1.Arrange
+        final User user = deletedUser();
+
+        // 2.Act
+        final UserContactDto dto = UserContactDto.from(user, uriInfo());
+
+        // 3.Assert
+        assertFalse(dto.isLicenseValidated());
+        assertFalse(dto.isIdentityValidated());
+    }
+
     @Test
     void testFromUserWithAPhotoSaysSo() {
         // 1.Arrange
@@ -141,6 +177,8 @@ class UserContactDtoTest {
                 .surname("Lovelace")
                 .phoneNumber("1155550000")
                 .cbu("0000003100010000000001")
+                .licenseValidated(true)
+                .identityValidated(true)
                 .build();
         user.anonymize(OffsetDateTime.of(2026, 12, 18, 12, 0, 0, 0, ZoneOffset.UTC), "unusable-hash");
         return user;

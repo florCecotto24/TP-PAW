@@ -232,6 +232,58 @@ public class ReservationEmailSenderTest {
         Assertions.assertEquals(linkTo(OWNER_RESERVATION_URL), htmlSentTo("owner@test.com"));
     }
 
+    @Test
+    public void testSendReservationConfirmationEmailShowsTheOwnerHerFullHandoverAddress() {
+        // 1.Arrange
+        stubReservationMailUrlsAndSender();
+        Mockito.when(emailMessageSource.getMessage(
+                        SUBJECT_KEY_RIDER, new Object[] { "brandTest modelTest" }, Locale.ENGLISH))
+                .thenReturn("Subject rider");
+        Mockito.when(emailMessageSource.getMessage(
+                        SUBJECT_KEY_OWNER, new Object[] { "brandTest modelTest" }, Locale.ENGLISH))
+                .thenReturn("Subject owner");
+        Mockito.when(htmlTemplateEngine.process(Mockito.eq(TEMPLATE_RIDER), Mockito.isA(Context.class)))
+                .thenReturn("<html>rider</html>");
+        Mockito.when(htmlTemplateEngine.process(Mockito.eq(TEMPLATE_OWNER), Mockito.isA(Context.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1, Context.class).getVariable("deliveryLocation"));
+
+        // 2.Act
+        emailService.sendReservationConfirmationEmail(reservationPayload());
+
+        // 3.Assert
+        Assertions.assertEquals("Av. Corrientes 1234", htmlSentTo("owner@test.com"));
+    }
+
+    @Test
+    public void testSendReservationCancellationEmailShowsTheOwnerHerFullHandoverAddress() {
+        // 1.Arrange
+        stubReservationMailUrlsAndSender();
+        Mockito.when(emailMessageSource.getMessage(
+                        SUBJECT_KEY_CANCELLED, new Object[] { "brandTest modelTest" }, Locale.ENGLISH))
+                .thenReturn("Subject cancelled");
+        Mockito.when(emailMessageSource.getMessage("mail.reservationCancelled.introRider.byRider", null, Locale.ENGLISH))
+                .thenReturn("You cancelled");
+        Mockito.when(emailMessageSource.getMessage("mail.reservationCancelled.introOwner.byRider", null, Locale.ENGLISH))
+                .thenReturn("The rider cancelled");
+        Mockito.when(htmlTemplateEngine.process(
+                        Mockito.eq(TEMPLATE_CANCELLATION_RIDER), Mockito.isA(Context.class)))
+                .thenReturn("<html>rider</html>");
+        Mockito.when(htmlTemplateEngine.process(
+                        Mockito.eq(TEMPLATE_CANCELLATION_OWNER), Mockito.isA(Context.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1, Context.class).getVariable("deliveryLocation"));
+        final ReservationCancellationEmailPayload payload = ReservationCancellationEmailPayload.builder()
+                .mail(reservationPayload())
+                .cancellationStatus(Reservation.Status.CANCELLED_BY_RIDER)
+                .notifyOwnerCancellation(true)
+                .build();
+
+        // 2.Act
+        emailService.sendReservationCancellationEmail(payload);
+
+        // 3.Assert
+        Assertions.assertEquals("Av. Corrientes 1234", htmlSentTo("owner@test.com"));
+    }
+
     private void stubReservationMailUrlsAndSender() {
         Mockito.when(mailPublicUrls.absolutePath("/")).thenReturn("http://localhost/");
         Mockito.when(mailPublicUrls.absolutePathWithSelf("/my-reservations/1", "reservations", 1L))
@@ -253,6 +305,8 @@ public class ReservationEmailSenderTest {
                 .vehicleLabel("brandTest modelTest")
                 .startDate(OffsetDateTime.parse("2026-05-01T10:00:00Z"))
                 .endDate(OffsetDateTime.parse("2026-05-03T18:00:00Z"))
+                .riderHandoverLocation("Av. Corrientes")
+                .ownerHandoverLocation("Av. Corrientes 1234")
                 .ownerFullName("Owner Name")
                 .ownerEmail("owner@test.com")
                 .reservationTotal("100.00")

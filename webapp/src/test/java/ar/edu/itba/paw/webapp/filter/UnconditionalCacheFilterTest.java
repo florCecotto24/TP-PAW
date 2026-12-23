@@ -28,6 +28,20 @@ class UnconditionalCacheFilterTest {
     }
 
     @Test
+    void testAHeadOfAnAssetAnswersTheCacheOfItsGet() throws Exception {
+        // 1.Arrange
+        final MockHttpServletRequest head = get("/public/app-1a2b.js");
+        head.setMethod("HEAD");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // 2.Act
+        filter.doFilter(head, response, (req, res) -> { });
+
+        // 3.Assert
+        assertEquals(IMMUTABLE, response.getHeader("Cache-Control"));
+    }
+
+    @Test
     void testAMissingAssetIsNotCached() throws Exception {
         // 1.Arrange
         final MockHttpServletResponse response = new MockHttpServletResponse();

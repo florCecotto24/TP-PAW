@@ -2,6 +2,7 @@ package ar.edu.itba.paw.persistence.reservation;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -154,6 +155,26 @@ class ReservationRefundProofJpaDaoTest extends ReservationDaoTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(0L, count);
+    }
+
+    @Test
+    void testFindOverdueRefundProofReservationIdsByOwnerIdsListsThemOldestDeadlineFirst() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-01T12:00:00Z");
+        final long newerId = insertReservation(
+                "cancelled_by_owner", true, null, OffsetDateTime.parse("2026-05-30T00:00:00Z"));
+        final long olderId = insertReservation(
+                "cancelled_by_rider", true, null, OffsetDateTime.parse("2026-05-20T00:00:00Z"));
+        insertReservation("cancelled_by_owner", true, insertStoredFile("paid.pdf"),
+                OffsetDateTime.parse("2026-05-20T00:00:00Z"));
+        insertReservation("cancelled_by_owner", true, null, OffsetDateTime.parse("2026-06-10T00:00:00Z"));
+
+        // 2. Act
+        final Map<Long, List<Long>> byOwner =
+                refundProofDao.findOverdueRefundProofReservationIdsByOwnerIds(List.of(ownerId, riderId), now);
+
+        // 3. Assert
+        Assertions.assertEquals(Map.of(ownerId, List.of(olderId, newerId)), byOwner);
     }
 
     private void blockOwner(final String reason) {

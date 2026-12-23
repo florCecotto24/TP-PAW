@@ -53,7 +53,7 @@ import ar.edu.itba.paw.webapp.config.properties.AppSecurityOtpProperties;
 import ar.edu.itba.paw.webapp.config.properties.AppValidationProperties;
 import ar.edu.itba.paw.webapp.filter.RydenLocaleFilter;
 import ar.edu.itba.paw.webapp.i18n.RydenLocaleResolver;
-import ar.edu.itba.paw.webapp.support.UploadLimits;
+import ar.edu.itba.paw.webapp.support.UploadLimitResolver;
 
 /**
  * TEST-ONLY root context that mirrors {@link WebConfig}'s DI wiring but backs JPA with embedded
@@ -246,8 +246,8 @@ public class WebContextSmokeConfig {
     }
 
     @Bean
-    public MultipartSizeFilter multipartSizeFilter(final UploadLimits uploadLimits) {
-        return new MultipartSizeFilter(uploadLimits);
+    public MultipartSizeFilter multipartSizeFilter(final UploadLimitResolver uploadLimitResolver) {
+        return new MultipartSizeFilter(uploadLimitResolver);
     }
 
     @Bean

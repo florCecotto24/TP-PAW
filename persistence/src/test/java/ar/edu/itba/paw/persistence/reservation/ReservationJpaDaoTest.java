@@ -1,12 +1,14 @@
 package ar.edu.itba.paw.persistence.reservation;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
 import javax.persistence.PersistenceUnitUtil;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,6 +22,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
+import ar.edu.itba.paw.persistence.config.TestClock;
 
 /** Reservation rows: locked writes, lists and overlaps. */
 class ReservationJpaDaoTest extends ReservationDaoTestSupport {
@@ -29,6 +32,14 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
 
     @Autowired
     private ReservationDao dao;
+
+    @Autowired
+    private TestClock clock;
+
+    @AfterEach
+    void restoreClock() {
+        clock.useSystemTime();
+    }
 
     @Test
     void testExistsByRiderIdAndCarIdReturnsTrueWhenRiderHasReservation() {
@@ -350,9 +361,28 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     }
 
     @Test
+    void testApplyAdminCarPauseCancellationSkipsAnAcceptedReservationPastItsPickup() {
+        // 1. Arrange — the sweep that marks it as started has not run yet
+        clock.fixAt(Instant.parse("2026-06-15T10:05:00Z"));
+        final long reservationId = createAcceptedReservation(
+                OffsetDateTime.parse("2026-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2026-06-20T18:00:00Z"));
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-15T22:05:00Z"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals("accepted", statusOf(reservationId));
+    }
+
+    @Test
     void testApplyAdminCarPauseCancellationMarksAcceptedAsCancelledByAdmin() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        clock.fixAt(now.toInstant());
         final long receiptId = insertStoredFile("paid.pdf");
         final long reservationId = createAcceptedReservation(
                 OffsetDateTime.parse("2026-06-15T10:00:00Z"),
@@ -1008,6 +1038,89 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
                 page.getContent().stream().map(ReservationCard::getReservationId).toList());
     }
 
+    @Test
+    void testMarkCarReturnedStoresTheReturnOfAnEndedReservation() {
+        // 1. Arrange
+        final OffsetDateTime now = OffsetDateTime.parse("2026-06-25T12:00:00Z");
+        clock.fixAt(now.toInstant());
+        final long reservationId = insertDatedReservation("started", TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        dao.markCarReturned(reservationId, ownerId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM reservations WHERE id = ? AND car_returned = TRUE AND car_returned_at = ?",
+                Integer.class, reservationId, now));
+    }
+
+    @Test
+    void testMarkCarReturnedIgnoresSomeoneWhoDoesNotOwnTheCar() {
+        // 1. Arrange
+        clock.fixAt(Instant.parse("2026-06-25T12:00:00Z"));
+        final long reservationId = insertDatedReservation("started", TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        dao.markCarReturned(reservationId, riderId);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT car_returned FROM reservations WHERE id = ?", Boolean.class, reservationId));
+    }
+
+    @Test
+    void testUpdateReservationStatusStoresTheNewStatus() {
+        // 1. Arrange
+        final long reservationId = insertDatedReservation("started", TAKEN_FROM, TAKEN_UNTIL, null, null);
+
+        // 2. Act
+        dao.updateReservationStatus(reservationId, Reservation.Status.FINISHED);
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals("finished", statusOf(reservationId));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"150, 250, 200", "200, 200, 200"})
+    void testFindAllReservationCardsKeepsOnlyTheTotalsInsideThePriceRange(
+            final BigDecimal min, final BigDecimal max, final BigDecimal expected) {
+        // 1. Arrange
+        insertPricedReservation("100");
+        final long inRange = insertPricedReservation(expected.toPlainString());
+        insertPricedReservation("300");
+        final ReservationSearchCriteria criteria = ReservationSearchCriteria.builder()
+                .pageSize(10).minPrice(min).maxPrice(max).build();
+
+        // 2. Act
+        final Page<ReservationCard> page = dao.findAllReservationCards(criteria);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(inRange), page.getContent().stream().map(ReservationCard::getReservationId).toList());
+    }
+
+    @Test
+    void testFindAllReservationCardsKeepsOnlyTheReservationsOfTheCar() {
+        // 1. Arrange
+        final long reservationId = insertReservation("accepted", false, null, null);
+        final ReservationSearchCriteria ofTheCar =
+                ReservationSearchCriteria.builder().pageSize(10).carId(carId).build();
+        final ReservationSearchCriteria ofAnotherCar =
+                ReservationSearchCriteria.builder().pageSize(10).carId(carId + 9999L).build();
+
+        // 2. Act
+        final Page<ReservationCard> own = dao.findAllReservationCards(ofTheCar);
+        final Page<ReservationCard> other = dao.findAllReservationCards(ofAnotherCar);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(reservationId), own.getContent().stream().map(ReservationCard::getReservationId).toList());
+        Assertions.assertEquals(0, other.getTotalItems());
+    }
+
     private long insertPricedReservation(final String totalPrice) {
         final long reservationId = insertReservation("pending", false, null, null);
         jdbcTemplate.update(
@@ -1081,6 +1194,44 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(expected, blocked);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "pending, true",
+        "accepted, true",
+        "started, true",
+        "finished, false",
+        "cancelled_by_rider, false"
+    })
+    void testHasBlockingByCarIdIsTrueWhileAReservationHoldsTheCar(final String status, final boolean expected) {
+        // 1. Arrange
+        insertReservation(status, false, null, null);
+
+        // 2. Act
+        final boolean blocked = dao.hasBlockingByCarId(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(expected, blocked);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "pending, true",
+        "accepted, false",
+        "started, false",
+        "cancelled_by_rider, false"
+    })
+    void testHasPendingByCarIdIsTrueOnlyForAReservationWaitingForItsPayment(
+            final String status, final boolean expected) {
+        // 1. Arrange
+        insertReservation(status, false, null, null);
+
+        // 2. Act
+        final boolean pending = dao.hasPendingByCarId(carId);
+
+        // 3. Assert
+        Assertions.assertEquals(expected, pending);
     }
 
     @Test

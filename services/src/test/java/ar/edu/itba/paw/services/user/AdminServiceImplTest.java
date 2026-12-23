@@ -260,8 +260,7 @@ public class AdminServiceImplTest {
     public void testUnblockUserRejectsAnOwnerWhoStillOwesARefundReceipt() {
         // 1. Arrange
         givenTheActingAdminAndTheOneTheyPromoted();
-        Mockito.when(reservationService.findOverdueRefundProofReservationIdsForOwner(PROMOTED_ADMIN_ID))
-                .thenReturn(List.of(7L));
+        Mockito.when(reservationService.hasOverdueRefundProofs(PROMOTED_ADMIN_ID)).thenReturn(true);
 
         // 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotUnblockRefundDebtorException.class,

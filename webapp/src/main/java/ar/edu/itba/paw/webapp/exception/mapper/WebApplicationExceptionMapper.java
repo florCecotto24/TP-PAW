@@ -105,11 +105,11 @@ public final class WebApplicationExceptionMapper implements ExceptionMapper<WebA
     }
 
     private String localizedHttpStatusMessage(final Response.Status status) {
-        final String key = switch (status.getStatusCode()) {
-            case 401 -> "error.unauthorized";
-            case 403 -> "error.forbidden";
-            case 404 -> "error.notFound";
-            case 400 -> "error.invalidRequestParameter";
+        final String key = switch (status) {
+            case UNAUTHORIZED -> "error.unauthorized";
+            case FORBIDDEN -> "error.forbidden";
+            case NOT_FOUND -> "error.notFound";
+            case BAD_REQUEST -> "error.invalidRequestParameter";
             default -> null;
         };
         if (key == null) {

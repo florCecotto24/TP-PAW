@@ -21,7 +21,7 @@ import { queryClient } from '../queryClient';
 const STORAGE_KEY = 'ryden.session';
 const SESSION_SCHEMA_VERSION = 1;
 
-export type SessionStatus = 'anonymous' | 'authenticating' | 'authenticated' | 'error';
+export type SessionStatus = 'anonymous' | 'authenticating' | 'authenticated';
 
 interface PersistedSession {
   schemaVersion?: number;
@@ -33,9 +33,13 @@ interface PersistedSession {
 export interface SessionState extends PersistedSession {
   currentUser: UserDto | null;
   status: SessionStatus;
-  error: string | null;
 
   login: (email: string, password: string) => Promise<void>;
+  /**
+   * Signs in again with the password the signed-in user has just set. The session stays 'authenticated'
+   * meanwhile, so the guarded screen is not left; if it cannot be renewed, it ends.
+   */
+  renewSession: (email: string, newPassword: string) => Promise<void>;
   /** Verifies a pending account with its mailed code and signs in: the code, used once, gives the session. */
   verifyEmailAndSignIn: (email: string, code: string) => Promise<void>;
   logout: () => void;
@@ -118,7 +122,6 @@ function expireSession(rejectedRefresh: string): void {
     currentUserUri: null,
     currentUser: null,
     status: 'anonymous',
-    error: null,
   });
   // Another tab may already have stored a newer session (e.g. after a password change there).
   if (readStorage()?.refreshToken === rejectedRefresh) {
@@ -171,13 +174,31 @@ export const useSessionStore = create<SessionState>((set, get) => {
     ? canonicalApiUserPath(persisted!.currentUserUri!)
     : null;
 
+  async function signIn(email: string, password: string): Promise<UserDto> {
+    // 1) Basic -> tokens in headers + Link rel="authenticated-user".
+    //    The callbacks (onTokens/onAuthenticatedUser) update the store.
+    await sessionClient.loginBasic(email, password);
+
+    const userUri = get().currentUserUri;
+    if (!get().accessToken || !userUri) {
+      throw new Error('login.missingCredentials');
+    }
+
+    // 2) Follow the user's URN to fetch their PRIVATE UserDto (it is the user's own account: it needs
+    //    email/cbu/role; the navbar and guards read currentUser.role). The server allows it as self.
+    const res = await sessionClient.follow<UserDto>(userUri, {
+      accept: MediaTypes.userPrivate,
+    });
+    set({ currentUser: res.data, status: 'authenticated' });
+    return res.data;
+  }
+
   return {
   accessToken: hasSession ? persisted!.accessToken : null,
   refreshToken: hasSession ? persisted!.refreshToken : null,
   currentUserUri: persistedUserUri,
   currentUser: null,
   status: hasSession ? 'authenticated' : 'anonymous',
-  error: null,
 
   applyTokens: (access, refresh) => {
     set({ accessToken: access, refreshToken: refresh });
@@ -194,28 +215,21 @@ export const useSessionStore = create<SessionState>((set, get) => {
       // No live session to re-authenticate: drop what a previous (expired) session left cached.
       clearCachedData();
     }
-    set({ status: 'authenticating', error: null });
+    set({ status: 'authenticating' });
     try {
-      // 1) Basic -> tokens in headers + Link rel="authenticated-user".
-      //    The callbacks (onTokens/onAuthenticatedUser) update the store.
-      await sessionClient.loginBasic(email, password);
-
-      const userUri = get().currentUserUri;
-      if (!get().accessToken || !userUri) {
-        throw new Error('login.missingCredentials');
-      }
-
-      // 2) Follow the user's URN to fetch their PRIVATE UserDto (it is the user's own account: it needs
-      //    email/cbu/role; the navbar and guards read currentUser.role). The server allows it as self.
-      const res = await sessionClient.follow<UserDto>(userUri, {
-        accept: MediaTypes.userPrivate,
-      });
-      set({ currentUser: res.data, status: 'authenticated' });
-      hydrateLocaleFromUser(res.data);
+      hydrateLocaleFromUser(await signIn(email, password));
     } catch (err) {
       get().logout();
-      set({ status: 'error', error: err instanceof Error ? err.message : 'login.failed' });
       throw err;
+    }
+  },
+
+  renewSession: async (email, newPassword) => {
+    userFetchSeq++;
+    try {
+      await signIn(email, newPassword);
+    } catch {
+      get().logout();
     }
   },
 
@@ -224,7 +238,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
     if (!get().currentUserUri) {
       clearCachedData();
     }
-    set({ status: 'authenticating', error: null });
+    set({ status: 'authenticating' });
     try {
       // 1) Basic email:code only names the account (Link rel="authenticated-user"): no tokens, nothing changes.
       await sessionClient.loginBasic(email, code);
@@ -248,7 +262,6 @@ export const useSessionStore = create<SessionState>((set, get) => {
       hydrateLocaleFromUser(res.data);
     } catch (err) {
       get().logout();
-      set({ status: 'error', error: err instanceof Error ? err.message : 'login.failed' });
       throw err;
     }
   },
@@ -262,7 +275,6 @@ export const useSessionStore = create<SessionState>((set, get) => {
       currentUserUri: null,
       currentUser: null,
       status: 'anonymous',
-      error: null,
     });
     writeStorage({ accessToken: null, refreshToken: null, currentUserUri: null });
   },

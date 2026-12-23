@@ -341,9 +341,10 @@ paths:
           Es también la respuesta sin `Accept` o con un comodín.
         - `application/vnd.paw.user.private.v1+json` — vista self/admin (401 sin sesión, 403 si no
           autorizado).
-        - `application/vnd.paw.user.contact.v1+json` — nombre, email, teléfono y CBU, para quien tiene una
-          reserva con ese usuario (uno es el rider y el otro el dueño del auto; una cancelada cuenta
-          solo si hay que devolver el pago), el propio usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
+        - `application/vnd.paw.user.contact.v1+json` — nombre, email, teléfono, CBU y si su licencia y
+          su documento de identidad están validados, para quien tiene una reserva con ese usuario (uno es el
+          rider y el otro el dueño del auto; una cancelada cuenta solo si hay que devolver el pago), el propio
+          usuario o un admin. 401 sin sesión; 404 si el usuario no existe; 403 para el resto.
         Un usuario borrado sigue respondiendo 200 (reseñas, reservas, mensajes y autos lo linkean):
         el perfil anonimizado, con `deleted: true`.
       parameters:
@@ -423,6 +424,8 @@ paths:
             (`admin.block.cannotBlockSelf`) o la de quien le dio el rol (`admin.block.cannotBlockGrantor`), o
             desbloquear a un dueño que todavía debe comprobantes
             de reembolso vencidos (`admin.unblock.refundsOverdue`): no se puede hasta que los suba.
+            También si un admin quiso marcar como validado un documento que el usuario no subió
+            (`user.profile.document.missing`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -457,13 +460,20 @@ paths:
       tags: [users, files]
       summary: Foto de perfil (binario público)
       description: >
-        Sirve la foto actual. El `v` que trae `links.profilePicture` sólo versiona la URL; el
-        servidor no lo lee.
+        Sirve la foto actual. `links.profilePicture` la versiona con `v`: con el `v` de la foto
+        actual la respuesta es `Cache-Control: private, max-age=31536000, immutable` (una foto nueva
+        es otra URL); sin `v`, o con uno viejo, `no-cache` y se revalida con `ETag`.
       security: []
       parameters:
         - $ref: "#/components/parameters/imageSize"
+        - name: v
+          in: query
+          required: false
+          schema: { type: string }
+          description: Versión de la foto que trae `links.profilePicture`.
       responses:
         "200": { $ref: "#/components/responses/ProfilePictureImage" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
     put:
@@ -800,13 +810,15 @@ paths:
       summary: Imagen adjunta a una reseña
       description: >
         Única URN de la imagen de una reseña (`review.links.image`, presente solo
-        si tiene imagen). Misma visibilidad que la reseña.
+        si tiene imagen). Misma visibilidad que la reseña. No se reemplaza: sus bytes van con
+        `Cache-Control: private, max-age=31536000, immutable` y `ETag`.
       security: []
       parameters:
         - $ref: "#/components/parameters/imageSize"
       responses:
         "200":
           $ref: "#/components/responses/BinaryImage"
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -867,7 +879,9 @@ paths:
           in: query
           schema: { type: string }
           description: >
-            Texto libre: marca y modelo, descripción o calle de retiro. La altura no se busca, porque no es pública.
+            Texto libre. En la búsqueda pública mira marca y modelo, descripción y calle de retiro (la altura
+            no se busca, porque no es pública); si además una palabra se parece al nombre de un barrio, sólo
+            trae autos que se retiran en ese barrio o en los de `neighborhood`. Con `owner`, sólo marca y modelo.
         - name: owner
           in: query
           schema: { type: string, format: uri }
@@ -889,7 +903,8 @@ paths:
           description: >
             URN canónica de un auto (`GET /cars/{id}`): devuelve autos activos
             similares a ese (misma categoría, sin incluirlo), los mejor calificados
-            primero, como resúmenes. La URI completa se publica en
+            primero, como resúmenes. Un auto sin modelo no tiene categoría y no
+            trae ninguno (`204`). La URI completa se publica en
             `car.links.similar`. `pageSize` vale 4 por defecto y como máximo. URN
             inválida → `400`.
         - name: category
@@ -994,7 +1009,10 @@ paths:
           schema: { type: string, enum: [price_asc, price_desc, rating_desc, recent, name] }
           description: >
             `name` ordena por marca+modelo (asc). `recent` es createdAt desc
-            (default). Un token desconocido → `400`.
+            (default). Un token desconocido → `400`. Con `owner` y un `status` que no
+            sea sólo `active` (`all` incluido), van primero los autos que deben un
+            comprobante de reembolso, y el orden pedido se aplica entre ellos y entre
+            los demás.
       security: []
       responses:
         "400": { $ref: "#/components/responses/ValidationError" }
@@ -1032,9 +1050,9 @@ paths:
       tags: [cars]
       summary: Publicar un auto
       description: >
-        Crea el Car. Según prerequisitos (identidad+cbu) y si la marca/modelo
-        está validada, el server fija el `status` inicial (active / lack_doc) y
-        si el modelo quedó pendiente lo indica en la representación. Las fotos
+        Crea el Car. Pide identidad y CBU: sin ellos responde 403 y no crea nada.
+        El `status` inicial es `active`, o `lack_doc` si no vino el seguro. Un modelo
+        pendiente no lo cambia y se lee en `links.model` (`validated: false`). Las fotos
         y el seguro van en el mismo POST multipart; después se agregan fotos con
         `POST /cars/{id}/pictures` y se reemplaza el seguro con `PUT /cars/{id}/insurance`.
       requestBody:
@@ -1067,7 +1085,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: No cumple prerequisitos (identidad/cbu).
+          description: No cumple prerequisitos (identidad/cbu), o el dueño está bloqueado (`car.mutation.ownerBlocked`).
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
@@ -1143,8 +1161,8 @@ paths:
           al crear o editar un período con algún día reservable, al levantar un admin su pausa si tiene
           alguno, o la noche siguiente.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
-          (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
-          estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
+          (cancela en cascada las reservas pendientes y las aceptadas que no llegaron al retiro, con
+          reembolso si ya estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
           Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
           Al despausarlo, un auto que estaba `paused` lo sigue estando. Los demás quedan `lack_doc`
           si les falta algo de lo que pide despausar; si no, `unavailable` el que ya lo estaba y sigue sin
@@ -1548,7 +1566,8 @@ paths:
         `Accept: application/vnd.paw.picture.v1+json` → los metadatos (`PictureDto`),
         iguales a su ítem en `GET /cars/{id}/pictures`. `image/*`, `video/*`, `*/*` o
         sin `Accept` → los bytes, con su tipo real: un `<img>` o un `<video>` usa la
-        URN tal cual. `links.cover` de autos y reservas
+        URN tal cual. Una foto o un video no se reemplaza (uno nuevo es otra URN): sus bytes van con
+        `Cache-Control: private, max-age=31536000, immutable` y `ETag`. `links.cover` de autos y reservas
         apunta acá (a la foto de portada: la primera con imagen según
         `displayOrder`) y se omite cuando el auto no tiene fotos. `size` aplica
         solo a imágenes: un video se sirve siempre completo.
@@ -1731,9 +1750,11 @@ paths:
         - name: priceMin
           in: query
           schema: { type: number, minimum: 0 }
+          description: Mínimo del total de la reserva. Mayor que `priceMax` → `400`.
         - name: priceMax
           in: query
           schema: { type: number, minimum: 0 }
+          description: Máximo del total de la reserva.
         - name: rating
           in: query
           style: form
@@ -1767,8 +1788,11 @@ paths:
           description: >
             Un filtro inválido: un `sort` fuera de la lista (`error.unknownSort`), un `page`
             menor que 1 (`error.invalidPage`), `rider` y `owner` a la vez
-            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde.
+            (`reservation.list.riderAndOwner`), un estado o una URN que no corresponde, o un
+            precio negativo, con demasiados dígitos o con `priceMin` mayor que `priceMax`.
           content:
+            application/vnd.paw.validation-error.v1+json:
+              schema: { $ref: "#/components/schemas/ValidationErrorDto" }
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -2709,7 +2733,8 @@ components:
     ValidationError:
       description: >
         400 — Request mal formado o validación fallida. Un body JSON vacío o con el literal `null`
-        es un error de validación sobre el campo `body`.
+        es un error de validación sobre el campo `body`. Un campo que el pedido no admite, como
+        `links` u otro de sólo lectura de la representación, se nombra en `errors`.
       content:
         application/vnd.paw.validation-error.v1+json:
           schema: { $ref: "#/components/schemas/ValidationErrorDto" }
@@ -3239,7 +3264,7 @@ components:
     UserContactDto:
       type: object
       description: >
-        Datos de contacto (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
+        Datos de contacto y documentos validados (`Accept: application/vnd.paw.user.contact.v1+json`), para quien tiene una
         reserva con el usuario (una cancelada cuenta solo si hay que devolver el pago), el propio usuario o
         un admin.
       properties:
@@ -3248,6 +3273,8 @@ components:
         email: { type: string, format: email, nullable: true, description: Null si la cuenta fue borrada. }
         phoneNumber: { type: string, nullable: true, description: Null si no lo cargó o si la cuenta fue borrada. }
         cbu: { type: string, nullable: true, description: "CBU para transferir el pago (rider a dueño) o el reembolso (dueño a rider). Null si no lo cargó o si la cuenta fue borrada." }
+        licenseValidated: { type: boolean, description: True si un admin validó su licencia de conducir. False si la cuenta fue borrada. }
+        identityValidated: { type: boolean, description: True si un admin validó su documento de identidad. False si la cuenta fue borrada. }
         deleted: { type: boolean, description: True si la cuenta fue borrada (sin datos de contacto). }
         hasProfilePicture: { type: boolean, readOnly: true, description: "True si tiene foto: sin ella, el link existe y su GET da 404." }
         links:

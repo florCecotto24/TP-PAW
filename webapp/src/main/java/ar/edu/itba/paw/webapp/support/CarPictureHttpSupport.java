@@ -43,7 +43,7 @@ public final class CarPictureHttpSupport {
     private final StoredFileService storedFileService;
     private final CarGalleryMediaService carGalleryMediaService;
     private final BinaryPayloadSupport binaryPayloadSupport;
-    private final UploadLimits uploadLimits;
+    private final UploadLimitResolver uploadLimitResolver;
     private final CarResourceAccess carResourceAccess;
 
     @Autowired
@@ -53,7 +53,7 @@ public final class CarPictureHttpSupport {
             final StoredFileService storedFileService,
             final CarGalleryMediaService carGalleryMediaService,
             final BinaryPayloadSupport binaryPayloadSupport,
-            final UploadLimits uploadLimits,
+            final UploadLimitResolver uploadLimitResolver,
             final CarResourceAccess carResourceAccess) {
         this.carResourceAccess = carResourceAccess;
         this.carPictureService = carPictureService;
@@ -61,7 +61,7 @@ public final class CarPictureHttpSupport {
         this.storedFileService = storedFileService;
         this.carGalleryMediaService = carGalleryMediaService;
         this.binaryPayloadSupport = binaryPayloadSupport;
-        this.uploadLimits = uploadLimits;
+        this.uploadLimitResolver = uploadLimitResolver;
     }
 
     public Response list(
@@ -94,7 +94,7 @@ public final class CarPictureHttpSupport {
             final RydenUserDetails viewer,
             final UriInfo uriInfo) throws IOException {
         final InputStream stream = filePart == null ? null : filePart.getEntityAs(InputStream.class);
-        final byte[] bytes = binaryPayloadSupport.readValidatedBody(stream, uploadLimits.galleryMedia(filePart));
+        final byte[] bytes = binaryPayloadSupport.readValidatedBody(stream, uploadLimitResolver.galleryMedia(filePart));
         final String filename = filePart.getContentDisposition() != null
                 ? filePart.getContentDisposition().getFileName()
                 : "upload";
@@ -154,7 +154,7 @@ public final class CarPictureHttpSupport {
                 throw new NotFoundException();
             }
             return storedFileService.findContentById(storedFileId)
-                    .map(content -> CacheableBinaryResponses.of(request, content))
+                    .map(content -> CacheableBinaryResponses.versioned(request, content))
                     .orElseThrow(NotFoundException::new);
         }
         final Long imageId = picture.getImageId();
@@ -162,7 +162,7 @@ public final class CarPictureHttpSupport {
             throw new NotFoundException();
         }
         return imageService.getImageContent(imageId, size)
-                .map(content -> CacheableBinaryResponses.of(request, content))
+                .map(content -> CacheableBinaryResponses.versioned(request, content))
                 .orElseThrow(NotFoundException::new);
     }
 }

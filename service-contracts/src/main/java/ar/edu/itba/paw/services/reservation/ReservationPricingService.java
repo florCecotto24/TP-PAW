@@ -105,8 +105,8 @@ public interface ReservationPricingService {
 
     /**
      * Whether every day in the interval is covered by an {@code OFFERED} availability of
-     * {@code carId}. When {@code availabilityId} is non-null, the entire interval must fit
-     * inside that single availability row.
+     * {@code carId}. When {@code availabilityId} is non-null, it must be a row of that car and the
+     * entire interval must fit inside it.
      */
     boolean reservationIntervalFitsCarAvailability(
             long carId, Long availabilityId, OffsetDateTime startDate, OffsetDateTime endDate);

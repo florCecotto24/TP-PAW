@@ -93,12 +93,6 @@ public final class CarListSupport {
         };
     }
 
-    boolean isStatusAll(final List<String> status) {
-        return status != null
-                && status.size() == 1
-                && "all".equalsIgnoreCase(status.get(0));
-    }
-
     private Response listAdminCatalog(
             final PaginationParams paging,
             final List<Car.Status> statuses,
@@ -247,7 +241,7 @@ public final class CarListSupport {
     }
 
     private List<Car.Status> toCarStatuses(final List<String> raw) {
-        if (isStatusAll(raw)) {
+        if (CarRestEnums.isEveryStatus(raw)) {
             return List.of();
         }
         return raw.stream().map(CarRestEnums::parseStatus).filter(Objects::nonNull).distinct().toList();

@@ -25,7 +25,7 @@ describe('LoginPage', () => {
   });
 
   it('testAnAuthenticatedSessionGoesBackToWhereItCameFrom', async () => {
-    // 1.Arrange — RequireAuth sent us here, then the session came back (re-login after a password change)
+    // 1.Arrange
     useSessionStore.setState({ status: 'authenticated' });
 
     // 2.Act
@@ -40,6 +40,18 @@ describe('LoginPage', () => {
 
     // 3.Assert
     expect(await screen.findByText('profile screen')).toBeTruthy();
+  });
+
+  it('testAFailureOfAnotherScreenDoesNotReadAsARejectedLogin', async () => {
+    // 1.Arrange — a wrong verification code, before following the link to sign in
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ status: 401, code: 'invalid_credentials' }), { status: 401 }));
+    await expect(useSessionStore.getState().verifyEmailAndSignIn('ada@example.com', '000000')).rejects.toMatchObject({ status: 401 });
+
+    // 2.Act
+    render(<MemoryRouter initialEntries={['/login']}><LoginPage /></MemoryRouter>);
+
+    // 3.Assert
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   async function signInAnswered(status: number, code: string, headers: Record<string, string>, state?: { from: string }) {

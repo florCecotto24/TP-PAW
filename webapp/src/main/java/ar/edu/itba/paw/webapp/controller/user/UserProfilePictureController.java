@@ -53,12 +53,18 @@ public class UserProfilePictureController {
         this.userProfilePictureHttpSupport = userProfilePictureHttpSupport;
     }
 
-    /** {@code size} ({@code thumb} or {@code medium}) asks for a reduced copy; without it, the original. */
+    /**
+     * {@code size} ({@code thumb} or {@code medium}) asks for a reduced copy; without it, the original.
+     * {@code v} is the version the user links put in this URL.
+     */
     @GET
     @Produces({BinaryMediaTypes.IMAGE_JPEG, BinaryMediaTypes.IMAGE_PNG, BinaryMediaTypes.IMAGE_GIF,
             BinaryMediaTypes.IMAGE_WEBP})
-    public Response getProfilePicture(@PathParam("id") final long id, @QueryParam("size") final ImageSize size) {
-        return userProfilePictureHttpSupport.download(id, size, request);
+    public Response getProfilePicture(
+            @PathParam("id") final long id,
+            @QueryParam("size") final ImageSize size,
+            @QueryParam("v") final String version) {
+        return userProfilePictureHttpSupport.download(id, size, version, request);
     }
 
     @PUT

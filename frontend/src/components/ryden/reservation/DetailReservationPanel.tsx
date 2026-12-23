@@ -14,7 +14,9 @@ export interface DetailReservationPanelProps {
   marketInsight?: { averagePrice: number; sampleCount: number } | null;
   maxBillableDays: number;
   minimumRentalDays?: number | null;
-  blockReason?: 'owner' | 'blocked' | 'noDates' | null;
+  blockReason?: 'owner' | 'loadError' | 'blocked' | 'noDates' | null;
+  /** Asks for the dates again when they failed to load. */
+  onRetry?: () => void;
   similarHref?: string;
   /** Slot for the inline Flatpickr calendar (rendered after the anchor input). */
   calendarSlot?: ReactNode;
@@ -30,6 +32,8 @@ export interface DetailReservationPanelProps {
   totalAmount?: number | null;
   showPricingSummary?: boolean;
   showDateAlert?: boolean;
+  /** The dates the visitor came with are not offered, so none is selected. */
+  showUnavailableDatesAlert?: boolean;
   showMaxBillableAlert?: boolean;
   minRentalDaysAlert?: string | null;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
@@ -78,6 +82,7 @@ export default function DetailReservationPanel({
   maxBillableDays,
   minimumRentalDays,
   blockReason = null,
+  onRetry,
   similarHref,
   calendarSlot,
   fromDateTime = '',
@@ -92,6 +97,7 @@ export default function DetailReservationPanel({
   totalAmount,
   showPricingSummary = false,
   showDateAlert = false,
+  showUnavailableDatesAlert = false,
   showMaxBillableAlert = false,
   minRentalDaysAlert,
   onSubmit,
@@ -141,6 +147,14 @@ export default function DetailReservationPanel({
         <Button variant="primary" withArrow href={myCarDetail(carId)}>
           {t('detailReservationPanel.owner.manage')}
         </Button>
+      </Notice>
+    );
+  } else if (blockReason === 'loadError') {
+    body = (
+      <Notice icon="bi-exclamation-triangle" title={t('browse.detail.availabilityError')}>
+        <button type="button" className="btn btn-light" onClick={onRetry}>
+          {t('apiError.retry')}
+        </button>
       </Notice>
     );
   } else if (blockReason === 'noDates') {
@@ -258,6 +272,11 @@ export default function DetailReservationPanel({
           </>
         ) : null}
 
+        {showUnavailableDatesAlert ? (
+          <div className="alert alert-warning mb-0" role="alert">
+            {t('detailReservationPanel.unavailableDatesAlert')}
+          </div>
+        ) : null}
         <div className="alert alert-danger mb-0" id="detail_date_alert" role="alert" hidden={!showDateAlert}>
           {t('detailReservationPanel.dateAlert')}
         </div>

@@ -24,7 +24,7 @@ function renderCalendar(defaultMonth?: string, segments: BookableSegment[] = SEG
       <input id="detail_daterange" readOnly />
       <DetailReservationInlineCalendar
         segments={segments}
-        defaultDates={[]}
+        selectedDates={[]}
         defaultMonth={defaultMonth}
         locale="es"
         onChange={() => undefined}

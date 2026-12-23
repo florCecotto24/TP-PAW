@@ -387,8 +387,6 @@ class JwtAuthenticationFilterTest {
         return RydenUserDetails.builder()
                 .userId(42L)
                 .email("ana@example.com")
-                .forename("Ana")
-                .surname("Beltran")
                 .encodedPassword("hash")
                 .authorities(authorities)
                 .passwordVersion(passwordVersion)

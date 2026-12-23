@@ -34,6 +34,7 @@ import ar.edu.itba.paw.exception.user.IncorrectCurrentPasswordException;
 import ar.edu.itba.paw.exception.user.InvalidProfileBirthDateException;
 import ar.edu.itba.paw.exception.user.InvalidProfilePhoneException;
 import ar.edu.itba.paw.exception.user.InvalidUserFieldLengthException;
+import ar.edu.itba.paw.exception.user.ProfileDocumentMissingException;
 import ar.edu.itba.paw.exception.user.RegistrationPasswordException;
 import ar.edu.itba.paw.exception.user.SessionRevokedException;
 import ar.edu.itba.paw.exception.user.UserDeletedException;
@@ -546,6 +547,46 @@ public class UserServiceImplTest {
         Assertions.assertEquals(UserRole.ADMIN, result.getUserRole());
         Assertions.assertEquals(10L, result.getRoleAssignedById().orElse(null));
         Assertions.assertTrue(result.isEmailValidated());
+    }
+
+    @Test
+    public void testCreateAdminUserWithEncodedPasswordTrimsTheNames() {
+        // 1. Arrange
+        final User created = User.identities(99L, "newadmin@test.com", "New", "Admin");
+        Mockito.when(userDao.getUserById(10L)).thenReturn(Optional.of(admin(10L, null)));
+        Mockito.when(userDao.findByEmail("newadmin@test.com")).thenReturn(Optional.empty());
+        Mockito.when(userDao.createUser(
+                        "newadmin@test.com", "New", "Admin", "HASH", UserRole.ADMIN, true, 10L))
+                .thenReturn(created);
+
+        // 2. Execute
+        final User result = userService.createAdminUserWithEncodedPassword(
+                "newadmin@test.com", "  New ", " Admin  ", "HASH", 10L);
+
+        // 3. Assert
+        Assertions.assertSame(created, result);
+    }
+
+    @Test
+    public void testAnIdentityDocumentThatWasNeverUploadedCannotBeValidated() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L))
+                .thenReturn(Optional.of(User.identities(1L, "a@test.com", "Ada", "Lovelace")));
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(ProfileDocumentMissingException.class,
+                () -> userService.updateIdentityValidated(1L, true));
+    }
+
+    @Test
+    public void testALicenseDocumentThatWasNeverUploadedCannotBeValidated() {
+        // 1. Arrange
+        Mockito.when(userDao.getUserById(1L))
+                .thenReturn(Optional.of(User.identities(1L, "a@test.com", "Ada", "Lovelace")));
+
+        // 2. Execute and 3. Assert
+        Assertions.assertThrows(ProfileDocumentMissingException.class,
+                () -> userService.updateLicenseValidated(1L, true));
     }
 
     @Test

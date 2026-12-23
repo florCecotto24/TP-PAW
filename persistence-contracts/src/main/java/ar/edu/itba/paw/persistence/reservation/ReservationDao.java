@@ -31,6 +31,12 @@ public interface ReservationDao {
     /** Blocking reservations ({@code pending}, {@code accepted}, {@code started}) for a car. */
     List<BlockingReservationProjection> findBlockingByCarId(long carId);
 
+    /** Whether the car has a {@code pending}, {@code accepted} or {@code started} reservation. One {@code COUNT} query. */
+    boolean hasBlockingByCarId(long carId);
+
+    /** Whether the car has a {@code pending} reservation, still waiting for its payment. One {@code COUNT} query. */
+    boolean hasPendingByCarId(long carId);
+
     /**
      * Batch variant of {@link #findBlockingByCarId} for many cars at once: same {@code pending},
      * {@code accepted}, {@code started} status filter, scoped to {@code carIds}. The caller is
@@ -153,7 +159,10 @@ public interface ReservationDao {
             OffsetDateTime newEndDate,
             BigDecimal newTotalPrice);
 
-    /** Sets {@code car_returned} and stamps {@code car_returned_at = now()}; transitions {@code status} to {@code finished} when the car is marked returned. */
+    /**
+     * Sets {@code car_returned} and stamps {@code car_returned_at} on an ended reservation of a car of
+     * {@code ownerUserId}; the status does not change. Returns 0 when the reservation does not qualify.
+     */
     int markCarReturned(long reservationId, long ownerUserId);
 
     /** Locks the reservation row until the transaction ends and re-reads it. */
@@ -201,16 +210,17 @@ public interface ReservationDao {
             OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * Admin car-pause cascade: cancels a PENDING or ACCEPTED reservation as {@code cancelled_by_admin}. A STARTED
-     * one is left alone: the car is already with the rider, and the trip ends as usual.
+     * Admin car-pause cascade: cancels a PENDING or not-yet-started ACCEPTED reservation as
+     * {@code cancelled_by_admin}. One past its pickup, or STARTED, is left alone: the car is already with the
+     * rider, and the trip ends as usual.
      * The refund obligation is decided on the locked row (a payment receipt is attached), and
      * {@code refundProofDeadlineIfPaid} is stored only when a refund is required. Returns 0 otherwise.
      */
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * The reservations of {@code carId} an admin pause cancels (PENDING or ACCEPTED), by id, with the rider, the
-     * car, its owner, model and brand fetched for the cancellation mails.
+     * The PENDING and ACCEPTED reservations of {@code carId}, which an admin pause may cancel, by id, with the
+     * rider, the car, its owner, model and brand fetched for the cancellation mails.
      */
     List<Reservation> findReservationsCancelledByAdminPause(long carId);
 
@@ -233,7 +243,6 @@ public interface ReservationDao {
      */
     boolean hasActiveReservationsOrPendingRefunds(long userId);
 
-    /** All reservations paginated for admin view; ordered by creation date descending. */
     /**
      * Admin-only: paginated reservation cards across the whole system, with the same filters/sort
      * as rider/owner hubs ({@link ReservationSearchCriteria}).

@@ -26,7 +26,8 @@ public final class UnconditionalCacheFilter extends OncePerRequestFilter {
     protected void doFilterInternal(final HttpServletRequest request,
                                     final HttpServletResponse response,
                                     final FilterChain filterChain) throws ServletException, IOException {
-        if (HttpMethod.GET.matches(request.getMethod())) {
+        // HEAD answers the same headers as GET.
+        if (HttpMethod.GET.matches(request.getMethod()) || HttpMethod.HEAD.matches(request.getMethod())) {
             final String path = effectivePath(request);
             if (path.startsWith("/public/")) {
                 response.setHeader(HttpHeaders.CACHE_CONTROL,

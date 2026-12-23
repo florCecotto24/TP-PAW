@@ -60,6 +60,16 @@ function userAlreadyReviewed(reviews: ReviewDto[], side: Side): boolean {
   return reviews.some((r) => r.madeByRider === expectRider);
 }
 
+function DocumentStatusLine({ document, validated }: { document: 'license' | 'identity'; validated: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <p className="mb-1">
+      <span className="text-secondary">{t(`res.detail.counterparty.${document}`)}: </span>
+      {t(`res.detail.counterparty.${document}${validated ? 'Validated' : 'NotValidated'}`)}
+    </p>
+  );
+}
+
 export default function ReservationDetailPage() {
   const { t } = useTranslation();
   const { maxBillableDays, review: reviewConfig } = useClientConfig();
@@ -126,7 +136,8 @@ export default function ReservationDetailPage() {
   });
 
   const reviews = reviewsQuery.data ?? [];
-  const showReviewForm = Boolean(actions?.canReview && !userAlreadyReviewed(reviews, side));
+  // Without the reviews already written there is no telling whether this side still owes one.
+  const showReviewForm = Boolean(actions?.canReview && reviewsQuery.data && !userAlreadyReviewed(reviews, side));
   // The review invite mails link to #review; the router does not scroll to a hash by itself.
   useEffect(() => {
     if (showReviewForm && location.hash === REVIEW_ANCHOR) {
@@ -140,7 +151,7 @@ export default function ReservationDetailPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   // The date edit lives in the URL (?edit=dates), so a reload keeps it open. Until a day is picked,
-  // each field shows the reservation's own day in the business zone.
+  // each field shows the reservation's own day in the business zone. An end before the start is no end.
   const editDatesOpen = searchParams.get('edit') === 'dates';
   const setEditDatesOpen = useCallback(
     (open: boolean) => {
@@ -162,7 +173,8 @@ export default function ReservationDetailPage() {
   const ownStart = reservation ? wallTodayYmd(new Date(reservation.startDate)) : '';
   const ownEnd = reservation ? wallTodayYmd(new Date(reservation.endDate)) : '';
   const editStart = pickedStart || ownStart;
-  const editEnd = pickedEnd || ownEnd;
+  const chosenEnd = pickedEnd || ownEnd;
+  const editEnd = chosenEnd < editStart ? '' : chosenEnd;
 
   // Until the bookable days load (or if they fail), any day can be picked and the server has the last word.
   const segmentsQuery = useCarBookableSegments(
@@ -602,6 +614,19 @@ export default function ReservationDetailPage() {
             </section>
           ) : null}
 
+          {reviewsQuery.isLoadingError ? (
+            <div className="alert alert-danger d-flex flex-wrap align-items-center gap-2 mt-4" role="alert">
+              <span className="me-auto">{t('res.review.loadError')}</span>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() => void reviewsQuery.refetch()}
+              >
+                {t('apiError.retry')}
+              </button>
+            </div>
+          ) : null}
+
           {showReviewForm ? (
             <section id={REVIEW_ANCHOR.slice(1)} className="ry-glass-flat rounded-4 p-4 mt-4">
               <h2 className="h5 fw-semibold mb-2">
@@ -712,6 +737,12 @@ export default function ReservationDetailPage() {
                         <a href={`tel:${counterpartyQuery.data.phoneNumber}`}>{counterpartyQuery.data.phoneNumber}</a>
                       </p>
                     ) : null}
+                    {!counterpartyQuery.data.deleted ? (
+                      <div className="small mb-3">
+                        <DocumentStatusLine document="license" validated={counterpartyQuery.data.licenseValidated} />
+                        <DocumentStatusLine document="identity" validated={counterpartyQuery.data.identityValidated} />
+                      </div>
+                    ) : null}
                     {counterpartyProfileLink ? (
                       <Link
                         to={counterpartyProfileLink.pathname}
@@ -787,7 +818,7 @@ export default function ReservationDetailPage() {
                         <button
                           type="button"
                           className="btn btn-primary flex-fill"
-                          disabled={busy || editDatesProblem != null}
+                          disabled={busy || !editEnd || editDatesProblem != null}
                           onClick={onSaveDates}
                         >
                           {t('res.detail.saveDates')}

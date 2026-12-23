@@ -77,6 +77,8 @@ const CONTACTS: Record<string, UserContactView> = {
     surname: 'Rider',
     email: 'rita@example.com',
     phoneNumber: '1155550005',
+    licenseValidated: true,
+    identityValidated: false,
     deleted: false,
     links: { self: RIDER_URI },
   },
@@ -85,6 +87,8 @@ const CONTACTS: Record<string, UserContactView> = {
     surname: 'Owner',
     email: 'olga@example.com',
     phoneNumber: '1155550007',
+    licenseValidated: false,
+    identityValidated: true,
     deleted: false,
     links: { self: OWNER_URI },
   },
@@ -199,6 +203,24 @@ describe('ReservationDetailPage contact panel', () => {
     expect(await screen.findByRole('link', { name: 'Olga Owner' })).toBeInTheDocument();
   });
 
+  it.each([
+    { viewer: 'rider', viewerUri: RIDER_URI, license: 'No validada', identity: 'Validado' },
+    { viewer: 'owner', viewerUri: OWNER_URI, license: 'Validada', identity: 'No validado' },
+  ])('testTheContactShownToThe $viewer TellsWhichDocumentsAreValidated', async ({ viewerUri, license, identity }) => {
+    // 1.Arrange — the reservation of beforeEach
+
+    // 2.Act
+    renderAs(viewerUri);
+
+    // 3.Assert
+    expect((await screen.findByText(/^Licencia de conducir/)).closest('p')).toHaveTextContent(
+      `Licencia de conducir: ${license}`,
+    );
+    expect(screen.getByText(/^Documento de identidad/).closest('p')).toHaveTextContent(
+      `Documento de identidad: ${identity}`,
+    );
+  });
+
   it('testADeletedOtherParticipantIsShownWithoutContactDetails', async () => {
     // 1.Arrange
     serveContacts({ [OWNER_URI]: { ...CONTACTS[OWNER_URI], email: null, phoneNumber: null, deleted: true } });
@@ -210,6 +232,7 @@ describe('ReservationDetailPage contact panel', () => {
     expect(await screen.findByText(i18n.t('res.detail.deletedUser'))).toBeInTheDocument();
     expect(screen.queryByText('Olga Owner')).not.toBeInTheDocument();
     expect(document.querySelector('a[href^="mailto:"], a[href^="tel:"]')).toBeNull();
+    expect(screen.queryByText(/^Licencia de conducir/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -298,6 +321,53 @@ describe('ReservationDetailPage contact panel', () => {
     // 3.Assert
     await screen.findByText(i18n.t('res.detail.editDatesTitle'));
     expect((document.getElementById('editStart') as HTMLInputElement).value).toBe('01/04/2099');
+  });
+});
+
+describe('ReservationDetailPage review', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  beforeEach(() => {
+    serveReservation({
+      ...RESERVATION,
+      status: 'finished',
+      startDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      endDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    });
+    serveCarAndReviews();
+    serveContacts(CONTACTS);
+  });
+
+  afterEach(() => {
+    cleanup();
+    useSessionStore.setState({ currentUserUri: null });
+  });
+
+  it('testTheReviewFormWaitsForTheReviewsAlreadyWritten', async () => {
+    // 1.Arrange — the reviews never arrive
+    vi.mocked(listReviews).mockImplementation(() => new Promise(() => {}));
+
+    // 2.Act
+    renderAs(RIDER_URI);
+    await screen.findByRole('link', { name: 'olga@example.com' });
+
+    // 3.Assert
+    expect(screen.queryByRole('button', { name: i18n.t('res.review.submit') })).toBeNull();
+  });
+
+  it('testAFailedReviewLoadOffersARetryInsteadOfTheForm', async () => {
+    // 1.Arrange
+    vi.mocked(listReviews).mockRejectedValue(new ApiError(500));
+
+    // 2.Act
+    renderAs(RIDER_URI);
+
+    // 3.Assert
+    expect(await screen.findByText('No se pudieron cargar las reseñas.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: i18n.t('apiError.retry') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: i18n.t('res.review.submit') })).toBeNull();
   });
 });
 
@@ -478,6 +548,22 @@ describe('ReservationDetailPage actions', () => {
       expect(screen.queryByText(i18n.t('res.detail.datesNewTotal'))).not.toBeInTheDocument();
       expect(screen.getByText(i18n.t('res.detail.datesRecalculated'))).toBeInTheDocument();
     });
+  });
+
+  it('testAStartAfterTheEndAsksForANewEnd', async () => {
+    // 1.Arrange
+    renderAs(RIDER_URI, '?edit=dates');
+    await screen.findByText(i18n.t('res.detail.editDatesTitle'));
+    const start = Array.from(document.querySelectorAll('input'))
+      .map((input) => (input as HTMLInputElement & { _flatpickr?: { altInput?: HTMLElement; setDate: (d: string, emit: boolean) => void } })._flatpickr)
+      .find((picker) => picker?.altInput?.id === 'editStart');
+
+    // 2.Act
+    act(() => start?.setDate('2099-04-10', true));
+
+    // 3.Assert
+    expect((document.getElementById('editEnd') as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: i18n.t('res.detail.saveDates') })).toBeDisabled();
   });
 
   it('testOpeningTheChatKeepsFollowingTheReservationLink', async () => {

@@ -4,20 +4,20 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useClientConfig } from '../../../api/clientConfig';
 import { DetailReservationPanel, LoadingBlock } from '../../../components/ryden';
 import { newReservation } from '../../../routes/paths';
-import { hrefToRelativeApiPath, idFromUri } from '../../../api/uri';
+import { hrefToRelativeApiPath } from '../../../api/uri';
 import type { NewReservationLocationState } from '../../../routes/navigationState';
 import {
   applyRangeProjection,
+  areBookableDates,
   dayStartFromYmd,
   groupTotalByPrice,
   hasCompleteRange,
-  initialDefaultDates,
   isMaxBillableViolated,
   isMinRentalDaysViolated,
   toBookableSegments,
   type ReservationBlockReason,
 } from '../detailReservationFormLogic';
-import { useCarBookableSegments, useCarPriceInsight, useNeighborhoods } from '../hooks';
+import { useCarBookableSegments, useCarPriceInsight } from '../hooks';
 import DetailReservationInlineCalendar from './DetailReservationInlineCalendar';
 import { useStickyFit } from './detail/useStickyFit';
 
@@ -41,6 +41,8 @@ export interface DetailReservationFormProps {
   minimumRentalDays?: number | null;
   onRangeChange?: (range: BookingRangeSummary | null) => void;
 }
+
+const NO_DATES: Date[] = [];
 
 function parseInitialDates(fromParam?: string, untilParam?: string): Date[] {
   const out: Date[] = [];
@@ -69,59 +71,34 @@ export default function DetailReservationForm({
   const [searchParams] = useSearchParams();
   const maxBillableDays = useClientConfig().maxBillableDays;
   const segmentsQuery = useCarBookableSegments(bookableSegmentsLink);
-  const neighborhoodsQuery = useNeighborhoods();
   const insightQuery = useCarPriceInsight(priceInsightLink);
   const stickyRef = useStickyFit<HTMLDivElement>();
 
   const fromParam = searchParams.get('from') ?? undefined;
   const untilParam = searchParams.get('until') ?? undefined;
-  const searchNbIds = useMemo(() => {
-    const raw = searchParams.getAll('searchNbId');
-    return raw.map(Number).filter((n) => Number.isFinite(n));
-  }, [searchParams]);
-
-  const searchNeighborhoodUris = useMemo(() => {
-    if (searchNbIds.length === 0) return [];
-    const wanted = new Set(searchNbIds.map(String));
-    return (neighborhoodsQuery.data ?? [])
-      .filter((n) => {
-        const nid = idFromUri(n.links?.self);
-        return nid != null && wanted.has(nid);
-      })
-      .map((n) => n.links.self);
-  }, [neighborhoodsQuery.data, searchNbIds]);
-
   const segments = useMemo(() => toBookableSegments(segmentsQuery.data), [segmentsQuery.data]);
 
-  const urlDefaultDates = useMemo(
+  const urlDates = useMemo(
     () => parseInitialDates(fromParam, untilParam),
     [fromParam, untilParam],
   );
-
-  const nbDefaultDates = useMemo(
-    () => (urlDefaultDates.length === 0 ? initialDefaultDates(segments, searchNeighborhoodUris) : []),
-    [segments, searchNeighborhoodUris, urlDefaultDates.length],
-  );
-
-  const initialDates = urlDefaultDates.length > 0 ? urlDefaultDates : nbDefaultDates;
-
-  const [projection, setProjection] = useState(() =>
-    applyRangeProjection([], segments),
-  );
+  // The URL may carry days the car no longer offers: the search filters by day, the segments also by hour.
+  const urlDatesBookable = useMemo(() => areBookableDates(urlDates, segments), [urlDates, segments]);
+  const [picked, setPicked] = useState<{ over: Date[]; dates: Date[] } | null>(null);
+  // The picked days win over the ones of the URL while the car offers them; the calendar and the panel read the same.
+  const selectedDates = useMemo(() => {
+    if (picked?.over === urlDates && areBookableDates(picked.dates, segments)) return picked.dates;
+    return urlDatesBookable ? urlDates : NO_DATES;
+  }, [picked, urlDates, urlDatesBookable, segments]);
+  const projection = useMemo(() => applyRangeProjection(selectedDates, segments), [selectedDates, segments]);
   const [showDateAlert, setShowDateAlert] = useState(false);
-
-  useEffect(() => {
-    if (initialDates.length > 0 && segments.length > 0) {
-      setProjection(applyRangeProjection(initialDates, segments));
-    }
-  }, [initialDates, segments]);
 
   const onCalendarChange = useCallback(
     (dates: Date[]) => {
-      setProjection(applyRangeProjection(dates, segments));
+      setPicked({ over: urlDates, dates: [...dates] });
       setShowDateAlert(false);
     },
-    [segments],
+    [urlDates],
   );
 
   const maxViolated = isMaxBillableViolated(
@@ -195,14 +172,16 @@ export default function DetailReservationForm({
         maxBillableDays={maxBillableDays}
         minimumRentalDays={minimumRentalDays}
         blockReason={blockReason}
+        onRetry={() => void segmentsQuery.refetch()}
         similarHref={similarHref}
         calendarSlot={
           segmentsQuery.isLoading ? (
             <LoadingBlock variant="inline" />
           ) : (
             <DetailReservationInlineCalendar
+              key={`${fromParam}|${untilParam}`}
               segments={segments}
-              defaultDates={initialDates}
+              selectedDates={selectedDates}
               defaultMonth={defaultMonth}
               locale={i18n.language}
               onChange={onCalendarChange}
@@ -220,6 +199,9 @@ export default function DetailReservationForm({
         totalAmount={projection.total}
         showPricingSummary={projection.showPricing}
         showDateAlert={showDateAlert}
+        showUnavailableDatesAlert={
+          urlDates.length > 0 && !urlDatesBookable && segments.length > 0 && !projection.fromDateTime
+        }
         showMaxBillableAlert={maxViolated}
         minRentalDaysAlert={minRentalDaysAlert}
         submitDisabled={submitDisabled}
