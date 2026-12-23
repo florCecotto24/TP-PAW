@@ -112,8 +112,8 @@ public class ReservationCarStatsJpaDao implements ReservationCarStatsDao {
                 .getResultList().stream().findFirst();
     }
 
-    @Override
-    public List<OffsetDateTime[]> findCarFinishedReservationBounds(final long ownerId, final long carId) {
+    /** {@code [startDate, endDate]} of each finished reservation of the car. */
+    private List<OffsetDateTime[]> findCarFinishedReservationBounds(final long ownerId, final long carId) {
         final List<Object[]> rows = em.createQuery(
                         "SELECT r.startDate, r.endDate FROM Reservation r "
                                 + "WHERE r.car.owner.id = :ownerId AND r.car.id = :carId "

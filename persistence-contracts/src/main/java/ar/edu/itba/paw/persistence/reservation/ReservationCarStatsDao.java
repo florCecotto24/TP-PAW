@@ -3,7 +3,6 @@ package ar.edu.itba.paw.persistence.reservation;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -23,12 +22,6 @@ public interface ReservationCarStatsDao {
 
     /** Earliest start_date of an accepted/started reservation on the car strictly after {@code after}. */
     Optional<OffsetDateTime> findCarNextActiveReservationDate(long ownerId, long carId, OffsetDateTime after);
-
-    /**
-     * Start/end bounds of finished reservations for analytics (no entity graph).
-     * Each element is {@code [startDate, endDate]}.
-     */
-    List<OffsetDateTime[]> findCarFinishedReservationBounds(long ownerId, long carId);
 
     /**
      * Sum of wall-zone billable days across finished reservations for the car
