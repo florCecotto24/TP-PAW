@@ -28,6 +28,12 @@ public interface CarGalleryMediaService {
      */
     CarPicture appendGalleryMedia(long ownerId, long carId, GalleryMediaUpload media);
 
+    /**
+     * Attaches the non-empty uploads in order starting at {@code startingDisplayOrder}.
+     *
+     * @throws ar.edu.itba.paw.exception.car.CarValidationException if the non-empty uploads exceed
+     *     {@link ar.edu.itba.paw.policy.CarGalleryUploadPolicy#getMaxItems()} or a file is neither a photo nor a video
+     */
     void attachGalleryMedia(
             long ownerId, long carId, List<GalleryMediaUpload> galleryMedia, int startingDisplayOrder);
 }

@@ -131,6 +131,10 @@ public class CarGalleryMediaServiceImpl implements CarGalleryMediaService {
         if (galleryMedia == null || galleryMedia.isEmpty()) {
             return;
         }
+        final int maxItems = carGalleryUploadPolicy.getMaxItems();
+        if (countNonEmptyGalleryUploads(galleryMedia) > maxItems) {
+            throw new CarValidationException(MessageKeys.CAR_GALLERY_TOO_MANY_ITEMS, maxItems);
+        }
         int displayOrder = startingDisplayOrder;
         for (final GalleryMediaUpload media : galleryMedia) {
             if (media.getData() == null || media.getData().length == 0) {
