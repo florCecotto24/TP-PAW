@@ -205,6 +205,57 @@ describe('reservations api hypermedia', () => {
     expect(res.data).toEqual(newest);
   });
 
+  it('testAShortLatestPageComesWithTheOneBeforeIt', async () => {
+    // 1.Arrange — 25 messages in pages of 12: the last page holds only one
+    const msg = (self: string) => ({ links: { self } }) as unknown as MessageDto;
+    vi.mocked(sessionClient.get).mockResolvedValueOnce({
+      data: [msg('/m/1')],
+      status: 200,
+      page: { next: '/messages?page=2', last: '/messages?page=3', total: 25 },
+      location: null,
+      headers: new Headers(),
+    });
+    const pages: Record<string, { data: MessageDto[]; page: Record<string, string> }> = {
+      '/messages?page=3': { data: [msg('/m/25')], page: { prev: '/messages?page=2' } },
+      '/messages?page=2': { data: [msg('/m/24')], page: { prev: '/messages?page=1', next: '/messages?page=3' } },
+    };
+    vi.mocked(sessionClient.follow).mockImplementation((async (link: string) => ({
+      ...pages[link], status: 200, location: null, headers: new Headers(),
+    })) as never);
+
+    // 2.Act
+    const res = await listMessagesLatestPage('/messages');
+
+    // 3.Assert — both pages in order, and older messages are read from before them
+    expect([res.data?.map((m) => m.links.self), res.page.prev, res.page.next])
+      .toEqual([['/m/24', '/m/25'], '/messages?page=1', undefined]);
+  });
+
+  it('testAShortSecondPageIsJoinedToTheFirstOneAlreadyRead', async () => {
+    // 1.Arrange — 13 messages in pages of 12: the only page left to follow is the second one
+    const msg = (id: number) => ({ links: { self: `/m/${id}` } }) as unknown as MessageDto;
+    const firstPage = Array.from({ length: 12 }, (_, i) => msg(i + 1));
+    vi.mocked(sessionClient.get).mockResolvedValueOnce({
+      data: firstPage,
+      status: 200,
+      page: { next: '/messages?page=2', last: '/messages?page=2', total: 13 },
+      location: null,
+      headers: new Headers(),
+    });
+    vi.mocked(sessionClient.follow).mockImplementation(((link: string) =>
+      link === '/messages?page=2'
+        ? Promise.resolve({
+            data: [msg(13)], status: 200, page: { prev: '/messages?page=1' }, location: null, headers: new Headers(),
+          })
+        : Promise.reject(new Error(`Unexpected request to ${link}`))) as never);
+
+    // 2.Act
+    const res = await listMessagesLatestPage('/messages');
+
+    // 3.Assert — the whole chat, with nothing older to ask for
+    expect([res.data, res.page.prev]).toEqual([[...firstPage, msg(13)], undefined]);
+  });
+
   it('testLatestPageOfAnEmptyChatIsAnEmptyList', async () => {
     // 1.Arrange
     vi.mocked(sessionClient.get).mockResolvedValueOnce({

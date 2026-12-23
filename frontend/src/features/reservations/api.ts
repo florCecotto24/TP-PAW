@@ -281,7 +281,24 @@ export function listMessages(
   });
 }
 
-/** Loads the newest page of the history (`Link` rel=last, or computed from X-Total-Count). */
+/**
+ * The last page of the history only holds what is left over (one message out of 13), so a short one comes with
+ * the page before it (`Link` rel=prev), whose own `prev` is then the way to older messages. A caller that already
+ * has that page passes it as `before`, and it is not asked for again.
+ */
+export async function completeNewestPage(
+  res: ApiResponse<MessageDto[]>,
+  before?: ApiResponse<MessageDto[]>,
+): Promise<ApiResponse<MessageDto[]>> {
+  const newest = res.data ?? [];
+  if (res.page.next || !res.page.prev || newest.length >= chatLimits().historyPageSize) {
+    return { ...res, data: newest };
+  }
+  const previous = before ?? (await followMessagesPage(res.page.prev));
+  return { ...res, data: [...(previous.data ?? []), ...newest], page: { ...res.page, prev: previous.page.prev } };
+}
+
+/** Loads the newest messages of the history (`Link` rel=last, or computed from X-Total-Count). */
 export async function listMessagesLatestPage(
   messagesUri: string,
 ): Promise<ApiResponse<MessageDto[]>> {
@@ -294,12 +311,16 @@ export async function listMessagesLatestPage(
     return { ...probe, data: probe.data ?? [] };
   }
   if (probe.page.last) {
-    return followMessagesPage(probe.page.last);
+    const onlyTwoPages = probe.page.next === probe.page.last;
+    return completeNewestPage(await followMessagesPage(probe.page.last), onlyTwoPages ? probe : undefined);
   }
   const total = probe.page.total ?? 0;
   const pageSize = chatLimits().historyPageSize;
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
-  return listMessages(messagesUri, { page: lastPage, pageSize });
+  return completeNewestPage(
+    await listMessages(messagesUri, { page: lastPage, pageSize }),
+    lastPage === 2 ? probe : undefined,
+  );
 }
 
 /** Follows a page link of the chat history (`Link` rel first/prev/next/last). */
