@@ -719,6 +719,21 @@ class ReservationWorkflowServiceImplTest {
     }
 
     @Test
+    void testEditPendingReservationByRiderRejectsADayOutOfTheSupportedRange() {
+        // 1. Arrange
+        final Reservation pending = pendingReservation(80L, OffsetDateTime.now(CLOCK).plusHours(6));
+        Mockito.when(reservationService.getRiderReservationById(20L, 80L)).thenReturn(Optional.of(pending));
+
+        // 2. Act
+        final RiderReservationException thrown = Assertions.assertThrows(
+                RiderReservationException.class,
+                () -> workflowService.editPendingReservationByRider(20L, 80L, "+999999999-12-31", "+999999999-12-31"));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT, thrown.getMessageCode());
+    }
+
+    @Test
     void testEditPendingReservationByRiderRejectsWhenTheOwnerIsBlocked() {
         // 1. Arrange — a valid edit, but the owner was blocked after the reservation was made
         final Reservation pending = pendingReservation(78L, OffsetDateTime.now(CLOCK).plusHours(6));

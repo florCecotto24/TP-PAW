@@ -16,6 +16,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,6 +27,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.web.context.WebApplicationContext;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.itba.paw.models.util.time.AppTimezone;
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
@@ -177,6 +181,21 @@ class ReservationCreateHttpTest {
 
         // 3.Assert
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus(), response.getContentAsString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-999999999-01-01T00:00:00Z", "+999999999-12-31T23:59:59-18:00", "+999999999-12-31T23:00"})
+    void testADateOutOfTheSupportedRangeIsAnInvalidDate(final String startDate) throws Exception {
+        // 1.Arrange
+        body = body.replaceFirst("\"startDate\":\"[^\"]*\"", "\"startDate\":\"" + startDate + "\"");
+
+        // 2.Act
+        final MockHttpServletResponse response = create(RIDER);
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus(), response.getContentAsString());
+        assertEquals("reservation.rider.datesInvalidFormat",
+                new ObjectMapper().readTree(response.getContentAsString()).path("code").asText());
     }
 
     private MockHttpServletResponse create(final String email) throws Exception {

@@ -3,10 +3,10 @@ package ar.edu.itba.paw.services.reservation;
 import static ar.edu.itba.paw.util.ReservationServiceSupport.isBlank;
 
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +54,8 @@ import ar.edu.itba.paw.services.user.UserService;
 public class ReservationWorkflowServiceImpl implements ReservationWorkflowService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationWorkflowServiceImpl.class);
+
+    private static final int MAX_YEAR = 9999;
 
     private final ReservationService reservationService;
     private final ReservationAvailabilityService reservationAvailabilityService;
@@ -240,21 +242,34 @@ public class ReservationWorkflowServiceImpl implements ReservationWorkflowServic
         try {
             startDate = parseFrom.apply(fromDateTime);
             endDate = parseUntil.apply(untilDateTime);
-        } catch (final DateTimeParseException e) {
+        } catch (final DateTimeException e) {
             throw RiderReservationException.wrapping(e, MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
         }
+        requireSupportedYear(startDate.getYear());
+        requireSupportedYear(endDate.getYear());
         if (!endDate.isAfter(startDate)) {
             throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_END_NOT_AFTER_START);
         }
         return new OffsetDateTime[] {startDate, endDate};
     }
 
+    /** ISO dates admit a signed year of nine digits, which the database cannot compare with. */
+    private static void requireSupportedYear(final int year) {
+        if (year < 1 || year > MAX_YEAR) {
+            throw new RiderReservationException(MessageKeys.RESERVATION_RIDER_DATES_INVALID_FORMAT);
+        }
+    }
+
     /** A wall date-time as it is, or a day ({@code yyyy-MM-dd}) at the time {@code atHandover} gives it. */
     private static OffsetDateTime parseDayOrDateTime(
             final String value, final Function<LocalDate, OffsetDateTime> atHandover) {
-        return value.indexOf('T') < 0
-                ? atHandover.apply(LocalDate.parse(value.trim()))
-                : AvailabilityPeriod.parseWallLocalDateTimeToUtc(value);
+        if (value.indexOf('T') >= 0) {
+            return AvailabilityPeriod.parseWallLocalDateTimeToUtc(value);
+        }
+        final LocalDate day = LocalDate.parse(value.trim());
+        // Checked before the handover time, which is looked up in the database by this day.
+        requireSupportedYear(day.getYear());
+        return atHandover.apply(day);
     }
 
     private Reservation createReservationForCar(
