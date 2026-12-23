@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,6 +32,7 @@ import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageProjection;
+import ar.edu.itba.paw.models.util.format.TextTruncationLimits;
 import ar.edu.itba.paw.persistence.reservation.ReservationMessageDao;
 import ar.edu.itba.paw.mail.MailPublicUrls;
 import ar.edu.itba.paw.policy.ChatAttachmentUploadPolicy;
@@ -266,6 +269,40 @@ class ReservationMessageServiceImplTest {
                 () -> service.postMessageWithAttachment(
                         RIDER_ID, RESERVATION_ID, "", "virus.exe", "application/x-msdownload", new byte[] {1}));
         Assertions.assertEquals(MessageKeys.RESERVATION_CHAT_ATTACHMENT_INVALID, ex.getMessageCode());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {".exe.txt", ".exe-.txt."})
+    void testPostMessageWithAttachmentKeepsTheExtensionOfALongName(final String ending) {
+        // 1.Arrange
+        stubParticipant();
+        final String stem = "a".repeat(TextTruncationLimits.RESERVATION_ATTACHMENT_FILENAME - 4);
+        final byte[] bytes = new byte[] {1};
+        final StoredFile storedFile = StoredFile.identified(
+                STORED_FILE_ID,
+                User.identities(RIDER_ID, "r@test.com", "R", "Rider"),
+                stem + ".txt",
+                "text/plain",
+                bytes,
+                OffsetDateTime.now(CLOCK));
+        Mockito.when(storedFileService.create(RIDER_ID, stem + ".txt", "text/plain", bytes))
+                .thenReturn(storedFile);
+        final ReservationMessage saved = Mockito.mock(ReservationMessage.class);
+        Mockito.when(saved.getId()).thenReturn(7L);
+        Mockito.when(saved.getReservationId()).thenReturn(RESERVATION_ID);
+        Mockito.when(saved.getSender()).thenReturn(riderUser());
+        Mockito.when(saved.getBody()).thenReturn("");
+        Mockito.when(saved.getCreatedAt()).thenReturn(OffsetDateTime.now(CLOCK));
+        Mockito.when(saved.getAttachment()).thenReturn(storedFile);
+        Mockito.when(reservationMessageDao.create(RESERVATION_ID, RIDER_ID, "", STORED_FILE_ID))
+                .thenReturn(saved);
+
+        // 2.Act
+        final ReservationMessageDto dto = service.postMessageWithAttachment(
+                RIDER_ID, RESERVATION_ID, "", stem + ending, "text/plain", bytes);
+
+        // 3.Assert
+        Assertions.assertEquals(stem + ".txt", dto.getAttachment().getFileName());
     }
 
     @Test

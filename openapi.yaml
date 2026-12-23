@@ -2097,7 +2097,12 @@ paths:
               type: object
               properties:
                 body: { type: string }
-                file: { type: string, format: binary }
+                file:
+                  type: string
+                  format: binary
+                  description: >
+                    Imagen, PDF, video, documento de oficina, texto o zip. El nombre no puede tener la
+                    extensión de otra clase de archivo.
       responses:
         "201":
           description: Mensaje enviado.

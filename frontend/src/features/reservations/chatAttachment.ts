@@ -44,6 +44,9 @@ const ALLOWED_EXTENSIONS: Record<string, true> = {
   pptx: true,
 };
 
+/** Names a browser gives an allowed type without being on the list above. */
+const TYPED_EXTENSIONS: readonly string[] = ['csv', 'log', 'jfif', 'jpe', 'pjpeg', 'pjp', 'm4v'];
+
 export function chatLimits() {
   return getClientConfig().chat;
 }
@@ -60,11 +63,16 @@ function fileExtension(name: string): string {
   return dot >= 0 ? lower.slice(dot + 1) : '';
 }
 
-/** The rule of the server: the name only counts when the browser does not know the type. */
+/**
+ * The rule of the server: the name decides when the browser does not know the type, and otherwise it still cannot
+ * carry another extension, because the other party downloads the file under it.
+ */
 export function isAllowedChatFile(file: File): boolean {
   const type = (file.type || '').toLowerCase();
   if (!type || type === 'application/octet-stream') return ALLOWED_EXTENSIONS[fileExtension(file.name)] === true;
-  return ALLOWED_CONTENT_TYPES.includes(type);
+  if (!ALLOWED_CONTENT_TYPES.includes(type)) return false;
+  const extension = fileExtension(file.name.replace(/[.\s]+$/, ''));
+  return !extension || ALLOWED_EXTENSIONS[extension] === true || TYPED_EXTENSIONS.includes(extension);
 }
 
 export type ChatFileValidationError = 'invalidType' | 'tooLarge';
