@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.models.dto.car.CarPriceMarketInsight;
+import ar.edu.itba.paw.webapp.util.RestUriUtils;
 
 /** REST view of the day-price statistics of the cars of a model. */
 public final class PriceMarketInsightDto {
@@ -13,19 +14,21 @@ public final class PriceMarketInsightDto {
     private BigDecimal maxPrice;
     private BigDecimal averagePrice;
     private long sampleCount;
-    private SelfLinksDto links;
+    private PriceMarketInsightLinksDto links;
 
     public PriceMarketInsightDto() {
     }
 
     /** {@code self} is the requested URL: its query says which car the statistics leave out. */
-    public static PriceMarketInsightDto from(final CarPriceMarketInsight insight, final UriInfo uriInfo) {
+    public static PriceMarketInsightDto from(
+            final CarPriceMarketInsight insight, final long brandId, final long modelId, final UriInfo uriInfo) {
         final PriceMarketInsightDto dto = new PriceMarketInsightDto();
         dto.minPrice = insight.getMinPrice();
         dto.maxPrice = insight.getMaxPrice();
         dto.averagePrice = insight.getAveragePrice();
         dto.sampleCount = insight.getSampleCount();
-        dto.links = SelfLinksDto.ofSelf(uriInfo.getRequestUri().toString());
+        dto.links = PriceMarketInsightLinksDto.ofSelf(uriInfo.getRequestUri().toString())
+                .withModel(RestUriUtils.modelUri(uriInfo, brandId, modelId).toString());
         return dto;
     }
 
@@ -61,11 +64,11 @@ public final class PriceMarketInsightDto {
         this.sampleCount = sampleCount;
     }
 
-    public SelfLinksDto getLinks() {
+    public PriceMarketInsightLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final SelfLinksDto links) {
+    public void setLinks(final PriceMarketInsightLinksDto links) {
         this.links = links;
     }
 }

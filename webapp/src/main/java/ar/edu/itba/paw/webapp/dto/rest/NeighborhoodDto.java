@@ -8,7 +8,7 @@ import ar.edu.itba.paw.webapp.util.RestUriUtils;
 public final class NeighborhoodDto {
 
     private String name;
-    private SelfLinksDto links;
+    private NeighborhoodLinksDto links;
 
     public NeighborhoodDto() {
     }
@@ -16,7 +16,9 @@ public final class NeighborhoodDto {
     public static NeighborhoodDto from(final Neighborhood neighborhood, final UriInfo uriInfo) {
         final NeighborhoodDto dto = new NeighborhoodDto();
         dto.name = neighborhood.getName();
-        dto.links = SelfLinksDto.ofSelf(RestUriUtils.neighborhoodUri(uriInfo, neighborhood.getId()).toString());
+        dto.links = NeighborhoodLinksDto
+                .ofSelf(RestUriUtils.neighborhoodUri(uriInfo, neighborhood.getId()).toString())
+                .withCars(RestUriUtils.neighborhoodCarsUri(uriInfo, neighborhood.getId()).toString());
         return dto;
     }
 
@@ -28,11 +30,11 @@ public final class NeighborhoodDto {
         this.name = name;
     }
 
-    public SelfLinksDto getLinks() {
+    public NeighborhoodLinksDto getLinks() {
         return links;
     }
 
-    public void setLinks(final SelfLinksDto links) {
+    public void setLinks(final NeighborhoodLinksDto links) {
         this.links = links;
     }
 }

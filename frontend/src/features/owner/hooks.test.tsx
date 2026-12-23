@@ -9,7 +9,8 @@ import { useSessionStore } from '../../session/sessionStore';
 import { useCarReservationPreview, useMyCarsPage } from './hooks';
 
 const API = 'http://localhost/api';
-const NEXT = `${API}/reservations?owner=5&page=2&pageSize=2`;
+const RESERVATIONS = `${API}/reservations?owner=5&car=33`;
+const NEXT = `${RESERVATIONS}&page=2&pageSize=2`;
 
 function reservation(id: number, startDate: string, endDate: string) {
   return { status: 'accepted', startDate, endDate, links: { self: `${API}/reservations/${id}` } };
@@ -27,14 +28,34 @@ describe('useCarReservationPreview', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
-    useSessionStore.setState({ currentUser: null });
+  });
+
+  it('testItAsksTheReservationsLinkOfTheCarForTheActiveOnes', async () => {
+    // 1.Arrange
+    let asked = '';
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked = url;
+      return new Response(null, { status: 204 });
+    });
+
+    // 2.Act
+    const { result } = renderHook(() => useCarReservationPreview(RESERVATIONS), { wrapper });
+
+    // 3.Assert
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const { origin, pathname, searchParams } = new URL(asked);
+    expect(`${origin}${pathname}`).toBe(`${API}/reservations`);
+    expect([...searchParams]).toEqual([
+      ['owner', '5'],
+      ['car', '33'],
+      ['status', 'pending'],
+      ['status', 'accepted'],
+      ['status', 'started'],
+    ]);
   });
 
   it('testTheSoonestReservationShowsEvenOnALaterPage', async () => {
     // 1.Arrange
-    useSessionStore.setState({
-      currentUser: { links: { 'owned-reservations': `${API}/reservations?owner=5` } } as unknown as UserDto,
-    });
     vi.stubGlobal('fetch', async (url: string) => {
       if (url === NEXT) {
         return new Response(JSON.stringify([reservation(3, '2099-01-05T10:00', '2099-01-07T10:00')]), {
@@ -52,7 +73,7 @@ describe('useCarReservationPreview', () => {
     });
 
     // 2.Act
-    const { result } = renderHook(() => useCarReservationPreview(`${API}/cars/33`), { wrapper });
+    const { result } = renderHook(() => useCarReservationPreview(RESERVATIONS), { wrapper });
 
     // 3.Assert
     await waitFor(() => expect(result.current.isSuccess).toBe(true));

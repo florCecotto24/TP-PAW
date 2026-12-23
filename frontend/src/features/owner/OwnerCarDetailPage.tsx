@@ -66,7 +66,7 @@ export default function OwnerCarDetailPage() {
   const [insuranceViewError, setInsuranceViewError] = useState(false);
   const [insuranceViewBusy, setInsuranceViewBusy] = useState(false);
 
-  const reservationsPreview = useCarReservationPreview(carSelfUri);
+  const reservationsPreview = useCarReservationPreview(car?.links.reservations);
   const carModel = useCarModel(car?.links.model);
 
   useEffect(() => {

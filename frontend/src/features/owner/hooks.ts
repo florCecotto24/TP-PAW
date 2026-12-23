@@ -83,23 +83,16 @@ export function useCarEarnings(earningsLink: string | null | undefined) {
   });
 }
 
-/** Active reservations of the car, for its detail page. */
-export function useCarReservationPreview(carUri: string | null | undefined) {
-  const ownedReservationsLink = useSessionStore(
-    (s) => s.currentUser?.links?.['owned-reservations'],
-  );
+/** Active reservations of the car, for its detail page: `links.reservations` of the car, by status. */
+export function useCarReservationPreview(reservationsLink: string | null | undefined) {
   return useQuery({
-    queryKey: ['owner', 'car-reservations-preview', ownedReservationsLink, carUri],
+    queryKey: ['owner', 'car-reservations-preview', reservationsLink],
     staleTime: OWNER_STALE_TIME_MS,
-    enabled: !!ownedReservationsLink && carUri != null,
+    enabled: !!reservationsLink,
     queryFn: async () => {
-      if (!ownedReservationsLink) throw new Error('reservations.list.missingLink');
       const res = await listReservations(
-        {
-          car: carUri as string,
-          status: ['pending', 'accepted', 'started'],
-        },
-        ownedReservationsLink,
+        { status: ['pending', 'accepted', 'started'] },
+        reservationsLink as string,
       );
       const rest = res.page.next
         ? await followAllPages<ReservationSummaryDto>(sessionClient, res.page.next, {

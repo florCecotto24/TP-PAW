@@ -64,6 +64,7 @@ export interface CarLinks {
   'bookable-segments'?: string;
   insurance?: string;
   earnings?: string;
+  reservations?: string;
   reviews?: string;
   similar?: string;
   [rel: string]: string | undefined;
@@ -107,7 +108,7 @@ export interface PictureDto {
   links: Links & { car?: string };
 }
 
-/** Review. links: self, reservation, car, author, and image if it has one. */
+/** Review. links: self, reservation, car, author, recipient, and image if it has one. */
 export interface ReviewDto {
   rating?: number | null;
   comment?: string | null;
@@ -117,6 +118,7 @@ export interface ReviewDto {
     reservation?: string;
     car?: string;
     author?: string;
+    recipient?: string;
     image?: string;
   };
 }

@@ -2812,6 +2812,10 @@ components:
         bookable-segments: { type: string, format: uri }
         insurance: { type: string, format: uri }
         earnings: { type: string, format: uri }
+        reservations:
+          type: string
+          format: uri
+          description: "Sus reservas: `GET /reservations?owner=<URN>&car=<URN>` (sólo el dueño o un admin)."
         reviews: { type: string, format: uri }
         similar: { type: string, format: uri }
         cover: { type: string, format: uri }
@@ -2941,7 +2945,29 @@ components:
         author: { type: string, format: uri }
         car: { type: string, format: uri }
         image: { type: string, format: uri }
+        recipient: { type: string, format: uri }
         reservation: { type: string, format: uri }
+      required: [self]
+
+    NeighborhoodLinks:
+      type: object
+      description: Links of a neighborhood.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        cars:
+          type: string
+          format: uri
+          description: "Los autos que se entregan ahí: `GET /cars?neighborhood=<URN>`."
+      required: [self]
+
+    PriceMarketInsightLinks:
+      type: object
+      description: Links of the day-price statistics of a model.
+      additionalProperties: false
+      properties:
+        self: { type: string, format: uri }
+        model: { type: string, format: uri }
       required: [self]
 
     PictureLinks:
@@ -3317,9 +3343,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/CarLinks"
           description: >
-            self, owner, pictures, availabilities, bookable-segments, insurance, reviews, similar; cover si el
-            auto tiene foto; model, brand y price-insight si tiene modelo (un auto cuyo modelo fue rechazado no
-            tiene).
+            self, owner, pictures, availabilities, bookable-segments, insurance, earnings, reservations,
+            reviews, similar; cover si el auto tiene foto; model, brand y price-insight si tiene modelo (un auto
+            cuyo modelo fue rechazado no tiene).
 
     CarDto:
       type: object
@@ -3622,7 +3648,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReviewLinks"
           description: >
-            self (`/reviews/{id}`), reservation, car, author, image (si hay).
+            self (`/reviews/{id}`), reservation, car, author, recipient, image (si hay).
             `author` es el hop intencional para el display name; no se
             duplican forename/surname en el body de la reseña.
 
@@ -3673,8 +3699,8 @@ components:
         sampleCount: { type: integer, format: int64 }
         links:
           allOf:
-            - $ref: "#/components/schemas/SelfLinks"
-          description: self (la URL pedida, con su `excludeCar` si lo tenía).
+            - $ref: "#/components/schemas/PriceMarketInsightLinks"
+          description: self (la URL pedida, con su `excludeCar` si lo tenía), model.
 
     ModelCreateDto:
       type: object
@@ -3690,8 +3716,8 @@ components:
         name: { type: string }
         links:
           allOf:
-            - $ref: "#/components/schemas/SelfLinks"
-          description: self.
+            - $ref: "#/components/schemas/NeighborhoodLinks"
+          description: self, cars.
 
     # ----- ERRORS -----
     ErrorDto:

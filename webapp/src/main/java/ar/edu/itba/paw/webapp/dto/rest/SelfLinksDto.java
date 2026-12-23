@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.webapp.dto.rest;
 
-/** Links of a resource whose only link is itself (neighborhood, price insight, client config). */
+/** Links of a resource whose only link is itself (the client config). */
 public final class SelfLinksDto extends ResourceLinksDto {
 
     /** The links of a resource with only {@code self}. */

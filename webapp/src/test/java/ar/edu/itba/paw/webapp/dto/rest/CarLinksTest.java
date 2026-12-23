@@ -101,7 +101,8 @@ class CarLinksTest {
 
         // 3.Assert — hyphenated names as in openapi.yaml, never the Java field names
         Assertions.assertEquals(Set.of("self", "owner", "model", "brand", "price-insight", "pictures",
-                "availabilities", "bookable-segments", "insurance", "earnings", "reviews", "similar", "cover"),
+                "availabilities", "bookable-segments", "insurance", "earnings", "reservations", "reviews", "similar",
+                "cover"),
                 relations);
     }
 
@@ -115,6 +116,33 @@ class CarLinksTest {
 
         // 3.Assert
         Assertions.assertEquals(BASE + "cars/42/earnings", links.getEarnings());
+    }
+
+    @Test
+    void testReservationsAlreadyNameTheOwnerAndTheCar() {
+        // 1.Arrange
+        final Car car = carWithModel(true);
+
+        // 2.Act
+        final CarLinksDto links = CarLinks.forCar(car, null, uriInfo);
+
+        // 3.Assert — the collection needs the owner; the client adds neither
+        Assertions.assertEquals(
+                BASE + "reservations?owner=http%3A%2F%2Flocalhost%2Fpaw-2026a-08%2Fapi%2Fusers%2F10"
+                        + "&car=http%3A%2F%2Flocalhost%2Fpaw-2026a-08%2Fapi%2Fcars%2F42",
+                links.getReservations());
+    }
+
+    @Test
+    void testReservationsAreOmittedWhenTheOwnerIsUnknown() {
+        // 1.Arrange
+        final CarCard card = CarCard.builder().carId(42L).brand("Fiat").model("Cronos").build();
+
+        // 2.Act
+        final CarLinksDto links = CarLinks.forCarCard(card, uriInfo);
+
+        // 3.Assert
+        Assertions.assertFalse(LinkRelations.of(links).contains("reservations"));
     }
 
     @Test
@@ -141,7 +169,7 @@ class CarLinksTest {
 
         // 3.Assert
         Assertions.assertEquals(Set.of("self", "owner", "pictures", "availabilities", "bookable-segments",
-                "insurance", "earnings", "reviews", "similar"), relations);
+                "insurance", "earnings", "reservations", "reviews", "similar"), relations);
     }
 
     @Test

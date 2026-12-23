@@ -14,6 +14,7 @@ public final class CarLinksDto extends ResourceLinksDto {
     private String bookableSegments;
     private String insurance;
     private String earnings;
+    private String reservations;
     private String reviews;
     private String similar;
     private String cover;
@@ -122,6 +123,17 @@ public final class CarLinksDto extends ResourceLinksDto {
     @JsonProperty("earnings")
     public String getEarnings() {
         return earnings;
+    }
+
+    /** Sets {@code reservations}; a {@code null} URI leaves the relation out. */
+    public CarLinksDto withReservations(final String uri) {
+        this.reservations = uri;
+        return this;
+    }
+
+    @JsonProperty("reservations")
+    public String getReservations() {
+        return reservations;
     }
 
     /** Sets {@code reviews}; a {@code null} URI leaves the relation out. */

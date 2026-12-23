@@ -81,7 +81,9 @@ public final class CarLinks {
         public CarLinksDto build() {
             CarLinksDto links = CarLinksDto.ofSelf(RestUriUtils.carUri(uriInfo, carId).toString());
             if (ownerId != null && ownerId > 0) {
-                links = links.withOwner(RestUriUtils.userUri(uriInfo, ownerId).toString());
+                links = links
+                        .withOwner(RestUriUtils.userUri(uriInfo, ownerId).toString())
+                        .withReservations(RestUriUtils.carReservationsUri(uriInfo, ownerId, carId).toString());
             }
             final boolean hasModel = brandId != null && modelId != null;
             links = links

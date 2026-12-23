@@ -52,7 +52,9 @@ import ar.edu.itba.paw.webapp.dto.rest.CarEarningsLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.CarLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.FavoriteLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.ModelLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.NeighborhoodLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.PictureLinksDto;
+import ar.edu.itba.paw.webapp.dto.rest.PriceMarketInsightLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.ReviewLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.SelfLinksDto;
 import ar.edu.itba.paw.webapp.dto.rest.MessageLinksDto;
@@ -716,6 +718,8 @@ class OpenApiContractTest {
                 Arguments.of(MessageLinksDto.class, "MessageLinks"),
                 Arguments.of(FavoriteLinksDto.class, "FavoriteLinks"),
                 Arguments.of(ReviewLinksDto.class, "ReviewLinks"),
+                Arguments.of(NeighborhoodLinksDto.class, "NeighborhoodLinks"),
+                Arguments.of(PriceMarketInsightLinksDto.class, "PriceMarketInsightLinks"),
                 Arguments.of(PictureLinksDto.class, "PictureLinks"));
     }
 

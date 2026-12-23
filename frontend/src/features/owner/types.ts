@@ -53,7 +53,7 @@ export interface CarSummaryDto {
   links: Links;
 }
 
-/** Full car. `links`: self, owner, model, brand, price-insight, cover, pictures, availabilities, bookable-segments, insurance, reviews, similar. */
+/** Full car. `links`: self, owner, model, brand, price-insight, cover, pictures, availabilities, bookable-segments, insurance, earnings, reservations, reviews, similar. */
 export interface CarDto {
   plate: string;
   year?: number | null;
@@ -78,6 +78,7 @@ export interface CarDto {
     'bookable-segments'?: string;
     insurance?: string;
     earnings?: string;
+    reservations?: string;
     reviews?: string;
     similar?: string;
     model?: string;
@@ -203,7 +204,7 @@ export interface CarEarningsDto {
   links: Links & { car: string };
 }
 
-/** Neighborhood. links: self. */
+/** Neighborhood. links: self, cars. */
 export interface NeighborhoodDto {
   name: string;
   links: Links;

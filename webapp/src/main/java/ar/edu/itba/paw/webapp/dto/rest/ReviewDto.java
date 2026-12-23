@@ -29,13 +29,13 @@ public final class ReviewDto {
         dto.createdAt = review.getCreatedAt() == null ? null : ISO_OFFSET.format(review.getCreatedAt());
         final long reservationId = review.getReservationId();
         final long carId = review.getReservation().getCarId();
-        final long authorId = dto.madeByRider
-                ? review.getReservation().getRiderId()
-                : review.getReservation().getCar().getOwnerId();
+        final long riderId = review.getReservation().getRiderId();
+        final long ownerId = review.getReservation().getCar().getOwnerId();
         dto.links = ReviewLinksDto.ofSelf(RestUriUtils.reviewUri(uriInfo, review.getId()).toString())
                 .withReservation(RestUriUtils.reservationUri(uriInfo, reservationId).toString())
                 .withCar(RestUriUtils.carUri(uriInfo, carId).toString())
-                .withAuthor(RestUriUtils.userUri(uriInfo, authorId).toString());
+                .withAuthor(RestUriUtils.userUri(uriInfo, dto.madeByRider ? riderId : ownerId).toString())
+                .withRecipient(RestUriUtils.userUri(uriInfo, dto.madeByRider ? ownerId : riderId).toString());
         if (review.getImage().isPresent()) {
             dto.links.withImage(RestUriUtils.reviewImageUri(uriInfo, review.getId()).toString());
         }
