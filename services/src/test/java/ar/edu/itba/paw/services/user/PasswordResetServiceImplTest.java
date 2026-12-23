@@ -308,6 +308,36 @@ class PasswordResetServiceImplTest {
     }
 
     @Test
+    void testCompletePasswordResetRejectsAnExpiredCode() {
+        // 1.Arrange
+        final User user = verifiedUser();
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().minus(Duration.ofSeconds(1)));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(PasswordResetCodeInvalidException.class,
+                () -> service.completePasswordReset(EMAIL, "123456", "newPass12", "newPass12"));
+    }
+
+    @Test
+    void testCompletePasswordResetRejectsACodeAlreadyUsed() {
+        // 1.Arrange
+        final User user = verifiedUser();
+        Mockito.when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        dao.seedCode(USER_ID, SALT, otpCodeDigest.digest(SALT, "123456"),
+                Instant.now().plus(Duration.ofMinutes(5)));
+        Mockito.when(passwordEncoder.encode("newPass12")).thenReturn("hashed");
+        service.completePasswordReset(EMAIL, "123456", "newPass12", "newPass12");
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(PasswordResetCodeInvalidException.class,
+                () -> service.completePasswordReset(EMAIL, "123456", "otherPass12", "otherPass12"));
+    }
+
+    @Test
     void testCompletePasswordResetConsumesResetCodeOnHappyPath() {
         // 1.Arrange
         final User user = verifiedUser();
