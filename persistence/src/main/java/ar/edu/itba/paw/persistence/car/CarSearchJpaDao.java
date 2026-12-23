@@ -296,11 +296,10 @@ public class CarSearchJpaDao implements CarSearchDao {
             final StringBuilder sql, final Map<String, Object> params, final CarSearchCriteria criteria) {
         if (criteria.getQuery() != null) {
             final String q = "%" + escapeLike(criteria.getQuery()) + "%";
-            sql.append("AND (LOWER(cb.name) LIKE LOWER(:search) ESCAPE '\\' "
-                    + "OR LOWER(cm.name) LIKE LOWER(:search) ESCAPE '\\' "
+            // The street number is not public, so the search does not tell it either.
+            sql.append("AND (LOWER(CONCAT(cb.name, ' ', cm.name)) LIKE LOWER(:search) ESCAPE '\\' "
                     + "OR LOWER(COALESCE(c.description, '')) LIKE LOWER(:search) ESCAPE '\\' "
-                    + "OR LOWER(CONCAT(COALESCE(la.start_point_street, ''), ' ', COALESCE(la.start_point_number, ''))) "
-                    + "LIKE LOWER(:search) ESCAPE '\\') ");
+                    + "OR LOWER(COALESCE(la.start_point_street, '')) LIKE LOWER(:search) ESCAPE '\\') ");
             params.put("search", q);
         }
         if (!criteria.getNeighborhoodIds().isEmpty()) {

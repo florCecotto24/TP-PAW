@@ -853,7 +853,8 @@ paths:
         - name: q
           in: query
           schema: { type: string }
-          description: Texto libre (marca/modelo/descripción).
+          description: >
+            Texto libre: marca y modelo, descripción o calle de retiro. La altura no se busca, porque no es pública.
         - name: owner
           in: query
           schema: { type: string, format: uri }

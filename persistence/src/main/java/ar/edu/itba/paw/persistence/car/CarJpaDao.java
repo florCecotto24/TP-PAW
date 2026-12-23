@@ -261,8 +261,8 @@ public class CarJpaDao implements CarDao {
         final String textQuery = criteria.getTextQuery();
         if (textQuery != null) {
             final String q = "%" + escapeLike(textQuery) + "%";
-            sql.append("AND (LOWER(COALESCE(cb.name, '')) LIKE LOWER(:ownerCarSearch) ESCAPE '\\' "
-                    + "OR LOWER(COALESCE(cm.name, '')) LIKE LOWER(:ownerCarSearch) ESCAPE '\\') ");
+            sql.append("AND LOWER(CONCAT(COALESCE(cb.name, ''), ' ', COALESCE(cm.name, ''))) "
+                    + "LIKE LOWER(:ownerCarSearch) ESCAPE '\\' ");
             params.put("ownerCarSearch", q);
         }
         if (!criteria.getCarTypes().isEmpty()) {

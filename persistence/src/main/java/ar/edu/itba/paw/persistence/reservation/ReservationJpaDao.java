@@ -777,8 +777,7 @@ public class ReservationJpaDao implements ReservationDao {
             sql.append("AND EXISTS (SELECT 1 FROM car_models cm "
                     + "JOIN car_brands cb ON cb.id = cm.brand_id "
                     + "WHERE cm.id = c.model_id "
-                    + "AND (LOWER(cb.name) LIKE LOWER(:resSearch) ESCAPE '\\' "
-                    + "OR LOWER(cm.name) LIKE LOWER(:resSearch) ESCAPE '\\')) ");
+                    + "AND LOWER(CONCAT(cb.name, ' ', cm.name)) LIKE LOWER(:resSearch) ESCAPE '\\') ");
             params.put("resSearch", q);
         }
         if (!criteria.getCarTypes().isEmpty()) {
