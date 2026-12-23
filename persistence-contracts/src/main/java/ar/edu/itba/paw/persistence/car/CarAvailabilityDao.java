@@ -32,8 +32,8 @@ public interface CarAvailabilityDao {
      * All availability rows for {@code carId} whose window overlaps {@code [from, to]}. The caller is
      * expected to resolve the "winner" per day in memory by ordering by {@code createdAt} desc.
      *
-     * <p>The rows have the values the database has now, even those the request had loaded: a booking reads them
-     * again once it has locked the car, and the owner may have changed them while it waited.</p>
+     * The rows have the values the database has now, even those the request had loaded: a booking reads them
+     * again once it has locked the car, and the owner may have changed them while it waited.
      */
     List<CarAvailability> findOverlappingRangeByCar(long carId, LocalDate from, LocalDate to);
 

@@ -181,10 +181,10 @@ public interface CarAvailabilityService {
      * rider pickup lead (skipped when the start is unchanged) and the publish horizon. Days a newer row decides
      * keep it.
      *
-     * <p>The row changes in place, so it keeps its URN and its precedence, unless a reservation was priced with
+     * The row changes in place, so it keeps its URN and its precedence, unless a reservation was priced with
      * it (its pickup snapshot): then OFFERED rows with the new terms go on top of it, and the first of them is
      * returned. In both cases, the days the period drops are no longer offered: a WITHDRAWN row covers those an
-     * offered row would decide again.</p>
+     * offered row would decide again.
      *
      * @throws ar.edu.itba.paw.exception.car.CarNotFoundException when the car does not exist
      * @throws ar.edu.itba.paw.exception.car.CarStatusTransitionConflictException when the car is deactivated
