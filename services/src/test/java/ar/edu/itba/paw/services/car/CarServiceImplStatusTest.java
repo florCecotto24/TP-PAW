@@ -284,14 +284,25 @@ public class CarServiceImplStatusTest extends CarServiceImplTestSupport {
         Assertions.assertEquals(Car.Status.PAUSED, next);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = Car.Status.class, names = {"ADMIN_PAUSED", "DEACTIVATED"})
-    public void testPatchCarRejectsTheOwnersPauseOfACarTheyDoNotControl(final Car.Status current) {
+    @Test
+    public void testPatchCarRejectsTheOwnersPauseOfACarAnAdminPaused() {
         // 1.Arrange
         final Car car = activeCarOwnedBy(2L);
-        car.setStatus(current);
+        car.setStatus(Car.Status.ADMIN_PAUSED);
         Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
         Mockito.when(userService.findRolesForUser(2L)).thenReturn(List.of(UserRole.USER));
+        final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
+
+        // 2.Act and 3.Assert
+        Assertions.assertThrows(CarStatusTransitionConflictException.class, () -> carService.patchCar(1L, patch, 2L));
+    }
+
+    @Test
+    public void testPatchCarRejectsThePauseOfADeactivatedCar() {
+        // 1.Arrange
+        final Car car = activeCarOwnedBy(2L);
+        car.setStatus(Car.Status.DEACTIVATED);
+        Mockito.when(carDao.getCarById(1L)).thenReturn(Optional.of(car));
         final CarPatchCommand patch = CarPatchCommand.builder().status(Car.Status.PAUSED).build();
 
         // 2.Act and 3.Assert

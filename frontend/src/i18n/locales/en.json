@@ -144,7 +144,7 @@
       "car.notFound": "Car not found.",
       "car.picture.notFound": "Photo or video not found.",
       "car.picture.lastOfActiveCar": "An active car needs at least one photo: add one, or pause the car before removing the last one.",
-      "car.invalidStatusTransition": "The car cannot move to that status.",
+      "car.invalidStatusTransition": "This car cannot be changed in its current state.",
       "car.deactivate.activeReservations": "This car has pending or ongoing reservations. Cancel them before deactivating it.",
       "car.statusTransition.forbidden": "You are not allowed to change this car's status.",
       "car.publish.cbuRequired": "You need to add your CBU to publish.",

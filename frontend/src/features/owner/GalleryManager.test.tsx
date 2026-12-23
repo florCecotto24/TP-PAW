@@ -14,6 +14,11 @@ vi.mock('./api', async (importOriginal) => ({
   fetchPictures: vi.fn(),
 }));
 
+vi.mock('../../components/ryden', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/ryden')>()),
+  AuthenticatedVideo: () => <div data-testid="video" />,
+}));
+
 const REASON = 'Un auto activo necesita al menos una foto: para quitar esta, subí otra o pausá el auto.';
 
 function picture(id: number, kind: string): PictureDto {
@@ -30,10 +35,14 @@ function ok(kinds: string[]) {
   };
 }
 
-async function renderGallery(status: string, kinds: string[], onChanged = () => {}) {
+function mountGallery(status: string, kinds: string[], onChanged = () => {}) {
   const car = { status, links: { self: '/cars/7', pictures: '/cars/7/pictures' } } as unknown as CarDto;
   vi.mocked(api.fetchPictures).mockResolvedValue(ok(kinds));
   render(<GalleryManager car={car} onChanged={onChanged} />);
+}
+
+async function renderGallery(status: string, kinds: string[], onChanged?: () => void) {
+  mountGallery(status, kinds, onChanged);
   return screen.findAllByRole('button', { name: 'Quitar' });
 }
 
@@ -73,6 +82,16 @@ describe('GalleryManager', () => {
     // 3.Assert
     expect(removePhoto).toBeEnabled();
     expect(screen.queryByText(REASON)).not.toBeInTheDocument();
+  });
+
+  it('testTheGalleryOfADeactivatedCarIsOnlyShown', async () => {
+    // 1.Arrange / 2.Act
+    mountGallery('deactivated', ['video']);
+
+    // 3.Assert
+    expect(await screen.findByTestId('video')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Agregar fotos / videos')).not.toBeInTheDocument();
   });
 
   it('testRemovingAPhotoTellsThePageAfterItIsGone', async () => {

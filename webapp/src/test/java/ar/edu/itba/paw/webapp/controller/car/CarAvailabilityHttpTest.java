@@ -227,6 +227,28 @@ class CarAvailabilityHttpTest extends CarAvailabilityHttpTestSupport {
     }
 
     @Test
+    void testAPeriodOfADeactivatedCarIsNotEdited() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, month.lengthOfMonth(), 0, neighborhoodId());
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated'");
+
+        // 2.Act
+        final MockHttpServletResponse response = api.patch(
+                availabilityPath(periodId),
+                VndMediaType.AVAILABILITY_V1_JSON,
+                "{\"dayPrice\": 150}",
+                VndMediaType.AVAILABILITY_PRIVATE_V1_JSON,
+                ApiHttpClient.basic(OWNER, PASSWORD));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("car.invalidStatusTransition",
+                JSON.readTree(response.getContentAsString()).get("code").asText());
+        assertEquals(0, new BigDecimal("100").compareTo(jdbcTemplate.queryForObject(
+                "SELECT day_price FROM car_availability WHERE id = ?", BigDecimal.class, periodId)));
+    }
+
+    @Test
     void testEditingTheDatesKeepsThePeriodUrn() throws Exception {
         // 1.Arrange - an older period is under the days the edit drops
         insertPeriod(15, 25, 0);

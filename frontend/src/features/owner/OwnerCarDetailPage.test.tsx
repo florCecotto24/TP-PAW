@@ -174,6 +174,38 @@ describe('OwnerCarDetailPage', () => {
   });
 
   it.each([
+    ['active', '', true],
+    ['deactivated', '', false],
+    ['deactivated', '&edit=attributes', false],
+  ])('testOnlyACarInUseCanBeChanged_%s%s', async (status, query, offered) => {
+    // 1.Arrange
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ ...CAR, status, hasInsurance: true }), { status: 200 }));
+
+    // 2.Act
+    renderDetail(query);
+
+    // 3.Assert
+    expect(await screen.findByRole('button', { name: 'Ver documento' })).toBeInTheDocument();
+    for (const name of ['Editar', 'Reemplazar seguro', 'Eliminar seguro', 'Guardar período']) {
+      expect(screen.queryAllByRole('button', { name })).toHaveLength(offered ? 1 : 0);
+    }
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+  });
+
+  it('testADeactivatedCarWithoutInsuranceDoesNotAskForIt', async () => {
+    // 1.Arrange
+    stubCarWithStatus('deactivated');
+
+    // 2.Act
+    renderDetail();
+
+    // 3.Assert
+    expect(await screen.findByText(i18n.t('owner.detail.insurance.missing'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(i18n.t('owner.detail.insurance.upload'))).not.toBeInTheDocument();
+  });
+
+  it.each([
     ['without photos', {}, true],
     ['with a photo', { cover: '/cars/33/pictures/1' }, false],
   ])('testACarThatLacksSomethingSaysIfItIsThePhoto_%s', async (_case, cover, shown) => {
@@ -272,7 +304,7 @@ describe('OwnerCarDetailPage', () => {
     renderDetail();
 
     // 3.Assert
-    await screen.findByRole('button', { name: 'Editar' });
+    await screen.findByText(i18n.t(`owner.enums.status.${car.status}`));
     expect(screen.queryAllByRole('button', { name: 'Elegir modelo' })).toHaveLength(offered ? 1 : 0);
   });
 

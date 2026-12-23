@@ -1173,8 +1173,8 @@ paths:
           description: >
             Transición no permitida desde el estado actual, intento de desactivar vía PATCH (usar
             DELETE), despausar un auto sin ninguna foto (`car.picture.lastOfActiveCar`) o sin
-            modelo (`car.activate.modelRequired`), o darle modelo a un auto que ya tiene (`car.model.alreadySet`)
-            o que está `deactivated` (`car.invalidStatusTransition`).
+            modelo (`car.activate.modelRequired`), darle modelo a un auto que ya tiene (`car.model.alreadySet`),
+            o cambiar cualquier cosa de un auto que está `deactivated` (`car.invalidStatusTransition`).
     delete:
       tags: [cars]
       summary: Dar de baja el auto (owner)
@@ -1283,8 +1283,9 @@ paths:
         "409":
           description: >-
             El auto no tiene modelo (`car.activate.modelRequired`), su modelo todavía está pendiente de validación
-            (`car.create.modelPending`; los períodos se agregan cuando el modelo se valida), hay reservas activas en esos días, o el retiro no tiene ningún día ofrecido
-            (`carAvailability.nothingToWithdraw`).
+            (`car.create.modelPending`; los períodos se agregan cuando el modelo se valida), hay reservas activas en esos días, el retiro no tiene ningún día ofrecido
+            (`carAvailability.nothingToWithdraw`), o el estado del auto no admite períodos, como `deactivated`
+            (`car.invalidStatusTransition`).
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1368,7 +1369,9 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: Hay reservas activas en los días que se quitan.
+          description: >-
+            Hay reservas activas en los días que se quitan, o el auto está `deactivated`
+            (`car.invalidStatusTransition`).
     delete:
       tags: [cars]
       summary: Retirar un período (owner)
@@ -1384,7 +1387,9 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`).
+          description: >-
+            Hay reservas activas en los días que decide (`carAvailability.withdrawConflict`), o el auto está
+            `deactivated` (`car.invalidStatusTransition`).
 
   # --- Galería del auto (sub-recurso débil) ---
   /cars/{id}/bookable-segments:
@@ -1498,6 +1503,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
 
   /cars/{id}/pictures/{pictureId}:
@@ -1548,7 +1558,9 @@ paths:
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
-          description: Es la única foto de un auto activo (`car.picture.lastOfActiveCar`); un video no la reemplaza.
+          description: >-
+            Es la única foto de un auto activo (`car.picture.lastOfActiveCar`); un video no la reemplaza. O el
+            auto está `deactivated` (`car.invalidStatusTransition`): su galería ya no se cambia.
           content:
             application/vnd.paw.error.v1+json:
               schema: { $ref: "#/components/schemas/ErrorDto" }
@@ -1597,6 +1609,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
@@ -1609,6 +1626,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CarForbidden" }
         "404": { $ref: "#/components/responses/CarNotFound" }
+        "409":
+          description: El auto está `deactivated` (`car.invalidStatusTransition`): ya no se cambia.
+          content:
+            application/vnd.paw.error.v1+json:
+              schema: { $ref: "#/components/schemas/ErrorDto" }
 
   /cars/{id}/earnings:
     parameters:

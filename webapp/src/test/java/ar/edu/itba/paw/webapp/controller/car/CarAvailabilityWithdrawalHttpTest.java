@@ -88,6 +88,23 @@ class CarAvailabilityWithdrawalHttpTest extends CarAvailabilityHttpTestSupport {
     }
 
     @Test
+    void testThePeriodsOfADeactivatedCarAreNotWithdrawn() throws Exception {
+        // 1.Arrange
+        final long periodId = insertPeriod(1, 20, 0);
+        jdbcTemplate.update("UPDATE cars SET status = 'deactivated'");
+
+        // 2.Act
+        final MockHttpServletResponse aPeriod = delete(availabilityPath(periodId));
+        final MockHttpServletResponse someDays =
+                postWithdrawal(month.atDay(5).toString(), month.atDay(8).toString());
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_CONFLICT, aPeriod.getStatus());
+        assertEquals(HttpServletResponse.SC_CONFLICT, someDays.getStatus());
+        assertEquals(1, JdbcTestUtils.countRowsInTable(jdbcTemplate, "car_availability"));
+    }
+
+    @Test
     void testAWithdrawalIsOnlyReadableWithThePrivateType() throws Exception {
         // 1.Arrange
         insertPeriod(1, 20, 0);

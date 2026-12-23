@@ -245,7 +245,10 @@ public class CarServiceImpl implements CarService {
     @Transactional
     public void lockForGalleryWrite(final long ownerId, final long carId) {
         userService.getUserByIdForUpdate(ownerId);
-        carDao.getCarByIdForUpdate(carId).ifPresent(car -> car.setUpdatedAt(OffsetDateTime.now(clock)));
+        carDao.getCarByIdForUpdate(carId).ifPresent(car -> {
+            requireNotDeactivated(car);
+            car.setUpdatedAt(OffsetDateTime.now(clock));
+        });
     }
 
     @Override
@@ -357,6 +360,7 @@ public class CarServiceImpl implements CarService {
         } else {
             lockForStatusWrite(carId);
         }
+        carDao.getCarById(carId).ifPresent(CarServiceImpl::requireNotDeactivated);
         if (patch.getModelId() != null) {
             chooseModel(carId, patch.getModelId(), actingUserId);
         }
@@ -374,13 +378,17 @@ public class CarServiceImpl implements CarService {
                 patched, carPictureService.findCoverPictureIdsByCarIds(List.of(carId)).get(carId));
     }
 
+    /** Deactivating a car is final, so nobody changes it any more. The car has to be read under its lock. */
+    private static void requireNotDeactivated(final Car car) {
+        if (car.getStatus() == Car.Status.DEACTIVATED) {
+            throw new CarStatusTransitionConflictException(car.getId());
+        }
+    }
+
     /** Any model of the catalog, as when publishing: an admin who chooses a pending one approves it. */
     private void chooseModel(final long carId, final long modelId, final long actingUserId) {
         final Car car = carDao.getCarById(carId).orElseThrow(() -> new CarNotFoundException(carId));
         carListingPolicyService.requireOwnerNotBlocked(car.getOwnerId());
-        if (car.getStatus() == Car.Status.DEACTIVATED) {
-            throw new CarStatusTransitionConflictException(carId);
-        }
         if (car.getCarModel().isPresent()) {
             throw new CarValidationException(MessageKeys.CAR_MODEL_ALREADY_SET);
         }
@@ -580,8 +588,9 @@ public class CarServiceImpl implements CarService {
         if (carOpt.isEmpty() || carOpt.get().getOwnerId() != ownerId) {
             throw new CarNotFoundException(carId);
         }
-        carListingPolicyService.assertInsurancePayloadValid(contentType, data);
         final Car car = carOpt.get();
+        requireNotDeactivated(car);
+        carListingPolicyService.assertInsurancePayloadValid(contentType, data);
         final Long previousInsuranceId = car.getInsuranceFileId().orElse(null);
         final StoredFile stored = storedFileService.create(
                 ownerId,
@@ -610,13 +619,14 @@ public class CarServiceImpl implements CarService {
             throw new CarNotFoundException(carId);
         }
         final Car car = carOpt.get();
+        requireNotDeactivated(car);
         final Long previousInsuranceId = car.getInsuranceFileId().orElse(null);
         carDao.clearInsuranceDocument(carId);
         if (previousInsuranceId != null && previousInsuranceId > 0) {
             storedFileService.deleteById(previousInsuranceId);
         }
         final Car locked = carDao.getCarById(carId).orElse(car);
-        // Only ACTIVE → LACK_DOC. PAUSED / ADMIN_PAUSED / DEACTIVATED keep their status;
+        // Only ACTIVE → LACK_DOC. PAUSED / ADMIN_PAUSED keep their status;
         // toggle / admin release still re-check docs before returning to the market.
         if (locked.getStatus() == Car.Status.ACTIVE) {
             carDao.setCarStatus(carId, Car.Status.LACK_DOC);
