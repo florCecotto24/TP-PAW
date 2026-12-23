@@ -2918,8 +2918,14 @@ components:
         pictures: { type: string, format: uri }
         availabilities: { type: string, format: uri }
         bookable-segments: { type: string, format: uri }
-        insurance: { type: string, format: uri }
-        earnings: { type: string, format: uri }
+        insurance:
+          type: string
+          format: uri
+          description: "El archivo del seguro. Va siempre; sólo el dueño o un admin pueden seguirlo (401/403), y es 404 si no se cargó ninguno."
+        earnings:
+          type: string
+          format: uri
+          description: "Las ganancias del auto. Va siempre; sólo el dueño o un admin pueden seguirlo (401/403)."
         reservations:
           type: string
           format: uri
