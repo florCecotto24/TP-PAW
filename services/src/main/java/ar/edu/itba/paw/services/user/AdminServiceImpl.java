@@ -269,6 +269,9 @@ public class AdminServiceImpl implements AdminService {
         model.setValidated(true);
         carModelService.markAsValidated(modelId);
         for (final Car car : affectedCars) {
+            if (car.getStatus() == Car.Status.DEACTIVATED) {
+                continue;
+            }
             final User owner = car.getOwner();
             final String vehicleLabel = brandName + " " + modelName;
             emailService.sendCarValidatedByAdmin(
