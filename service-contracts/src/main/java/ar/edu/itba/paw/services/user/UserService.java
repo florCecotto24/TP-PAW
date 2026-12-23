@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
@@ -147,9 +148,19 @@ public interface UserService {
 
     /**
      * The user's document of that type, detached from the JPA entity for the download endpoints; empty when the
-     * user does not exist or the slot has no file.
+     * slot has no file.
+     *
+     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when {@code userId} does not exist
      */
     Optional<BinaryContent> findProfileDocumentContent(long userId, UserDocumentType documentType);
+
+    /**
+     * The user's profile picture, detached from the JPA entity for the download endpoints; empty when the
+     * user has no picture. {@code size} selects a reduced copy ({@code null} returns the original).
+     *
+     * @throws ar.edu.itba.paw.exception.user.UserNotFoundException when {@code userId} does not exist
+     */
+    Optional<BinaryContent> findProfilePictureContent(long userId, ImageSize size);
 
     /**
      * Registration: creates the user and runs the post-registration account-confirmation step (policy and side effects are internal to the service).

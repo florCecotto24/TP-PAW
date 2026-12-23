@@ -12,8 +12,6 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
 import ar.edu.itba.paw.models.dto.file.BinaryContent;
 import ar.edu.itba.paw.services.user.UserService;
@@ -40,9 +38,6 @@ public final class UserDocumentHttpSupport {
     }
 
     public Response download(final long userId, final UserDocumentType type) {
-        if (userService.getUserById(userId).isEmpty()) {
-            throw new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND);
-        }
         return userService.findProfileDocumentContent(userId, type)
                 .map(this::sensitiveBinary)
                 .orElseThrow(NotFoundException::new);

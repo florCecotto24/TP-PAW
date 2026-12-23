@@ -37,6 +37,7 @@ import ar.edu.itba.paw.exception.user.UserDeletedException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.rules.SupportedLocales;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserBlockReason;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
@@ -446,6 +447,12 @@ public class UserServiceImpl implements UserService {
     public Optional<BinaryContent> findProfileDocumentContent(
             final long userId, final UserDocumentType documentType) {
         return userProfileMediaService.findProfileDocumentContent(userId, documentType);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<BinaryContent> findProfilePictureContent(final long userId, final ImageSize size) {
+        return userProfileMediaService.findProfilePictureContent(userId, size);
     }
 
     @Override

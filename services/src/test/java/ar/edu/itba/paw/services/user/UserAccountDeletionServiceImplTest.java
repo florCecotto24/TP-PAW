@@ -12,11 +12,13 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.exception.admin.AdminCannotBlockGrantorException;
 import ar.edu.itba.paw.exception.user.OtpAttemptsExceededException;
 import ar.edu.itba.paw.exception.user.LastAdminDeletionException;
 import ar.edu.itba.paw.exception.user.UserDeletionConflictException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.user.User;
+import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.models.util.format.DeletedAccountEmails;
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.car.FavCarService;
@@ -74,7 +76,7 @@ class UserAccountDeletionServiceImplTest {
         Mockito.when(userService.getUserByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(UserNotFoundException.class, () -> service.deleteAccount(USER_ID));
+        Assertions.assertThrows(UserNotFoundException.class, () -> service.deleteAccount(USER_ID, USER_ID));
     }
 
     @Test
@@ -84,7 +86,7 @@ class UserAccountDeletionServiceImplTest {
         Mockito.when(reservationService.hasActiveReservationsOrPendingRefunds(USER_ID)).thenReturn(true);
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(UserDeletionConflictException.class, () -> service.deleteAccount(USER_ID));
+        Assertions.assertThrows(UserDeletionConflictException.class, () -> service.deleteAccount(USER_ID, USER_ID));
     }
 
     @Test
@@ -94,7 +96,7 @@ class UserAccountDeletionServiceImplTest {
         Mockito.when(userService.isLastAdmin(USER_ID)).thenReturn(true);
 
         // 2.Act / 3.Assert
-        Assertions.assertThrows(LastAdminDeletionException.class, () -> service.deleteAccount(USER_ID));
+        Assertions.assertThrows(LastAdminDeletionException.class, () -> service.deleteAccount(USER_ID, USER_ID));
     }
 
     @Test
@@ -109,7 +111,7 @@ class UserAccountDeletionServiceImplTest {
         }
 
         // 2.Act
-        service.deleteAccount(USER_ID);
+        service.deleteAccount(USER_ID, USER_ID);
 
         // 3.Assert — the window is still there: the deletion returned before doing anything.
         Assertions.assertThrows(
@@ -129,13 +131,55 @@ class UserAccountDeletionServiceImplTest {
         }
 
         // 2.Act
-        service.deleteAccount(USER_ID);
+        service.deleteAccount(USER_ID, USER_ID);
 
         // 3.Assert — the windows were keyed by a personal datum: none is left.
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(EMAIL));
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerAttempt(OtpAttemptLimiter.issuanceKey(EMAIL)));
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerResetRequest(EMAIL));
         Assertions.assertDoesNotThrow(() -> otpAttemptLimiter.registerLoginAttempt(EMAIL));
+    }
+
+    @Test
+    void testAdminCannotDeleteOwnGrantor() {
+        // 1.Arrange
+        final long grantorId = 10L;
+        final long actingAdminId = 20L;
+        final User grantor = User.builder().id(grantorId).email("grantor@test.com")
+                .forename("Grant").surname("Or").userRole(UserRole.ADMIN).build();
+        final User actingAdmin = User.builder().id(actingAdminId).email("acting@test.com")
+                .forename("Act").surname("Ing").userRole(UserRole.ADMIN).roleAssignedBy(grantor).build();
+        Mockito.when(userService.getUserByIdForUpdate(grantorId)).thenReturn(Optional.of(grantor));
+        Mockito.when(userService.getUserById(actingAdminId)).thenReturn(Optional.of(actingAdmin));
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(AdminCannotBlockGrantorException.class,
+                () -> service.deleteAccount(grantorId, actingAdminId));
+    }
+
+    @Test
+    void testAdminCanDeleteAnAdminTheyPromoted() {
+        // 1.Arrange
+        final long actingAdminId = 20L;
+        final long promotedId = 30L;
+        final User actingAdmin = User.builder().id(actingAdminId).email("acting@test.com")
+                .forename("Act").surname("Ing").userRole(UserRole.ADMIN).build();
+        final User promoted = User.builder().id(promotedId).email("promoted@test.com")
+                .forename("Pro").surname("Moted").userRole(UserRole.ADMIN).roleAssignedBy(actingAdmin).build();
+        Mockito.when(userService.getUserByIdForUpdate(promotedId)).thenReturn(Optional.of(promoted));
+        Mockito.when(userService.getUserById(actingAdminId)).thenReturn(Optional.of(actingAdmin));
+
+        // 2.Act / 3.Assert
+        Assertions.assertDoesNotThrow(() -> service.deleteAccount(promotedId, actingAdminId));
+    }
+
+    @Test
+    void testAdminDeletingUnknownUserThrowsNotFound() {
+        // 1.Arrange
+        Mockito.when(userService.getUserByIdForUpdate(99L)).thenReturn(Optional.empty());
+
+        // 2.Act / 3.Assert
+        Assertions.assertThrows(UserNotFoundException.class, () -> service.deleteAccount(99L, USER_ID));
     }
 
     private static User liveUser() {

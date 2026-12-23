@@ -51,15 +51,6 @@ public interface AdminService {
     void unblockUser(long targetUserId, long actingAdminId);
 
     /**
-     * Deletes another user's account through {@link UserAccountDeletionService#deleteAccount}, after the same
-     * grantor/self guards as {@link #blockUser}. Deleting an account that is already deleted does nothing.
-     *
-     * @throws ar.edu.itba.paw.exception.user.UserDeletionConflictException when the account has a running
-     *         reservation or a pending refund
-     */
-    void deleteUser(long targetUserId, long actingAdminId);
-
-    /**
      * Takes the car off the market, cancels its pending and accepted reservations and mails its owner. Does
      * nothing when an admin had already paused it.
      */

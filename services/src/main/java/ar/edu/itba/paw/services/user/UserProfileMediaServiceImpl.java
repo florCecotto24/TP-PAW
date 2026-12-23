@@ -12,6 +12,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.exception.user.InvalidProfileDocumentException;
 import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.file.Image;
+import ar.edu.itba.paw.models.domain.file.ImageSize;
 import ar.edu.itba.paw.models.domain.file.StoredFile;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.domain.user.UserDocumentType;
@@ -153,23 +154,29 @@ public class UserProfileMediaServiceImpl implements UserProfileMediaService {
         }
     }
 
-    private Optional<StoredFile> findProfileDocument(final long userId, final UserDocumentType documentType) {
-        if (documentType == null) {
-            return Optional.empty();
-        }
-        return userService.getUserById(userId)
-                .flatMap(u -> switch (documentType) {
-                    case LICENSE -> u.getLicenseFileId();
-                    case IDENTITY -> u.getIdentityFileId();
-                })
-                .flatMap(storedFileService::findById);
-    }
-
     @Override
     @Transactional(readOnly = true)
     public Optional<BinaryContent> findProfileDocumentContent(
             final long userId, final UserDocumentType documentType) {
-        return findProfileDocument(userId, documentType)
+        final User user = userService.getUserById(userId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        if (documentType == null) {
+            return Optional.empty();
+        }
+        return (switch (documentType) {
+            case LICENSE -> user.getLicenseFileId();
+            case IDENTITY -> user.getIdentityFileId();
+        })
+                .flatMap(storedFileService::findById)
                 .map(sf -> new BinaryContent(sf.getData(), sf.getContentType(), sf.getFileName()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<BinaryContent> findProfilePictureContent(final long userId, final ImageSize size) {
+        final User user = userService.getUserById(userId)
+                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
+        return user.getProfilePictureId()
+                .flatMap(imageId -> imageService.getImageContent(imageId, size));
     }
 }

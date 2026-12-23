@@ -170,12 +170,7 @@ public final class UserCollectionSupport {
     }
 
     public Response delete(final long userId, final RydenUserDetails viewer) {
-        final long actingUserId = viewer.getUserId();
-        if (actingUserId == userId) {
-            userAccountDeletionService.deleteAccount(userId);
-        } else {
-            adminService.deleteUser(userId, actingUserId);
-        }
+        userAccountDeletionService.deleteAccount(userId, viewer.getUserId());
         return Response.noContent().build();
     }
 

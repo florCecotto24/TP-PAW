@@ -60,7 +60,7 @@ import ar.edu.itba.paw.services.reservation.ReservationWorkflowService;
  * This service is a pure orchestrator: it never talks to any DAO directly (project rule: a service may
  * only call its own DAO). All persistence access is delegated to the corresponding peer services
  * ({@link UserService}, {@link CarService}, {@link CarBrandService}, {@link CarModelService},
- * {@link ReservationService}, {@link ReservationMessageService}, {@link UserAccountDeletionService}).
+ * {@link ReservationService}, {@link ReservationMessageService}).
  */
 // Not final: webapp's @EnableMethodSecurity(proxyTargetClass = true) proxies via CGLIB subclassing.
 @Service
@@ -84,7 +84,6 @@ public class AdminServiceImpl implements AdminService {
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetService passwordResetService;
-    private final UserAccountDeletionService userAccountDeletionService;
 
     @Autowired
     public AdminServiceImpl(
@@ -98,8 +97,7 @@ public class AdminServiceImpl implements AdminService {
             final ReservationMessageService reservationMessageService,
             final EmailService emailService,
             final PasswordEncoder passwordEncoder,
-            final PasswordResetService passwordResetService,
-            final UserAccountDeletionService userAccountDeletionService) {
+            final PasswordResetService passwordResetService) {
         this.userService = userService;
         this.userLocaleService = userLocaleService;
         this.carService = carService;
@@ -111,7 +109,6 @@ public class AdminServiceImpl implements AdminService {
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
         this.passwordResetService = passwordResetService;
-        this.userAccountDeletionService = userAccountDeletionService;
     }
 
     @Override
@@ -183,16 +180,6 @@ public class AdminServiceImpl implements AdminService {
             throw new AdminCannotUnblockRefundDebtorException();
         }
         userService.unblockUser(targetUserId);
-    }
-
-    @Override
-    @Transactional
-    public void deleteUser(final long targetUserId, final long actingAdminId) {
-        if (targetUserId == actingAdminId) {
-            throw new AdminCannotBlockSelfException();
-        }
-        assertTargetIsNotOwnGrantor(targetUserId, actingAdminId);
-        userAccountDeletionService.deleteAccount(targetUserId);
     }
 
     @Override

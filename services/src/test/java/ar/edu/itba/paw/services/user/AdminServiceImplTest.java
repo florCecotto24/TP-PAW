@@ -91,9 +91,6 @@ public class AdminServiceImplTest {
     @Mock
     private PasswordResetService passwordResetService;
 
-    @Mock
-    private UserAccountDeletionService userAccountDeletionService;
-
     private AdminServiceImpl adminService;
 
     @BeforeEach
@@ -109,8 +106,7 @@ public class AdminServiceImplTest {
                 reservationMessageService,
                 emailService,
                 passwordEncoder,
-                passwordResetService,
-                userAccountDeletionService);
+                passwordResetService);
     }
 
     @Test
@@ -205,25 +201,6 @@ public class AdminServiceImplTest {
 
         // 2. Act and 3. Assert
         Assertions.assertDoesNotThrow(() -> adminService.blockUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
-    }
-
-    @Test
-    public void testDeleteUserRejectsDeletingOwnGrantor() {
-        // 1. Arrange
-        givenTheActingAdminAndTheirGrantor();
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(AdminCannotBlockGrantorException.class,
-                () -> adminService.deleteUser(GRANTOR_ID, ACTING_ADMIN_ID));
-    }
-
-    @Test
-    public void testDeleteUserAllowsDeletingAnAdminTheCallerPromoted() {
-        // 1. Arrange
-        givenTheActingAdminAndTheOneTheyPromoted();
-
-        // 2. Act and 3. Assert
-        Assertions.assertDoesNotThrow(() -> adminService.deleteUser(PROMOTED_ADMIN_ID, ACTING_ADMIN_ID));
     }
 
     @Test
@@ -383,23 +360,6 @@ public class AdminServiceImplTest {
         // 1. Arrange / 2. Act and 3. Assert
         Assertions.assertThrows(AdminCannotBlockSelfException.class,
                 () -> adminService.blockUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
-    }
-
-    @Test
-    public void testDeleteUserRejectsDeletingYourself() {
-        // 1. Arrange / 2. Act and 3. Assert
-        Assertions.assertThrows(AdminCannotBlockSelfException.class,
-                () -> adminService.deleteUser(ACTING_ADMIN_ID, ACTING_ADMIN_ID));
-    }
-
-    @Test
-    public void testDeleteUserRejectsAnUnknownTarget() {
-        // 1. Arrange
-        Mockito.when(userService.getUserById(DELETED_USER_ID)).thenReturn(Optional.empty());
-
-        // 2. Act and 3. Assert
-        Assertions.assertThrows(UserNotFoundException.class,
-                () -> adminService.deleteUser(DELETED_USER_ID, ACTING_ADMIN_ID));
     }
 
     @Test

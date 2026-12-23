@@ -13,11 +13,7 @@ import javax.ws.rs.core.UriInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import ar.edu.itba.paw.exception.MessageKeys;
-import ar.edu.itba.paw.exception.user.UserNotFoundException;
 import ar.edu.itba.paw.models.domain.file.ImageSize;
-import ar.edu.itba.paw.models.domain.user.User;
-import ar.edu.itba.paw.services.file.ImageService;
 import ar.edu.itba.paw.services.user.UserService;
 import ar.edu.itba.paw.webapp.util.RestUriUtils;
 import ar.edu.itba.paw.webapp.form.user.ProfilePictureRestForm;
@@ -29,7 +25,6 @@ import ar.edu.itba.paw.webapp.form.user.ProfilePictureRestForm;
 public final class UserProfilePictureHttpSupport {
 
     private final UserService userService;
-    private final ImageService imageService;
     private final BinaryPayloadSupport binaryPayloadSupport;
     private final UploadLimits uploadLimits;
     private final FormValidationSupport formValidationSupport;
@@ -37,12 +32,10 @@ public final class UserProfilePictureHttpSupport {
     @Autowired
     public UserProfilePictureHttpSupport(
             final UserService userService,
-            final ImageService imageService,
             final BinaryPayloadSupport binaryPayloadSupport,
             final UploadLimits uploadLimits,
             final FormValidationSupport formValidationSupport) {
         this.userService = userService;
-        this.imageService = imageService;
         this.binaryPayloadSupport = binaryPayloadSupport;
         this.uploadLimits = uploadLimits;
         this.formValidationSupport = formValidationSupport;
@@ -50,11 +43,7 @@ public final class UserProfilePictureHttpSupport {
 
     /** Profile picture bytes; {@code size} picks a reduced copy ({@code null}: the original). */
     public Response download(final long userId, final ImageSize size, final Request request) {
-        final User user = userService.getUserById(userId)
-                .orElseThrow(() -> new UserNotFoundException(MessageKeys.USER_ACCOUNT_NOT_FOUND));
-        final Long imageId = user.getProfilePictureId()
-                .orElseThrow(NotFoundException::new);
-        return imageService.getImageContent(imageId, size)
+        return userService.findProfilePictureContent(userId, size)
                 .map(content -> CacheableBinaryResponses.of(request, content))
                 .orElseThrow(NotFoundException::new);
     }
