@@ -86,8 +86,8 @@ export type CarStatus =
 
 /** Car of a collection. */
 export interface CarSummaryDto {
-  brandName: string;
-  modelName: string;
+  brandName: string | null;
+  modelName: string | null;
   year?: number | null;
   status: CarStatus;
   minimumRentalDays: number;

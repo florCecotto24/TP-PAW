@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence.user;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -528,6 +529,269 @@ class UserJpaDaoTest extends DaoIntegrationTestSupport {
         Assertions.assertEquals("After", locked.getForename());
         Assertions.assertEquals("After", jdbcTemplate.queryForObject(
                 "SELECT forename FROM users WHERE id = ?", String.class, userId));
+    }
+
+    @Test
+    void testUpdatePhoneNumberPersistsTheNumber() {
+        // 1.Arrange
+        final long userId = insertAccount("phone@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updatePhoneNumber(userId, "1144445555");
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("1144445555", userColumn(userId, "phone_number", String.class));
+    }
+
+    @Test
+    void testUpdateBirthDatePersistsTheDate() {
+        // 1.Arrange
+        final long userId = insertAccount("birth@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updateBirthDate(userId, LocalDate.of(1995, 4, 20));
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(LocalDate.of(1995, 4, 20), userColumn(userId, "birth_date", LocalDate.class));
+    }
+
+    @Test
+    void testUpdateAboutPersistsTheText() {
+        // 1.Arrange
+        final long userId = insertAccount("about@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updateAbout(userId, "Road trips");
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("Road trips", userColumn(userId, "about", String.class));
+    }
+
+    @Test
+    void testUpdateCbuPersistsTheNumber() {
+        // 1.Arrange
+        final long userId = insertAccount("cbu@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updateCbu(userId, "0000000000000000000001");
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("0000000000000000000001", userColumn(userId, "cbu", String.class));
+    }
+
+    @Test
+    void testUpdateProfilePictureIdPersistsTheImage() {
+        // 1.Arrange
+        final long userId = insertAccount("picture@test.com", UserRole.USER);
+        final long imageId = insertImage("me.jpg");
+
+        // 2.Act
+        dao.updateProfilePictureId(userId, imageId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(imageId, userColumn(userId, "profile_picture_id", Long.class));
+    }
+
+    @Test
+    void testUpdateProfilePictureIdWithNullRemovesTheImage() {
+        // 1.Arrange
+        final long userId = insertAccount("no-picture@test.com", UserRole.USER);
+        jdbcTemplate.update("UPDATE users SET profile_picture_id = ? WHERE id = ?", insertImage("old.jpg"), userId);
+
+        // 2.Act
+        dao.updateProfilePictureId(userId, null);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertNull(userColumn(userId, "profile_picture_id", Long.class));
+    }
+
+    @Test
+    void testUpdateEmailValidatedPersistsTheFlag() {
+        // 1.Arrange
+        final long userId = insertAccount("verified@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updateEmailValidated(userId, true);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(true, userColumn(userId, "email_validated", Boolean.class));
+    }
+
+    @Test
+    void testUpdateLatestLocalePersistsTheTag() {
+        // 1.Arrange
+        final long userId = insertAccount("locale@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updateLatestLocale(userId, "en");
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("en", userColumn(userId, "latest_locale", String.class));
+    }
+
+    @Test
+    void testUpdateUserRoleAndGrantorPersistsTheRole() {
+        // 1.Arrange
+        final long userId = insertAccount("promoted@test.com", UserRole.USER);
+        final long adminId = insertAccount("grantor@test.com", UserRole.ADMIN);
+
+        // 2.Act
+        dao.updateUserRoleAndGrantor(userId, UserRole.ADMIN, adminId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("ADMIN", userColumn(userId, "user_role", String.class));
+    }
+
+    @Test
+    void testUpdateUserRoleAndGrantorPersistsWhoGaveTheRole() {
+        // 1.Arrange
+        final long userId = insertAccount("promoted@test.com", UserRole.USER);
+        final long adminId = insertAccount("grantor@test.com", UserRole.ADMIN);
+
+        // 2.Act
+        dao.updateUserRoleAndGrantor(userId, UserRole.ADMIN, adminId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(adminId, userColumn(userId, "role_assigned_by", Long.class));
+    }
+
+    @Test
+    void testUpdateIdentityValidatedPersistsTheFlag() {
+        // 1.Arrange
+        final long userId = insertAccount("identity@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updateIdentityValidated(userId, true);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(true, userColumn(userId, "identity_validated", Boolean.class));
+    }
+
+    @Test
+    void testUpdateIdentityDocumentPersistsTheFile() {
+        // 1.Arrange
+        final long userId = insertAccount("identity@test.com", UserRole.USER);
+        final long fileId = insertStoredFile(userId, "identity.pdf");
+
+        // 2.Act
+        dao.updateIdentityDocument(userId, fileId, true);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(fileId, userColumn(userId, "identity_file_id", Long.class));
+    }
+
+    @Test
+    void testClearIdentityDocumentRemovesTheFile() {
+        // 1.Arrange
+        final long userId = insertAccount("identity@test.com", UserRole.USER);
+        final long fileId = insertStoredFile(userId, "identity.pdf");
+        jdbcTemplate.update(
+                "UPDATE users SET identity_file_id = ?, identity_validated = TRUE WHERE id = ?", fileId, userId);
+
+        // 2.Act
+        dao.clearIdentityDocument(userId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertNull(userColumn(userId, "identity_file_id", Long.class));
+    }
+
+    @Test
+    void testClearIdentityDocumentDropsItsValidation() {
+        // 1.Arrange
+        final long userId = insertAccount("identity@test.com", UserRole.USER);
+        final long fileId = insertStoredFile(userId, "identity.pdf");
+        jdbcTemplate.update(
+                "UPDATE users SET identity_file_id = ?, identity_validated = TRUE WHERE id = ?", fileId, userId);
+
+        // 2.Act
+        dao.clearIdentityDocument(userId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(false, userColumn(userId, "identity_validated", Boolean.class));
+    }
+
+    @Test
+    void testUpdateLicenseValidatedPersistsTheFlag() {
+        // 1.Arrange
+        final long userId = insertAccount("license@test.com", UserRole.USER);
+
+        // 2.Act
+        dao.updateLicenseValidated(userId, true);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(true, userColumn(userId, "license_validated", Boolean.class));
+    }
+
+    @Test
+    void testUpdateLicenseDocumentPersistsTheFile() {
+        // 1.Arrange
+        final long userId = insertAccount("license@test.com", UserRole.USER);
+        final long fileId = insertStoredFile(userId, "license.pdf");
+
+        // 2.Act
+        dao.updateLicenseDocument(userId, fileId, true);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(fileId, userColumn(userId, "license_file_id", Long.class));
+    }
+
+    @Test
+    void testClearLicenseDocumentRemovesTheFile() {
+        // 1.Arrange
+        final long userId = insertAccount("license@test.com", UserRole.USER);
+        final long fileId = insertStoredFile(userId, "license.pdf");
+        jdbcTemplate.update(
+                "UPDATE users SET license_file_id = ?, license_validated = TRUE WHERE id = ?", fileId, userId);
+
+        // 2.Act
+        dao.clearLicenseDocument(userId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertNull(userColumn(userId, "license_file_id", Long.class));
+    }
+
+    @Test
+    void testClearLicenseDocumentDropsItsValidation() {
+        // 1.Arrange
+        final long userId = insertAccount("license@test.com", UserRole.USER);
+        final long fileId = insertStoredFile(userId, "license.pdf");
+        jdbcTemplate.update(
+                "UPDATE users SET license_file_id = ?, license_validated = TRUE WHERE id = ?", fileId, userId);
+
+        // 2.Act
+        dao.clearLicenseDocument(userId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(false, userColumn(userId, "license_validated", Boolean.class));
+    }
+
+    private <T> T userColumn(final long userId, final String column, final Class<T> type) {
+        return jdbcTemplate.queryForObject("SELECT " + column + " FROM users WHERE id = ?", type, userId);
+    }
+
+    private long insertImage(final String name) {
+        jdbcTemplate.update(
+                "INSERT INTO images (image_name, content_type, byte_array) VALUES (?, 'image/jpeg', ?)",
+                name, new byte[] {1});
+        return jdbcTemplate.queryForObject("SELECT id FROM images WHERE image_name = ?", Long.class, name);
     }
 
     private void insertDeletedUser(final String email) {

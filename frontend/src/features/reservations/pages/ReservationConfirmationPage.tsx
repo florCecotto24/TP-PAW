@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
+import { carName as carNameOf } from '../../../i18n/carName';
 import { ApiErrorView, LoadingBlock, ReceiptUploadPicker } from '../../../components/ryden';
 import { getUserContact, idFromUri, submitPaymentReceipt } from '../api';
 import { reservationQueries } from '../queryKeys';
@@ -35,7 +36,7 @@ export default function ReservationConfirmationPage() {
 
   const carQuery = useQuery(reservationQueries.car(reservation?.links.car));
   const car = carQuery.data;
-  const carName = car ? `${car.brandName} ${car.modelName}` : '';
+  const carName = car ? carNameOf(car, t) : '';
 
   const ownerUri = reservation?.links.owner;
   const ownerContactQuery = useQuery({

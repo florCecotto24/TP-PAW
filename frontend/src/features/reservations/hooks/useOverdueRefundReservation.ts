@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { carName } from '../../../i18n/carName';
 
 import { reservationQueries } from '../queryKeys';
 
@@ -16,6 +18,7 @@ export interface OverdueRefundReservationSummary {
 export function useOverdueRefundReservation(
   reservationUri: string | null | undefined,
 ): OverdueRefundReservationSummary | null {
+  const { t } = useTranslation();
   const reservationQuery = useQuery(reservationQueries.detail(reservationUri));
   const carQuery = useQuery(reservationQueries.car(reservationQuery.data?.links?.car));
 
@@ -23,7 +26,7 @@ export function useOverdueRefundReservation(
   const car = carQuery.data;
   if (!reservation || !car) return null;
   return {
-    carName: `${car.brandName} ${car.modelName}`,
+    carName: carName(car, t),
     startDate: reservation.startDate,
     endDate: reservation.endDate,
   };

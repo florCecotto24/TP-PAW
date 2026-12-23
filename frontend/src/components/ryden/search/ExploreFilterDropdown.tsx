@@ -8,7 +8,6 @@ export interface ExploreFilterOption {
 
 export interface ExploreFilterDropdownProps {
   filterLabel: string;
-  helperText?: string;
   paramName: string;
   ariaGroup: string;
   options: ExploreFilterOption[];
@@ -18,7 +17,6 @@ export interface ExploreFilterDropdownProps {
 
 export default function ExploreFilterDropdown({
   filterLabel,
-  helperText,
   paramName,
   ariaGroup,
   options,
@@ -60,11 +58,6 @@ export default function ExploreFilterDropdown({
         <li>
           <span className="dropdown-header mb-0">{filterLabel}</span>
         </li>
-        {helperText ? (
-          <li>
-            <span className="dropdown-item-text small text-body-secondary px-3 pb-2 d-block">{helperText}</span>
-          </li>
-        ) : null}
         <li>
           <hr className="dropdown-divider my-0" />
         </li>

@@ -9,6 +9,7 @@ import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCa
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { sameResource } from '../../../api/uri';
+import { carName } from '../../../i18n/carName';
 import { useSessionStore } from '../../../session/sessionStore';
 import { fetchAdminUserLinks, patchCarStatus } from '../api';
 import {
@@ -132,8 +133,8 @@ export default function AdminCarsPage() {
                     car.status === 'admin_paused' && !sameResource(car.links.owner, currentUser?.links?.self);
                   return (
                     <tr key={car.links.self}>
-                      <td title={`${car.brandName} ${car.modelName}`}>
-                        <span className="admin-table__main">{car.brandName} {car.modelName}</span>
+                      <td title={carName(car, t)}>
+                        <span className="admin-table__main">{carName(car, t)}</span>
                         {car.year ? <span className="text-secondary"> ({car.year})</span> : null}
                       </td>
                       <td>{car.plate}</td>

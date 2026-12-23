@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { sameResource } from '../../../api/uri';
 import { ApiError } from '../../../api/client';
+import { carName as carNameOf } from '../../../i18n/carName';
 import { formatTime } from '../../../i18n/dateFormat';
 import { useClientConfig } from '../../../api/clientConfig';
 import { apiErrorMessage } from '../../../api/apiErrorMessage';
@@ -522,7 +523,7 @@ export default function ReservationChatPanel({
   const displayName = counterparty?.name?.trim() || t('res.chat.title');
   const sheetName = counterparty?.forename?.trim() || counterparty?.name?.trim();
   const reservationId = idFromUri(reservation.links.self);
-  const carName = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
+  const carName = carQuery.data ? carNameOf(carQuery.data, t) : '';
 
   const chatShell = (
     <div

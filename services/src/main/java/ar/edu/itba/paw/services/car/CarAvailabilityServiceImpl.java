@@ -220,9 +220,7 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         requireCarNotDeactivated(carId);
         final CarAvailability target = reloadCurrentForCar(carId, availabilityId);
         final List<CarAvailability> rows = new ArrayList<>(carAvailabilityDao.findByCarId(carId));
-        final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(
-                target.getStartInclusive(), target.getEndInclusive());
-        removeDaysDecidedByNewerRows(days, target, rows);
+        final SortedSet<LocalDate> days = daysDecidedBy(target, rows);
         rejectIfReservationsOverlapAnyChunkByCar(carId, CarAvailabilityCalendarMath.contiguousRanges(days),
                 MessageKeys.CAR_AVAILABILITY_WITHDRAW_CONFLICT);
         if (!reservationAvailabilityService.isReferencedByReservation(availabilityId)) {
@@ -540,13 +538,26 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
             final SortedSet<LocalDate> days,
             final List<CarAvailability> rows,
             final CarAvailability terms) {
+        for (final DateRange chunk : offeredRanges(days, rows)) {
+            insertRow(carId, chunk, terms, CarAvailability.Kind.WITHDRAWN);
+        }
+    }
+
+    /** The stretches of {@code days} that {@code rows} offer. */
+    static List<DateRange> offeredRanges(final SortedSet<LocalDate> days, final List<CarAvailability> rows) {
         final SortedSet<LocalDate> offered = new TreeSet<>(days);
         offered.removeIf(day -> decidingRow(rows, day)
                 .filter(row -> row.getKind() == CarAvailability.Kind.OFFERED)
                 .isEmpty());
-        for (final DateRange chunk : CarAvailabilityCalendarMath.contiguousRanges(offered)) {
-            insertRow(carId, chunk, terms, CarAvailability.Kind.WITHDRAWN);
-        }
+        return CarAvailabilityCalendarMath.contiguousRanges(offered);
+    }
+
+    /** The days of {@code row} that no newer row of {@code carRows} decides. */
+    static SortedSet<LocalDate> daysDecidedBy(final CarAvailability row, final List<CarAvailability> carRows) {
+        final SortedSet<LocalDate> days = CarAvailabilityCalendarMath.daysBetween(
+                row.getStartInclusive(), row.getEndInclusive());
+        removeDaysDecidedByNewerRows(days, row, carRows);
+        return days;
     }
 
     /** The newest of {@code rows} that covers {@code day}. */

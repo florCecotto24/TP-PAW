@@ -224,10 +224,3 @@ export function filtersToSearchParams(filters: SearchFilters): URLSearchParams {
   if (filters.sort) params.set('sort', apiSortToUrlSort(filters.sort));
   return params;
 }
-
-/** Whether no filter is set. */
-export function isEmptyFilters(filters: SearchFilters): boolean {
-  return Object.values(filters).every(
-    (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0),
-  );
-}

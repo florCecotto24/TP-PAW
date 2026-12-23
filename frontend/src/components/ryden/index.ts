@@ -73,8 +73,8 @@ export { default as NeighborhoodPicker } from './search/NeighborhoodPicker';
 export type { NeighborhoodPickerProps, NeighborhoodOption } from './search/NeighborhoodPicker';
 export { default as PriceFilterDropdown } from './search/PriceFilterDropdown';
 export { default as PriceRangeFields } from './search/PriceRangeFields';
-export { default as SearchWithFilters } from './search/SearchWithFilters';
-export type { SearchWithFiltersProps } from './search/SearchWithFilters';
+export { default as SearchBar } from './search/SearchBar';
+export type { SearchBarProps } from './search/SearchBar';
 
 // Profile
 export { default as Avatar } from './profile/Avatar';

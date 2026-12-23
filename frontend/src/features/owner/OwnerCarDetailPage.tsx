@@ -15,7 +15,7 @@ import {
   patchCar,
   uploadInsurance,
 } from './api';
-import { carName } from './carName';
+import { carName } from '../../i18n/carName';
 import { hasCbu, useApiErrorMessage, useCarModel, useCarReservationPreview, useCurrentUserId } from './hooks';
 import { ApiErrorView, LoadingBlock, ReceiptUploadPicker, AuthenticatedCoverMedia, ConfirmModal } from '../../components/ryden';
 import ReservationListCard from '../reservations/components/ReservationListCard';
@@ -595,7 +595,7 @@ export default function OwnerCarDetailPage() {
 
         <div className="col-lg-8">
           {car.links.model ? null : <CarNoticeCard title={t('owner.availability.title')} hint={noModelHint} />}
-          {car.links.model && !modelPending && !deactivated ? <AvailabilityManager car={car} onChanged={refreshCar} /> : null}
+          {car.links.model && !modelPending && !deactivated ? <AvailabilityManager car={car} blocked={!!currentUser?.blocked} onChanged={refreshCar} /> : null}
 
           <CarEarningsDashboard earningsLink={car.links.earnings} />
 

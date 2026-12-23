@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import flatpickr from 'flatpickr';
 import type { Instance } from 'flatpickr/dist/types/instance';
@@ -18,10 +18,7 @@ function nameVisibleField(_dates: Date[], _value: string, fp: Instance) {
   if (label) fp.altInput?.setAttribute('aria-label', label);
 }
 
-/**
- * From/until picker pair.
- * Returns {@code clearPickers} to empty the visible inputs when the bar is reset.
- */
+/** From/until picker pair. */
 export function useSearchDatePickers(
   formId: string,
   from: string,
@@ -36,16 +33,6 @@ export function useSearchDatePickers(
   const onUntilChangeRef = useRef(onUntilChange);
   onFromChangeRef.current = onFromChange;
   onUntilChangeRef.current = onUntilChange;
-
-  const clearPickers = useCallback(() => {
-    fromFp.current?.clear();
-    untilFp.current?.clear();
-    if (untilFp.current) {
-      untilFp.current.set('minDate', wallTodayYmd());
-    }
-    onFromChangeRef.current('');
-    onUntilChangeRef.current('');
-  }, []);
 
   useEffect(() => {
     const fpLocale = flatpickrLocalizedInputOptions(i18n.language);
@@ -108,6 +95,4 @@ export function useSearchDatePickers(
     const date = until ? dayStartFromYmd(until) : null;
     fp.setDate(date ?? [], false);
   }, [until]);
-
-  return { clearPickers };
 }

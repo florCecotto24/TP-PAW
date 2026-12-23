@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +51,8 @@ import ar.edu.itba.paw.services.reservation.ReservationAvailabilityService;
 import ar.edu.itba.paw.services.reservation.ReservationService;
 import ar.edu.itba.paw.services.user.UserReadinessService;
 import ar.edu.itba.paw.services.user.UserService;
+import ar.edu.itba.paw.util.CarAvailabilityCalendarMath;
+import ar.edu.itba.paw.util.CarAvailabilityCalendarMath.DateRange;
 
 @ExtendWith(MockitoExtension.class)
 public class CarAvailabilityServiceImplTest {
@@ -689,18 +693,18 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
-    public void testWithdrawingAPeriodAReservationUsesCoversTheDaysItDecides() {
+    public void testAPeriodDecidesTheDaysNoNewerOneCovers() {
         // 1. Arrange
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
-        givenCarRows(period, row(2L, aug(10), aug(15), NEWER));
-        givenLockedPeriod(period, true);
-        givenTheCarExists();
-        // Strict stubs: one WITHDRAWN row over the whole of August (over the newer period too) would not match.
-        givenInsert(aug(1), aug(9), PRICE, CarAvailability.Kind.WITHDRAWN);
-        givenInsert(aug(16), aug(31), PRICE, CarAvailability.Kind.WITHDRAWN);
+        final List<CarAvailability> rows = List.of(period, row(2L, aug(10), aug(15), NEWER));
 
-        // 2. Act / 3. Assert - every expected row is written (unused stubs fail the test)
-        Assertions.assertDoesNotThrow(() -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 1L));
+        // 2. Act
+        final SortedSet<LocalDate> days = CarAvailabilityServiceImpl.daysDecidedBy(period, rows);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(aug(1) + "/" + aug(9), aug(16) + "/" + aug(31)),
+                rangesOf(CarAvailabilityCalendarMath.contiguousRanges(days)));
     }
 
     @Test
@@ -711,14 +715,21 @@ public class CarAvailabilityServiceImplTest {
                 .id(2L).car(Mockito.mock(Car.class)).startInclusive(aug(22)).endInclusive(aug(23))
                 .kind(CarAvailability.Kind.WITHDRAWN).createdAt(OLDER)
                 .build();
-        givenCarRows(row(1L, aug(20), aug(25), OLDER), withdrawn, period);
-        givenLockedPeriod(period, false);
-        givenTheCarExists();
-        givenInsert(aug(20), aug(21), PRICE, CarAvailability.Kind.WITHDRAWN);
-        givenInsert(aug(24), aug(25), PRICE, CarAvailability.Kind.WITHDRAWN);
+        final List<CarAvailability> rowsLeft = List.of(row(1L, aug(20), aug(25), OLDER), withdrawn);
 
-        // 2. Act / 3. Assert - every expected row is written (unused stubs fail the test)
-        Assertions.assertDoesNotThrow(() -> carAvailabilityService.applyOwnerWithdrawByCar(CAR_ID, 3L));
+        // 2. Act
+        final List<DateRange> toWithdraw = CarAvailabilityServiceImpl.offeredRanges(
+                CarAvailabilityServiceImpl.daysDecidedBy(period, rowsLeft), rowsLeft);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of(aug(20) + "/" + aug(21), aug(24) + "/" + aug(25)), rangesOf(toWithdraw));
+    }
+
+    private static List<String> rangesOf(final List<DateRange> ranges) {
+        return ranges.stream()
+                .map(range -> range.start() + "/" + range.end())
+                .collect(Collectors.toList());
     }
 
     @Test

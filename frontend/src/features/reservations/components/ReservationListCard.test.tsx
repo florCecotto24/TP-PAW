@@ -65,11 +65,21 @@ describe('ReservationListCard', () => {
     expect(await screen.findByRole('heading', { name: 'Fiat Cronos' })).toBeInTheDocument();
   });
 
-  it.each(['/api/cars/2', '/api/cars/3'])('testACarWithoutANameShowsADash (%s)', async (car) => {
-    // 1.Arrange — /cars/2 lost its model and /cars/3 cannot be read
+  it('testACarThatLostItsModelSaysSo', async () => {
+    // 1.Arrange — /cars/2 has neither brand nor model
 
     // 2.Act
-    renderCard(car);
+    renderCard('/api/cars/2');
+
+    // 3.Assert
+    expect(await screen.findByRole('heading', { name: 'Auto sin marca ni modelo' })).toBeInTheDocument();
+  });
+
+  it('testACarThatCannotBeReadShowsADash', async () => {
+    // 1.Arrange — /cars/3 does not answer
+
+    // 2.Act
+    renderCard('/api/cars/3');
 
     // 3.Assert
     expect(await screen.findByRole('heading', { name: '—' })).toBeInTheDocument();

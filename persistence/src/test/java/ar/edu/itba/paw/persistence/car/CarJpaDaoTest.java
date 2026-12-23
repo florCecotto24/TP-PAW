@@ -913,4 +913,98 @@ class CarJpaDaoTest extends DaoIntegrationTestSupport {
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM users WHERE email = ?", Long.class, "other-owner@test.com");
     }
+    @Test
+    void testSetCarStatusPersistsTheStatus() {
+        // 1.Arrange
+        final long carId = insertOwnedCar("STAT01");
+
+        // 2.Act
+        dao.setCarStatus(carId, Car.Status.PAUSED);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals("paused", jdbcTemplate.queryForObject(
+                "SELECT status FROM cars WHERE id = ?", String.class, carId));
+    }
+
+    @Test
+    void testUpdateInsuranceDocumentPersistsTheFile() {
+        // 1.Arrange
+        final long carId = insertOwnedCar("INSU01");
+        final long fileId = insertInsuranceFile();
+
+        // 2.Act
+        dao.updateInsuranceDocument(carId, fileId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertEquals(fileId, jdbcTemplate.queryForObject(
+                "SELECT insurance_file_id FROM cars WHERE id = ?", Long.class, carId));
+    }
+
+    @Test
+    void testClearInsuranceDocumentRemovesTheFile() {
+        // 1.Arrange
+        final long carId = insertOwnedCar("INSU02");
+        jdbcTemplate.update("UPDATE cars SET insurance_file_id = ? WHERE id = ?", insertInsuranceFile(), carId);
+
+        // 2.Act
+        dao.clearInsuranceDocument(carId);
+        em.flush();
+
+        // 3.Assert
+        Assertions.assertNull(jdbcTemplate.queryForObject(
+                "SELECT insurance_file_id FROM cars WHERE id = ?", Long.class, carId));
+    }
+
+    @Test
+    void testExistsByOwnerAndPlateFindsTheOwnersCar() {
+        // 1.Arrange
+        insertOwnedCar("PLAT01");
+
+        // 2.Act / 3.Assert
+        Assertions.assertTrue(dao.existsByOwnerAndPlate(ownerId, "PLAT01"));
+    }
+
+    @Test
+    void testExistsByOwnerAndPlateIgnoresACarOfSomeoneElse() {
+        // 1.Arrange
+        insertOwnedCar("PLAT02");
+        final long otherOwnerId = insertOtherOwner();
+
+        // 2.Act / 3.Assert
+        Assertions.assertFalse(dao.existsByOwnerAndPlate(otherOwnerId, "PLAT02"));
+    }
+
+    @Test
+    void testFindCarIdsByStatusAfterReadsTheNextCarsOfThatStatusById() {
+        // 1.Arrange
+        final long firstId = insertOwnedCar("PAGE01");
+        final long secondId = insertOwnedCar("PAGE02");
+        final long pausedId = insertOwnedCar("PAGE03");
+        jdbcTemplate.update("UPDATE cars SET status = 'paused' WHERE id = ?", pausedId);
+        final long lastId = insertOwnedCar("PAGE04");
+        insertOwnedCar("PAGE05");
+
+        // 2.Act
+        final List<Long> ids = dao.findCarIdsByStatusAfter(Car.Status.ACTIVE, firstId, 2);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(secondId, lastId), ids);
+    }
+
+    private long insertOwnedCar(final String plate) {
+        return insertCar(
+                ownerId, plate, insertModel("Brand " + plate, "Model " + plate), 2020,
+                Car.Powertrain.GASOLINE, Car.Transmission.MANUAL);
+    }
+
+    private long insertInsuranceFile() {
+        jdbcTemplate.update(
+                "INSERT INTO stored_files (uploader_user_id, file_name, content_type, byte_array, size_bytes, created_at)"
+                        + " VALUES (?, 'insurance.pdf', 'application/pdf', ?, 1, CURRENT_TIMESTAMP)",
+                ownerId, new byte[] {1});
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM stored_files WHERE file_name = 'insurance.pdf'", Long.class);
+    }
 }

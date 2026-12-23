@@ -39,6 +39,7 @@ import ar.edu.itba.paw.util.ReservationServiceSupport;
 
 import ar.edu.itba.paw.services.car.CarService;
 import ar.edu.itba.paw.services.file.StoredFileService;
+import ar.edu.itba.paw.services.support.RecordingLogProvider;
 import ar.edu.itba.paw.services.user.UserService;
 
 @ExtendWith(MockitoExtension.class)
@@ -529,6 +530,85 @@ class ReservationPaymentServiceImplTest {
 
         // 3. Assert — contract: a rolled-back block is not counted
         Assertions.assertEquals(0, blocked);
+    }
+
+    @Test
+    void testDispatchDueRefundProofReminderEmailsCountsTheRemindersItClaimed() {
+        // 1. Arrange — another run already claimed the second reservation
+        final Reservation due = baseReservation(Reservation.Status.CANCELLED_BY_OWNER).build();
+        final Reservation taken = baseReservation(Reservation.Status.CANCELLED_BY_OWNER).id(RESERVATION_ID + 1).build();
+        Mockito.when(reservationService.findReservationsWithDuePendingRefundProof(NOW))
+                .thenReturn(List.of(due, taken));
+        Mockito.when(sweepRowProcessor.claimDueRefundProofReminder(RESERVATION_ID)).thenReturn(true);
+        Mockito.when(sweepRowProcessor.claimDueRefundProofReminder(RESERVATION_ID + 1)).thenReturn(false);
+
+        // 2. Act
+        final int queued = paymentService.dispatchDueRefundProofReminderEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testDispatchDueRefundProofReminderEmailsGoesOnAfterAFailingReservation() {
+        // 1. Arrange
+        final Reservation failing = baseReservation(Reservation.Status.CANCELLED_BY_OWNER).build();
+        final Reservation due = baseReservation(Reservation.Status.CANCELLED_BY_OWNER).id(RESERVATION_ID + 1).build();
+        Mockito.when(reservationService.findReservationsWithDuePendingRefundProof(NOW))
+                .thenReturn(List.of(failing, due));
+        Mockito.when(sweepRowProcessor.claimDueRefundProofReminder(RESERVATION_ID))
+                .thenThrow(new IllegalStateException("broken row"));
+        Mockito.when(sweepRowProcessor.claimDueRefundProofReminder(RESERVATION_ID + 1)).thenReturn(true);
+
+        // 2. Act
+        final int queued = paymentService.dispatchDueRefundProofReminderEmails();
+
+        // 3. Assert
+        Assertions.assertEquals(1, queued);
+    }
+
+    @Test
+    void testTheDeadlineSweepReportsWhatItCancelledAndAccepted() {
+        // 1. Arrange — the first has no receipt; the second has one its rider never confirmed
+        final Reservation unpaid = baseReservation(Reservation.Status.PENDING).build();
+        final Reservation paid = baseReservation(Reservation.Status.PENDING).id(RESERVATION_ID + 1).build();
+        Mockito.when(reservationService.findPendingPaymentPastDeadline(NOW)).thenReturn(List.of(unpaid, paid));
+        Mockito.when(expiredPaymentProofRowCanceller.cancelExpiredReservation(RESERVATION_ID, NOW))
+                .thenReturn(Optional.of(unpaid));
+        Mockito.when(expiredPaymentProofRowCanceller.cancelExpiredReservation(RESERVATION_ID + 1, NOW))
+                .thenReturn(Optional.empty());
+        Mockito.when(expiredPaymentProofRowCanceller.acceptExpiredReservationWithReceipt(RESERVATION_ID + 1, NOW))
+                .thenReturn(Optional.of(paid));
+        RecordingLogProvider.clear();
+
+        // 2. Act
+        paymentService.cancelExpiredPendingPaymentReservations();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                List.of("INFO Payment proof deadline sweep: cancelled 1 and accepted 1 pending reservation(s)"),
+                RecordingLogProvider.entries());
+    }
+
+    @Test
+    void testTheDeadlineSweepGoesOnAfterAReservationThatFails() {
+        // 1. Arrange
+        final Reservation failing = baseReservation(Reservation.Status.PENDING).build();
+        final Reservation unpaid = baseReservation(Reservation.Status.PENDING).id(RESERVATION_ID + 1).build();
+        Mockito.when(reservationService.findPendingPaymentPastDeadline(NOW)).thenReturn(List.of(failing, unpaid));
+        Mockito.when(expiredPaymentProofRowCanceller.cancelExpiredReservation(RESERVATION_ID, NOW))
+                .thenThrow(new IllegalStateException("broken row"));
+        Mockito.when(expiredPaymentProofRowCanceller.cancelExpiredReservation(RESERVATION_ID + 1, NOW))
+                .thenReturn(Optional.of(unpaid));
+        RecordingLogProvider.clear();
+
+        // 2. Act
+        paymentService.cancelExpiredPendingPaymentReservations();
+
+        // 3. Assert
+        Assertions.assertEquals(
+                "INFO Payment proof deadline sweep: cancelled 1 and accepted 0 pending reservation(s)",
+                RecordingLogProvider.entries().get(RecordingLogProvider.entries().size() - 1));
     }
 
     private void givenPendingAndBookable() {

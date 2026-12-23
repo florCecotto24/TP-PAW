@@ -49,8 +49,8 @@ export interface CarDto {
   description?: string | null;
   minimumRentalDays?: number;
   ratingAvg?: number | null;
-  brandName: string;
-  modelName: string;
+  brandName: string | null;
+  modelName: string | null;
   createdAt?: string;
   links: Links;
 }

@@ -390,4 +390,22 @@ class ReservationMessageJpaDaoTest extends DaoIntegrationTestSupport {
                         + "ORDER BY id DESC LIMIT 1",
                 Long.class, reservationId, attachmentFileId);
     }
+    @Test
+    void testCountByReservationIdCountsItsMessages() {
+        // 1.Arrange
+        insertMessage(reservationId, riderId, "First");
+        insertMessage(reservationId, ownerId, "Second");
+
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(2, dao.countByReservationId(reservationId));
+    }
+
+    @Test
+    void testCountByReservationIdIsZeroForAnotherReservation() {
+        // 1.Arrange
+        insertMessage(reservationId, riderId, "First");
+
+        // 2.Act / 3.Assert
+        Assertions.assertEquals(0, dao.countByReservationId(reservationId + 1));
+    }
 }

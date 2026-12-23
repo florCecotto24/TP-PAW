@@ -7,7 +7,7 @@ import { paths } from '../../routes/paths';
 import { myCarDetailTo } from '../../routes/navigationState';
 import { idFromUri } from './api';
 import MyCarsFilterForm from './components/MyCarsFilterForm';
-import { carName } from './carName';
+import { carName } from '../../i18n/carName';
 import { useApiErrorMessage, useCarModel, useCurrentUserId, useMyCarsPage } from './hooks';
 import {
   MY_CARS_SORT_OPTIONS,

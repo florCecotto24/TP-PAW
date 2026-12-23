@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   filtersToApiParams,
   filtersToSearchParams,
-  isEmptyFilters,
   parseFilters,
 } from './searchFilters';
 import type { NeighborhoodDto } from './types';
@@ -52,16 +51,6 @@ describe('searchFilters multi-select', () => {
     expect(parsed.neighborhoodIds).toEqual([1, 3]);
     expect(parsed.rating).toEqual(['4', '5']);
     expect(parsed.priceMarket).toEqual(['below_market', 'at_market']);
-  });
-
-  it('testIsEmptyFiltersTreatsEmptyArraysAsEmpty', () => {
-    // 2.Act / 3.Assert
-    expect(isEmptyFilters({ powertrain: [] })).toBe(true);
-  });
-
-  it('testIsEmptyFiltersIsFalseWithAChosenValue', () => {
-    // 2.Act / 3.Assert
-    expect(isEmptyFilters({ powertrain: ['gasoline'] })).toBe(false);
   });
 });
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { sameResource } from '../../../api/uri';
+import { carName as carNameOf } from '../../../i18n/carName';
 import { Link, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BreadcrumbTrail from '../../../components/ryden/layout/BreadcrumbTrail';
@@ -96,7 +97,7 @@ export default function NewReservationPage() {
 
   const isOwnCar = sameResource(carQuery.data?.links.owner, myUri);
 
-  const carName = carQuery.data ? `${carQuery.data.brandName} ${carQuery.data.modelName}` : '';
+  const carName = carQuery.data ? carNameOf(carQuery.data, t) : '';
 
   const submitReservation = async () => {
     if (submitting) return;
