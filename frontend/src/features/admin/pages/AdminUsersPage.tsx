@@ -161,7 +161,7 @@ export default function AdminUsersPage() {
       {displayError ? <div className="alert alert-danger" role="alert">{displayError}</div> : null}
       {list.loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
-      {!list.loading && list.items.length === 0 ? (
+      {!list.loading && !list.error && list.items.length === 0 ? (
         <EmptyState
           icon="bi-people"
           title={hasActiveFilters ? t('admin.users.emptyFiltered') : t('admin.users.empty')}

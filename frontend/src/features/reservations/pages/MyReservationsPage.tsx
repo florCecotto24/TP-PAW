@@ -71,7 +71,9 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
   const total = list.data?.total;
   const totalPages = list.data?.totalPages ?? 1;
   const activeFilters = hasActiveRiderReservationFilters(searchParams);
-  const showFilters = items.length > 0 || activeFilters || list.isLoading;
+  // Pending also covers the wait for the account, whose link the list is read from.
+  const loading = list.isPending;
+  const showFilters = items.length > 0 || activeFilters || loading;
   const baseUrl = riderReservationsBasePath(searchParams);
   const currentSort = currentUrlReservationSort(filters.sort);
   const firstItem = total != null && total > 0 ? pageIndex * reservationsPageSize() + 1 : 0;
@@ -135,9 +137,9 @@ function RiderReservationsView({ riderId }: { riderId: string | null }) {
         </>
       ) : null}
 
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
+      {loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
-      {!list.isLoading && items.length === 0 ? (
+      {list.isSuccess && items.length === 0 ? (
         <EmptyState
           icon={activeFilters ? 'bi-search' : 'bi-calendar-event'}
           title={
@@ -206,7 +208,11 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
   const total = list.data?.total;
   const totalPages = list.data?.totalPages ?? 1;
   const activeFilters = hasActiveOwnerReservationFilters(searchParams, scopedToCar);
-  const showFilters = items.length > 0 || activeFilters || list.isLoading;
+  // Without its car the list is never asked for, so that error is the one to show.
+  const carFailed = scopedToCar && carQuery.isError;
+  const failed = carFailed || list.isError;
+  const loading = !failed && list.isPending;
+  const showFilters = items.length > 0 || activeFilters || loading;
   const baseUrl = ownerReservationsBasePath(searchParams, carIdParam);
   const currentSort = currentUrlReservationSort(filters.ownerSort);
   const firstItem =
@@ -254,7 +260,9 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
         <p className="text-secondary mb-0">{carTitle ?? t('res.list.ownerSubheading')}</p>
       </section>
 
-      {list.isError ? <div className="alert alert-danger">{reservationListError(t, list.error)}</div> : null}
+      {failed ? (
+        <div className="alert alert-danger">{reservationListError(t, carFailed ? carQuery.error : list.error)}</div>
+      ) : null}
       {showFilters ? (
         <>
           <MyReservationsOwnerFilterForm
@@ -286,9 +294,9 @@ function OwnerReservationsView({ ownerId }: { ownerId: string | null }) {
         </>
       ) : null}
 
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
+      {loading ? <LoadingBlock variant="page" className="py-4" /> : null}
 
-      {!list.isLoading && items.length === 0 ? (
+      {list.isSuccess && items.length === 0 ? (
         activeFilters ? (
           <EmptyState
             icon="bi-search"

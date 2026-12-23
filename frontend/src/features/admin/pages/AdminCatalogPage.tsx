@@ -99,7 +99,7 @@ export default function AdminCatalogPage() {
       <section className="mb-5">
         <h2 className="h5 fw-semibold mb-3">{t('admin.catalog.pendingBrandsTitle')}</h2>
         {brands.loading ? <LoadingBlock variant="inline" className="mb-3" /> : null}
-        {!brands.loading && brands.items.length === 0 ? (
+        {!brands.loading && !brands.error && brands.items.length === 0 ? (
           <EmptyState icon="bi-tags" title={t('admin.catalog.empty')} inCard />
         ) : null}
         {!brands.loading && brands.items.length > 0 ? (
@@ -158,7 +158,7 @@ export default function AdminCatalogPage() {
       <section>
         <h2 className="h5 fw-semibold mb-3">{t('admin.catalog.pendingModelsTitle')}</h2>
         {models.loading ? <LoadingBlock variant="inline" className="mb-3" /> : null}
-        {!models.loading && models.items.length === 0 ? (
+        {!models.loading && !models.error && models.items.length === 0 ? (
           <EmptyState icon="bi-list-ul" title={t('admin.catalog.emptyModels')} inCard />
         ) : null}
         {!models.loading && models.items.length > 0 ? (

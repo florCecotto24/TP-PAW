@@ -71,7 +71,7 @@ export default function MyCarsPage() {
   useClampedPage({ pageIndex, totalPages, ready: list.isSuccess && !list.isFetching });
 
   const activeFilters = hasActiveMyCarsFilters(searchParams);
-  const showFilters = items.length > 0 || activeFilters || list.isLoading;
+  const showFilters = items.length > 0 || activeFilters || list.isPending;
   const baseUrl = myCarsBasePath(searchParams);
   const currentSort = filters.sort ?? 'date,desc';
   const firstItem = total != null && total > 0 ? pageIndex * pageSize + 1 : 0;
@@ -140,9 +140,9 @@ export default function MyCarsPage() {
         </>
       ) : null}
 
-      {list.isLoading ? <LoadingBlock variant="page" className="py-4" /> : null}
+      {list.isPending ? <LoadingBlock variant="page" className="py-4" /> : null}
 
-      {!list.isLoading && items.length === 0 && (
+      {list.isSuccess && items.length === 0 && (
         <div className="search-empty-state text-center py-5">
           {activeFilters ? (
             <>

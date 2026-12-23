@@ -518,7 +518,7 @@ export default function ReservationChatPanel({
 
   const dayGroups = groupMessagesByDay(messages);
   const composerDisabled = sending || uploading;
-  const showEmptyState = !loading && messages.length === 0;
+  const showEmptyState = !loading && !loadError && messages.length === 0;
   const displayName = counterparty?.name?.trim() || t('res.chat.title');
   const sheetName = counterparty?.forename?.trim() || counterparty?.name?.trim();
   const reservationId = idFromUri(reservation.links.self);
