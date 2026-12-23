@@ -867,7 +867,9 @@ paths:
           in: query
           schema: { type: string }
           description: >
-            Texto libre: marca y modelo, descripción o calle de retiro. La altura no se busca, porque no es pública.
+            Texto libre. En la búsqueda pública mira marca y modelo, descripción y calle de retiro (la altura
+            no se busca, porque no es pública); si además una palabra se parece al nombre de un barrio, sólo
+            trae autos que se retiran en ese barrio o en los de `neighborhood`. Con `owner`, sólo marca y modelo.
         - name: owner
           in: query
           schema: { type: string, format: uri }
@@ -1033,9 +1035,9 @@ paths:
       tags: [cars]
       summary: Publicar un auto
       description: >
-        Crea el Car. Según prerequisitos (identidad+cbu) y si la marca/modelo
-        está validada, el server fija el `status` inicial (active / lack_doc).
-        Si el modelo quedó pendiente se lee en `links.model` (`validated: false`). Las fotos
+        Crea el Car. Pide identidad y CBU: sin ellos responde 403 y no crea nada.
+        El `status` inicial es `active`, o `lack_doc` si no vino el seguro. Un modelo
+        pendiente no lo cambia y se lee en `links.model` (`validated: false`). Las fotos
         y el seguro van en el mismo POST multipart; después se agregan fotos con
         `POST /cars/{id}/pictures` y se reemplaza el seguro con `PUT /cars/{id}/insurance`.
       requestBody:
@@ -1068,7 +1070,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403":
-          description: No cumple prerequisitos (identidad/cbu).
+          description: No cumple prerequisitos (identidad/cbu), o el dueño está bloqueado (`car.mutation.ownerBlocked`).
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
