@@ -40,7 +40,7 @@ class TypedRydenExceptionMappersTest {
             MessageKeys.RESERVATION_CONFLICT_OVERLAP,
             MessageKeys.USER_PASSWORD_RESET_CODE_INVALID,
             MessageKeys.ERROR_PAYLOAD_TOO_LARGE,
-            MessageKeys.RESERVATION_CANCEL_NOT_ALLOWED);
+            MessageKeys.ERROR_FORBIDDEN);
 
     static Stream<Arguments> mappedExceptions() {
         return Stream.of(

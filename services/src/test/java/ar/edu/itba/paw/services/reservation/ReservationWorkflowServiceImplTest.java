@@ -504,11 +504,14 @@ class ReservationWorkflowServiceImplTest {
         Mockito.when(reservationService.getReservationById(reservationId))
                 .thenReturn(Optional.of(existingReservation(reservationId)));
 
-        // 2.Act / 3.Assert
-        Assertions.assertThrows(
+        // 2.Act
+        final ReservationAccessDeniedException thrown = Assertions.assertThrows(
                 ReservationAccessDeniedException.class,
                 () -> workflowService.patchReservation(
                         ownerId, reservationId, Reservation.Status.ACCEPTED, null, null, null));
+
+        // 3.Assert
+        Assertions.assertEquals(MessageKeys.ERROR_FORBIDDEN, thrown.getMessageCode());
     }
 
     @Test

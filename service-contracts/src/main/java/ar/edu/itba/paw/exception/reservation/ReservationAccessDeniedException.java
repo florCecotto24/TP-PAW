@@ -15,7 +15,7 @@ public final class ReservationAccessDeniedException extends ReservationException
     }
 
     public static ReservationAccessDeniedException denied() {
-        return new ReservationAccessDeniedException(MessageKeys.RESERVATION_CANCEL_NOT_ALLOWED);
+        return new ReservationAccessDeniedException(MessageKeys.ERROR_FORBIDDEN);
     }
 
     public static ReservationAccessDeniedException withCode(final String messageCode, final Object... args) {
