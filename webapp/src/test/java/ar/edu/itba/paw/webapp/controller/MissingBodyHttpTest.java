@@ -102,7 +102,7 @@ class MissingBodyHttpTest {
     private static Stream<Arguments> operations() {
         return Stream.of(
                 Arguments.of("POST", "/users", VndMediaType.USER_CREATE_V1_JSON, VndMediaType.USER_V1_JSON),
-                Arguments.of("PATCH", "/users/{user}", VndMediaType.USER_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON),
+                Arguments.of("PATCH", "/users/{user}", VndMediaType.USER_PRIVATE_V1_JSON, VndMediaType.USER_PRIVATE_V1_JSON),
                 Arguments.of("POST", "/users/{user}/favorites",
                         VndMediaType.FAVORITE_V1_JSON, VndMediaType.FAVORITE_V1_JSON),
                 Arguments.of("POST", "/cars", VndMediaType.CAR_V1_JSON, VndMediaType.CAR_PRIVATE_V1_JSON),

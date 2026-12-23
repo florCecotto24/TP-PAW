@@ -383,7 +383,7 @@ class AnonymousRoutesHttpTest {
     }
 
     private MockHttpServletResponse patchWithoutASession(final String body) throws Exception {
-        return api.patch("/users/" + userId(), VndMediaType.USER_V1_JSON, body, VndMediaType.USER_PRIVATE_V1_JSON, null);
+        return api.patch("/users/" + userId(), VndMediaType.USER_PRIVATE_V1_JSON, body, VndMediaType.USER_PRIVATE_V1_JSON, null);
     }
 
     private Map<String, Object> accountRow() {

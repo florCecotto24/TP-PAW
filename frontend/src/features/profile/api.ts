@@ -22,7 +22,7 @@ export async function fetchUser(userUri: string, opts?: { private?: boolean }): 
 export async function patchUser(userUri: string, patch: UserPatchDto): Promise<UserDto> {
   const res = await sessionClient.patch<UserDto>(userUri, patch, {
     accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userPrivate,
   });
   return res.data;
 }

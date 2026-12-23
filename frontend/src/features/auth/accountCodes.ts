@@ -45,7 +45,7 @@ export async function resetPasswordAndSignIn(
     if (!userUri) throw new Error('reset.missingUser');
     await sessionClient.patch(userUri, body, {
       accept: MediaTypes.userPrivate,
-      contentType: MediaTypes.user,
+      contentType: MediaTypes.userPrivate,
       anonymous: true,
       authorization: `Basic ${encodeBase64(`${email}:${code}`)}`,
     });

@@ -165,10 +165,10 @@ public class UserController {
 
     // Self covers the holder of a mailed reset or verification code too (Basic email:code, only for its own account).
     // Which fields each caller may change is enforced in UserService#patchUser. Every caller let in may read the
-    // private view, so it is the only answer.
+    // private view, so it is the type of the body and of the answer.
     @PATCH
     @Path("/{id}")
-    @Consumes(VndMediaType.USER_V1_JSON)
+    @Consumes(VndMediaType.USER_PRIVATE_V1_JSON)
     @Produces(VndMediaType.USER_PRIVATE_V1_JSON)
     @PreAuthorize("@userResourceAccess.isSelfOrAdmin(#id, @currentUserResolver.currentPrincipalOrNull())")
     public Response patchUser(

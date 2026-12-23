@@ -682,7 +682,7 @@ class OtpAttemptHttpTest {
     }
 
     private MockHttpServletResponse patchUser(final String body, final String authorization) throws Exception {
-        return api.patch("/users/" + userId(), VndMediaType.USER_V1_JSON, body,
+        return api.patch("/users/" + userId(), VndMediaType.USER_PRIVATE_V1_JSON, body,
                 VndMediaType.USER_PRIVATE_V1_JSON, authorization);
     }
 

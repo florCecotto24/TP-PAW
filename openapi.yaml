@@ -395,7 +395,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/vnd.paw.user.v1+json:
+          application/vnd.paw.user.private.v1+json:
             schema: { $ref: "#/components/schemas/UserPatchDto" }
       responses:
         "200":

@@ -48,7 +48,7 @@ export function fetchUser(userUri: string): Promise<ApiResponse<UserDto>> {
 export function patchCbu(userUri: string, cbu: string): Promise<ApiResponse<UserDto>> {
   return sessionClient.patch<UserDto>(userUri, { cbu }, {
     accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userPrivate,
   });
 }
 

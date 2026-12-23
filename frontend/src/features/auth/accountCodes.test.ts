@@ -68,7 +68,7 @@ const LITERAL_RESET_PATCH: Expected = {
   body: NEW_PASSWORD_PATCH,
   opts: {
     accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userPrivate,
     anonymous: true,
     authorization: `Basic ${btoa('ada@example.com:482913')}`,
   },

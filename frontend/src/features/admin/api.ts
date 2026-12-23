@@ -19,7 +19,7 @@ export async function patchUser(
 ): Promise<ApiResponse<UserDto>> {
   return sessionClient.patch<UserDto>(userSelfLink, body, {
     accept: MediaTypes.userPrivate,
-    contentType: MediaTypes.user,
+    contentType: MediaTypes.userPrivate,
   });
 }
 

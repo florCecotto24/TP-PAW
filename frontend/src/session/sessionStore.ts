@@ -236,7 +236,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
       //    answers the token pair (absorbed by onTokens) with the user's PRIVATE representation.
       const res = await sessionClient.patch<UserDto>(userUri, { emailVerified: true }, {
         accept: MediaTypes.userPrivate,
-        contentType: MediaTypes.user,
+        contentType: MediaTypes.userPrivate,
         anonymous: true,
         authorization: `Basic ${encodeBase64(`${email}:${code}`)}`,
       });
@@ -321,7 +321,7 @@ export async function persistLocaleToServer(locale: Locale): Promise<void> {
     const res = await sessionClient.patch<UserDto>(
       currentUserUri,
       { latestLocale: locale },
-      { accept: MediaTypes.userPrivate, contentType: MediaTypes.user },
+      { accept: MediaTypes.userPrivate, contentType: MediaTypes.userPrivate },
     );
     if (res.data && i18n.language === locale) {
       useSessionStore.setState({ currentUser: res.data });
