@@ -182,7 +182,7 @@
       "review.notAllowed": "No se puede reseñar esta reserva.",
       "admin.block.cannotBlockSelf": "No podés bloquear, desbloquear ni eliminar tu propia cuenta.",
       "admin.block.cannotBlockGrantor": "No podés bloquear, desbloquear ni eliminar al administrador que te otorgó tu rol.",
-      "admin.unblock.refundsOverdue": "Este dueño todavía debe comprobantes de reembolso vencidos. El bloqueo se levanta cuando los suba.",
+      "admin.unblock.refundsOverdue": "Este dueño todavía debe comprobantes de reembolso vencidos: no se puede desbloquear hasta que los suba.",
       "admin.promote.alreadyAdmin": "El usuario ya es administrador.",
       "admin.pause.cannotPauseAdminCar": "No podés pausar como admin un auto cuyo dueño es otro administrador.",
       "admin.resume.cannotResumeOwnCar": "No podés levantar la pausa de tu propio auto: tiene que hacerlo otro administrador.",
