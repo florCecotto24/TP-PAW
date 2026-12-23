@@ -163,6 +163,19 @@ class CarItemCacheHttpTest {
     }
 
     @Test
+    void testAskingForAnotherVersionOfTheCarIsAnErrorOfTheApi() throws Exception {
+        // 1.Arrange — no version of the car has this ETag
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                "/cars/" + carId(), VndMediaType.CAR_V1_JSON, null, request -> request.addHeader("If-Match", "\"other\""));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_PRECONDITION_FAILED, response.getStatus());
+        assertTrue(response.getContentAsString().contains("error.preconditionFailed"), response.getContentAsString());
+    }
+
+    @Test
     void testEachRepresentationOfACarHasItsOwnEtag() throws Exception {
         // 1.Arrange
         final Set<String> etags = new HashSet<>();
@@ -178,12 +191,15 @@ class CarItemCacheHttpTest {
     }
 
     private MockHttpServletResponse getCar(final String accept, final String ifNoneMatch) throws Exception {
-        final long carId = jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = 'CCH001'", Long.class);
-        return api.get("/cars/" + carId, accept, ApiHttpClient.basic(OWNER, PASSWORD), request -> {
+        return api.get("/cars/" + carId(), accept, ApiHttpClient.basic(OWNER, PASSWORD), request -> {
             if (ifNoneMatch != null) {
                 request.addHeader("If-None-Match", ifNoneMatch);
             }
         });
+    }
+
+    private long carId() {
+        return jdbcTemplate.queryForObject("SELECT id FROM cars WHERE plate = 'CCH001'", Long.class);
     }
 
     private void insertCar(final String plate) {

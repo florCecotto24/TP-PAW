@@ -191,6 +191,19 @@ class CarPictureHttpTest {
     }
 
     @Test
+    void testAskingForAnotherVersionOfAPictureIsAnErrorOfTheApi() throws Exception {
+        // 1.Arrange — no version of the photo has this ETag
+
+        // 2.Act
+        final MockHttpServletResponse response = api.get(
+                picture(PHOTO), "*/*", null, request -> request.addHeader("If-Match", "\"other\""));
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_PRECONDITION_FAILED, response.getStatus());
+        assertTrue(response.getContentAsString().contains("error.preconditionFailed"), response.getContentAsString());
+    }
+
+    @Test
     void testAClientThatAcceptsNoRepresentationOfAPictureIsNotAcceptable() throws Exception {
         // 1.Arrange — a PDF is neither the metadata nor the bytes
 

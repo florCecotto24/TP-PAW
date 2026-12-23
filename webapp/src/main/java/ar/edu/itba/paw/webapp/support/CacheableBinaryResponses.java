@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.support;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Optional;
 
 import javax.ws.rs.core.CacheControl;
 import javax.ws.rs.core.MediaType;
@@ -62,7 +63,8 @@ public final class CacheableBinaryResponses {
     }
 
     /**
-     * Builds a conditional 200 (or 304 if {@code request}'s {@code If-None-Match} still matches). Only raster
+     * Builds a conditional 200 (or 304 if {@code request}'s {@code If-None-Match} still matches, or 412 if its
+     * {@code If-Match} does not). Only raster
      * images and the allowed videos are served inline with their stored type; anything else goes out as
      * {@code application/octet-stream} and {@code attachment}, so a stored file can never run as a page of the app.
      */
@@ -83,9 +85,9 @@ public final class CacheableBinaryResponses {
     private static Response conditional(
             final Request request, final BinaryContent content, final CacheControl cacheControl) {
         final EntityTag etag = new EntityTag(sha256Hex(content.getBytes()));
-        final Response.ResponseBuilder notModified = request.evaluatePreconditions(etag);
-        if (notModified != null) {
-            return notModified
+        final Optional<Response.ResponseBuilder> notModified = Preconditions.notModified(request, etag);
+        if (notModified.isPresent()) {
+            return notModified.get()
                     .cacheControl(cacheControl)
                     .header("X-Content-Type-Options", "nosniff")
                     .build();

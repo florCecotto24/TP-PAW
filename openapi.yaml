@@ -89,11 +89,12 @@ info:
     `error.conflict`. El cliente recarga el recurso y vuelve a intentar.
 
     Alcance real: la versión no se expone ni viaja en las representaciones, y
-    los `PUT`/`PATCH` no aceptan `If-Match` (no hay `412 Precondition Failed`).
+    los `PUT`/`PATCH` no leen `If-Match`: una escritura nunca responde `412`.
     El chequeo cubre la ventana dentro de una request; no detecta que un
     cliente escriba a partir de un `GET` viejo hecho en otra request. Los
     `ETag` que devuelven algunos `GET` sirven solo para el GET condicional
-    (`If-None-Match` → `304`), nunca como precondición de una escritura.
+    (`If-None-Match` → `304`, o `If-Match` con otra versión → `412`), nunca como
+    precondición de una escritura.
 
     ## Negociación de contenido
 
@@ -476,6 +477,7 @@ paths:
         "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     put:
       tags: [users, files]
       summary: Subir/reemplazar foto de perfil (self)
@@ -823,6 +825,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
 
   #############################################################################
   # CARS
@@ -1150,6 +1153,7 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorDto" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     patch:
       tags: [cars]
       summary: Transiciones de estado y campos editables del auto
@@ -1603,6 +1607,7 @@ paths:
         "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/CarNotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     delete:
       tags: [cars, files]
       summary: Quitar item de la galería (owner)
@@ -2742,6 +2747,11 @@ components:
           schema: { type: string }
         Vary:
           schema: { type: string, example: "Accept, Authorization" }
+    PreconditionFailed:
+      description: 412 — El `If-Match` del pedido no trae el `ETag` actual (`error.preconditionFailed`).
+      content:
+        application/vnd.paw.error.v1+json:
+          schema: { $ref: "#/components/schemas/ErrorDto" }
     MethodNotAllowed:
       description: 405 — El recurso existe pero el verbo no aplica.
       content:
