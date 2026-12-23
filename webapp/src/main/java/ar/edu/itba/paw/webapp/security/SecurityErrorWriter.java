@@ -16,7 +16,7 @@ import ar.edu.itba.paw.webapp.dto.rest.ErrorDto;
 import ar.edu.itba.paw.webapp.util.LocaleMessages;
 
 /**
- * Writes the 400, 401, 403 and 429 the security filters answer before Jersey runs, as the same {@link ErrorDto}
+ * Writes the 400, 401, 403, 429 and 500 the security filters answer before Jersey runs, as the same {@link ErrorDto}
  * the exception mappers return, serialized with the application's {@link ObjectMapper}.
  *
  * The message is resolved in the request's language ({@code RydenLocaleFilter} runs before security).
@@ -57,6 +57,12 @@ public final class SecurityErrorWriter {
                                 final long retryAfterSeconds) throws IOException {
         response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
         write(response, 429, code, messageKey);
+    }
+
+    /** 500: unexpected failure inside a security filter before Jersey runs. */
+    public void internalServerError(final HttpServletResponse response, final String code, final String messageKey)
+            throws IOException {
+        write(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, code, messageKey);
     }
 
     private void write(final HttpServletResponse response, final int status,

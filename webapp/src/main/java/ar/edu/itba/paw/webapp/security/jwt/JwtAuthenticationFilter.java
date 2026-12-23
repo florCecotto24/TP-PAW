@@ -10,6 +10,8 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -51,6 +53,8 @@ import ar.edu.itba.paw.webapp.security.auth.userdetails.UserRoleAuthorities;
  */
 public final class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
+
     private static final String BASIC_SCHEME = "Basic";
     private static final String BEARER_SCHEME = "Bearer";
 
@@ -88,14 +92,24 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
                 final int space = trimmed.indexOf(' ');
                 final String scheme = space < 0 ? trimmed : trimmed.substring(0, space);
                 final String credentials = space < 0 ? "" : trimmed.substring(space + 1).trim();
-                if (BASIC_SCHEME.equalsIgnoreCase(scheme)) {
-                    if (!handleBasic(request, response, credentials)) {
-                        return;
+                try {
+                    if (BASIC_SCHEME.equalsIgnoreCase(scheme)) {
+                        if (!handleBasic(request, response, credentials)) {
+                            return;
+                        }
+                    } else if (BEARER_SCHEME.equalsIgnoreCase(scheme)) {
+                        if (!handleBearer(request, response, credentials)) {
+                            return;
+                        }
                     }
-                } else if (BEARER_SCHEME.equalsIgnoreCase(scheme)) {
-                    if (!handleBearer(request, response, credentials)) {
-                        return;
+                } catch (final RuntimeException ex) {
+                    SecurityContextHolder.clearContext();
+                    LOGGER.atError().setCause(ex).log("Unexpected failure while authenticating request");
+                    if (!response.isCommitted()) {
+                        errorWriter.internalServerError(
+                                response, MessageKeys.ERROR_UNEXPECTED, MessageKeys.ERROR_UNEXPECTED);
                     }
+                    return;
                 }
             }
             filterChain.doFilter(request, response);
@@ -125,6 +139,11 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         final String email = credentials.substring(0, colon);
         final String password = credentials.substring(colon + 1);
+        if (containsControlCharacter(email) || password.indexOf('\0') >= 0) {
+            writeUnauthorized(response, "invalid_credentials",
+                    MessageKeys.AUTH_CREDENTIALS_INVALID);
+            return false;
+        }
         try {
             final Authentication auth = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, password));
@@ -205,6 +224,10 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Refresh and access both reload roles from the DB, so demotions apply without waiting for the TTL.
         // A mailed code never gets a token, so the roles a token names are never needed here.
         return reloadPrincipalFromDatabase(parsed.userId(), parsed.passwordVersion());
+    }
+
+    private static boolean containsControlCharacter(final String value) {
+        return value.chars().anyMatch(Character::isISOControl);
     }
 
     private static boolean hasAccountCode(final RydenUserDetails principal) {

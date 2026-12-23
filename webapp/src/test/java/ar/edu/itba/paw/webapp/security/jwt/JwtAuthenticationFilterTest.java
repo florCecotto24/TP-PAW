@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -23,11 +25,15 @@ import javax.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.StaticMessageSource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -41,6 +47,7 @@ import ar.edu.itba.paw.exception.MessageKeys;
 import ar.edu.itba.paw.models.domain.user.User;
 import ar.edu.itba.paw.models.security.UserRole;
 import ar.edu.itba.paw.services.user.UserService;
+import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.properties.AppSecurityJwtProperties;
 import ar.edu.itba.paw.webapp.security.auth.userdetails.RydenUserDetails;
 import ar.edu.itba.paw.webapp.config.JacksonConfig;
@@ -68,6 +75,8 @@ class JwtAuthenticationFilterTest {
         tokenService = new JwtTokenService(props, testEnvironment(), Clock.systemUTC());
         final StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage(MessageKeys.AUTH_TOKEN_INVALID, SPANISH, "Tu sesión ya no es válida.");
+        messages.addMessage(MessageKeys.AUTH_CREDENTIALS_INVALID, SPANISH, "Credenciales inválidas.");
+        messages.addMessage(MessageKeys.ERROR_UNEXPECTED, SPANISH, "Ocurrió un error inesperado.");
         filter = new JwtAuthenticationFilter(authenticationManager, tokenService, userService,
                 new SecurityErrorWriter(new JacksonConfig().objectMapper(), new LocaleMessages(messages)));
         SecurityContextHolder.clearContext();
@@ -351,6 +360,93 @@ class JwtAuthenticationFilterTest {
         // 3.Assert — no rotation
         assertNull(response.getHeader(JwtTokenService.ACCESS_TOKEN_HEADER));
         assertRejected(response, chain, "invalid_token");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x\0@example.com:x", "x\n@example.com:x", "user@example.com:pass\0word"})
+    void testBasicCredentialsWithControlCharactersAreRejectedBeforeAuthenticating(final String credentials)
+            throws Exception {
+        // 1.Arrange
+        final MockHttpServletRequest request = basicRequest(credentials);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert
+        assertFalse(chain.reached());
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertEquals(BearerChallenge.DEFAULT, response.getHeader(HttpHeaders.WWW_AUTHENTICATE));
+        assertTrue(response.getContentAsString().contains("\"code\":\"invalid_credentials\""));
+        Mockito.verifyNoInteractions(authenticationManager);
+    }
+
+    @Test
+    void testUnexpectedFailureDuringBasicAuthenticationAnswersApiInternalError() throws Exception {
+        // 1.Arrange
+        Mockito.when(authenticationManager.authenticate(ArgumentMatchers.any()))
+                .thenThrow(new RuntimeException("secret-db-detail"));
+        final MockHttpServletRequest request = basicRequest("ana@example.com:secret");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert
+        assertFalse(chain.reached());
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+        assertTrue(response.getContentType().startsWith(VndMediaType.ERROR_V1_JSON));
+        assertEquals(HttpHeaders.ACCEPT_LANGUAGE, response.getHeader(HttpHeaders.VARY));
+        assertTrue(response.getContentAsString().contains("\"code\":\"error.unexpected\""));
+        assertFalse(response.getContentAsString().contains("secret-db-detail"));
+    }
+
+    @Test
+    void testUnexpectedFailureDuringBearerAuthenticationAnswersApiInternalError() throws Exception {
+        // 1.Arrange
+        final String access = issueAccess(1);
+        Mockito.when(userService.getUserById(42L)).thenThrow(new RuntimeException("secret-db-detail"));
+        final MockHttpServletRequest request = bearerRequest(access);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert
+        assertFalse(chain.reached());
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+        assertTrue(response.getContentType().startsWith(VndMediaType.ERROR_V1_JSON));
+        assertEquals(HttpHeaders.ACCEPT_LANGUAGE, response.getHeader(HttpHeaders.VARY));
+        assertTrue(response.getContentAsString().contains("\"code\":\"error.unexpected\""));
+        assertFalse(response.getContentAsString().contains("secret-db-detail"));
+    }
+
+    @Test
+    void testUnexpectedFailureLeavesCommittedResponseUntouched() throws Exception {
+        // 1.Arrange
+        Mockito.when(authenticationManager.authenticate(ArgumentMatchers.any()))
+                .thenThrow(new RuntimeException("boom"));
+        final MockHttpServletRequest request = basicRequest("ana@example.com:secret");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        response.flushBuffer();
+        final CapturingFilterChain chain = new CapturingFilterChain();
+
+        // 2.Act
+        filter.doFilter(request, response, chain);
+
+        // 3.Assert
+        assertFalse(chain.reached());
+        assertEquals("", response.getContentAsString());
+    }
+
+    private static MockHttpServletRequest basicRequest(final String credentials) {
+        final String encoded = Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+        final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/webapp/api/cars");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Basic " + encoded);
+        return request;
     }
 
     /** A deleted account whose email was verified: {@code anonymize} moves its epoch from 3 to 4. */
