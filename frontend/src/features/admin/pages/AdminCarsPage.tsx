@@ -9,6 +9,7 @@ import { pageSizeFromLinks, totalPagesFromLinks } from '../../../api/pageLinksCa
 import { ConfirmModal, EmptyState, LoadingBlock } from '../../../components/ryden';
 import { useClampedPage } from '../../../components/ryden/layout/useClampedPage';
 import { sameResource } from '../../../api/uri';
+import { useSessionStore } from '../../../session/sessionStore';
 import { fetchAdminUserLinks, patchCarStatus } from '../api';
 import {
   ADMIN_CAR_STATUS_FILTERS,
@@ -29,6 +30,7 @@ type PendingCarAction = { car: CarDto; mode: 'pause' | 'resume' };
 export default function AdminCarsPage() {
   const { t } = useTranslation();
   const errorMessage = useAdminErrorMessage();
+  const currentUser = useSessionStore((s) => s.currentUser);
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyLink, setBusyLink] = useState<string | null>(null);
@@ -126,7 +128,8 @@ export default function AdminCarsPage() {
                   const ownerIsAdmin = (adminLinks.data ?? []).some((link) => sameResource(link, car.links.owner));
                   const canPause =
                     adminLinks.isSuccess && !ownerIsAdmin && (car.status === 'active' || car.status === 'paused');
-                  const canUnpause = car.status === 'admin_paused';
+                  const canUnpause =
+                    car.status === 'admin_paused' && !sameResource(car.links.owner, currentUser?.links?.self);
                   return (
                     <tr key={car.links.self}>
                       <td title={`${car.brandName} ${car.modelName}`}>
