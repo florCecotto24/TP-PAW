@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,6 +70,21 @@ class ReservationCarStatsJpaDaoTest extends DaoIntegrationTestSupport {
 
         // 3. Assert
         Assertions.assertEquals(0, BigDecimal.ZERO.compareTo(sum));
+    }
+
+    @Test
+    void testCountCarReservationsByStatusCountsEachStatusApart() {
+        // 1. Arrange
+        insertReservation("accepted", "100.00");
+        insertReservation("accepted", "100.00");
+        insertReservation("cancelled_by_rider", "100.00");
+
+        // 2. Act
+        final Map<Reservation.Status, Long> counts = dao.countCarReservationsByStatus(ownerId, carId);
+
+        // 3. Assert
+        Assertions.assertEquals(
+                Map.of(Reservation.Status.ACCEPTED, 2L, Reservation.Status.CANCELLED_BY_RIDER, 1L), counts);
     }
 
     private void insertReservation(final String statusLower, final String totalPrice) {

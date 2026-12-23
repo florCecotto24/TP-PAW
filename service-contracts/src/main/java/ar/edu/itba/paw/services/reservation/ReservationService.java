@@ -134,8 +134,8 @@ public interface ReservationService {
     /** Minimum hours between "now" and the pickup ({@code app.reservation.pickup-lead-hours}). */
     int getConfiguredPickupLeadHours();
 
-    /** Counts reservations per status bucket for the owner's car dashboard charts. */
-    Map<String, Long> countCarReservationsByStatus(long ownerId, long carId);
+    /** Reservations of the car per status; a status without any is absent. */
+    Map<Reservation.Status, Long> countCarReservationsByStatus(long ownerId, long carId);
 
     /** Scheduled job: reminder email to the rider the day before pickup. */
     int dispatchReservationReminderEmails();

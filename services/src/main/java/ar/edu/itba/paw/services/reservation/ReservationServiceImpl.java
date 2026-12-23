@@ -358,7 +358,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
+    public Map<Reservation.Status, Long> countCarReservationsByStatus(final long ownerId, final long carId) {
         return reservationCarStatsDao.countCarReservationsByStatus(ownerId, carId);
     }
 
