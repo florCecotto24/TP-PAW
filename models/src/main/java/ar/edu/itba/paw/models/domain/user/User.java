@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.models.domain.user;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Locale;
@@ -103,12 +102,6 @@ public class User {
 
     @Column(length = 22)
     private String cbu;
-
-    @Column(name = "rating_as_rider", precision = 4, scale = 2)
-    private BigDecimal ratingAsRider;
-
-    @Column(name = "rating_as_owner", precision = 4, scale = 2)
-    private BigDecimal ratingAsOwner;
 
     @OneToOne(fetch = FetchType.LAZY, optional = true)
     @JoinColumn(name = "license_file_id", unique = true)
@@ -551,14 +544,6 @@ public class User {
 
     public void setCbu(final String cbu) {
         this.cbu = cbu;
-    }
-
-    public void setRatingAsRider(final BigDecimal ratingAsRider) {
-        this.ratingAsRider = ratingAsRider;
-    }
-
-    public void setRatingAsOwner(final BigDecimal ratingAsOwner) {
-        this.ratingAsOwner = ratingAsOwner;
     }
 
     public void setLicenseFile(final StoredFile licenseFile) {

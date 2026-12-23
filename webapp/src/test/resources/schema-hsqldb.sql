@@ -36,8 +36,6 @@ CREATE TABLE IF NOT EXISTS users(
     identity_file_id BIGINT,
     identity_validated BOOLEAN NOT NULL DEFAULT FALSE,
     member_since DATE NOT NULL,
-    rating_as_rider NUMERIC(4, 2),
-    rating_as_owner NUMERIC(4, 2),
     user_role VARCHAR(50) NOT NULL DEFAULT 'USER',
     role_assigned_by BIGINT,
     blocked BOOLEAN NOT NULL DEFAULT FALSE,

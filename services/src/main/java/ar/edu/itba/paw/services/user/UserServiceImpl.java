@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services.user;
 
-import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -470,18 +469,6 @@ public class UserServiceImpl implements UserService {
             t = t.substring(0, TextTruncationLimits.PROFILE_LOCALE_TAG);
         }
         userDao.updateLatestLocale(userId, t);
-    }
-
-    @Override
-    @Transactional
-    public void updateRatingAsRider(final long userId, final BigDecimal average) {
-        userDao.updateRatingAsRider(userId, average);
-    }
-
-    @Override
-    @Transactional
-    public void updateRatingAsOwner(final long userId, final BigDecimal average) {
-        userDao.updateRatingAsOwner(userId, average);
     }
 
     @Override
