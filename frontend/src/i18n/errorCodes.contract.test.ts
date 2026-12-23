@@ -97,6 +97,25 @@ describe('error codes the API sends', () => {
   });
 
   it.each([
+    ['es', 'admin.promote.notAdmin', es, 'exception-messages_es.properties', /promover/],
+    ['en', 'admin.promote.notAdmin', en, 'exception-messages.properties', /promote/],
+    ['es', 'admin.pause.cannotPauseAdminCar', es, 'exception-messages_es.properties', /otro/],
+    ['en', 'admin.pause.cannotPauseAdminCar', en, 'exception-messages.properties', /another/],
+  ])('testTheAdminRefusalFitsEveryRequestThatGetsIt_%s_%s', (_lang, code, catalog, bundle, tooNarrow) => {
+    // 1.Arrange — one answers any change only an admin makes; the other, also a pause of the admin's own car
+    const byCode = byCodeOf(catalog);
+
+    // 2.Act
+    const texts = [byCode[code], bundleText(bundle, code)];
+
+    // 3.Assert
+    for (const text of texts) {
+      expect(text).toBeTruthy();
+      expect(text).not.toMatch(tooNarrow);
+    }
+  });
+
+  it.each([
     ['es', es],
     ['en', en],
   ])('testStatusSlugsKeepTheTextOfTheirScreen%s', (_lang, catalog) => {
