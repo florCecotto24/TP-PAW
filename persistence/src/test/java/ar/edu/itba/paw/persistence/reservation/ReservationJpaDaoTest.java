@@ -1,12 +1,14 @@
 package ar.edu.itba.paw.persistence.reservation;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
 import javax.persistence.PersistenceUnitUtil;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,6 +22,7 @@ import ar.edu.itba.paw.models.dto.Page;
 import ar.edu.itba.paw.models.dto.reservation.ReservationCard;
 import ar.edu.itba.paw.models.util.search.MinimumRating;
 import ar.edu.itba.paw.models.util.search.ReservationSearchCriteria;
+import ar.edu.itba.paw.persistence.config.TestClock;
 
 /** Reservation rows: locked writes, lists and overlaps. */
 class ReservationJpaDaoTest extends ReservationDaoTestSupport {
@@ -29,6 +32,14 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
 
     @Autowired
     private ReservationDao dao;
+
+    @Autowired
+    private TestClock clock;
+
+    @AfterEach
+    void restoreClock() {
+        clock.useSystemTime();
+    }
 
     @Test
     void testExistsByRiderIdAndCarIdReturnsTrueWhenRiderHasReservation() {
@@ -350,9 +361,28 @@ class ReservationJpaDaoTest extends ReservationDaoTestSupport {
     }
 
     @Test
+    void testApplyAdminCarPauseCancellationSkipsAnAcceptedReservationPastItsPickup() {
+        // 1. Arrange — the sweep that marks it as started has not run yet
+        clock.fixAt(Instant.parse("2026-06-15T10:05:00Z"));
+        final long reservationId = createAcceptedReservation(
+                OffsetDateTime.parse("2026-06-15T10:00:00Z"),
+                OffsetDateTime.parse("2026-06-20T18:00:00Z"));
+        em.flush();
+        em.clear();
+
+        // 2. Act
+        dao.applyAdminCarPauseCancellation(reservationId, OffsetDateTime.parse("2026-06-15T22:05:00Z"));
+        em.flush();
+
+        // 3. Assert
+        Assertions.assertEquals("accepted", statusOf(reservationId));
+    }
+
+    @Test
     void testApplyAdminCarPauseCancellationMarksAcceptedAsCancelledByAdmin() {
         // 1. Arrange
         final OffsetDateTime now = OffsetDateTime.parse("2026-06-10T12:00:00Z");
+        clock.fixAt(now.toInstant());
         final long receiptId = insertStoredFile("paid.pdf");
         final long reservationId = createAcceptedReservation(
                 OffsetDateTime.parse("2026-06-15T10:00:00Z"),

@@ -640,6 +640,10 @@ public class ReservationJpaDao implements ReservationDao {
                 r.setPendingRefundEmailSent(false);
             }
             case ACCEPTED -> {
+                // Past its pickup the car is with the rider, even before the sweep marks it as started.
+                if (!OffsetDateTime.now(clock).isBefore(r.getStartDate())) {
+                    return 0;
+                }
                 final int updated = applyConfirmedAdminPauseCancellation(r, refundProofDeadlineIfPaid);
                 if (updated == 0) {
                     return 0;

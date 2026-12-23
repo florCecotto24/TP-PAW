@@ -292,8 +292,8 @@ public interface ReservationService {
     int applyAdminCarPauseCancellation(long reservationId, OffsetDateTime refundProofDeadlineIfPaid);
 
     /**
-     * The reservations of {@code carId} an admin pause cancels (pending or accepted), with the rider, the car,
-     * its owner, model and brand loaded for the cancellation mails.
+     * The pending and accepted reservations of {@code carId}, which an admin pause may cancel, with the rider,
+     * the car, its owner, model and brand loaded for the cancellation mails.
      */
     List<Reservation> findReservationsCancelledByAdminPause(long carId);
 

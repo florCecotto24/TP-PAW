@@ -1149,8 +1149,8 @@ paths:
           al crear o editar un período con algún día reservable, al levantar un admin su pausa si tiene
           alguno, o la noche siguiente.
         - Admin pausa/despausa → { "status": "admin_paused" | "active" }
-          (cancela en cascada las reservas pendientes y aceptadas, con reembolso si ya
-          estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
+          (cancela en cascada las reservas pendientes y las aceptadas que no llegaron al retiro, con
+          reembolso si ya estaban pagas, y notifica al owner; una reserva en curso sigue hasta la devolución).
           Pausar un auto que ya está `admin_paused` no cambia nada ni notifica otra vez.
           Al despausarlo, un auto que estaba `paused` lo sigue estando. Los demás quedan `lack_doc`
           si les falta algo de lo que pide despausar; si no, `unavailable` el que ya lo estaba y sigue sin
