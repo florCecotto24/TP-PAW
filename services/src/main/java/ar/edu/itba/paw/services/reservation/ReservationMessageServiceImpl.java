@@ -34,7 +34,6 @@ import ar.edu.itba.paw.models.dto.reservation.ReservationMessageAttachmentDto;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageDto;
 import ar.edu.itba.paw.models.dto.reservation.ReservationMessageProjection;
 import ar.edu.itba.paw.models.util.format.TextTruncationLimits;
-import ar.edu.itba.paw.models.pagination.UiPaging;
 import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestConversationEntry;
 import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestEmailPayload;
 import ar.edu.itba.paw.models.email.reservation.chat.ReservationChatDigestMessageEntry;
@@ -116,26 +115,14 @@ public class ReservationMessageServiceImpl implements ReservationMessageService 
     @Override
     @Transactional(readOnly = true)
     public Page<ReservationMessageDto> getMessagesForParticipant(
-            final long viewerUserId, final long reservationId, final Integer page, final Integer size) {
+            final long viewerUserId, final long reservationId, final int page, final int pageSize) {
         requireChatOpenForParticipant(viewerUserId, reservationId);
-        final int maxPageSize = chatPolicy.getHistoryPageSize();
-        final int safeSize = resolveHistoryPageSize(size, maxPageSize);
-        final long totalItems = reservationMessageDao.countByReservationId(reservationId);
-        final int requestedPage = page == null ? Integer.MAX_VALUE : page;
-        final int safePage = UiPaging.clampZeroBasedPage(requestedPage, totalItems, safeSize);
         final List<ReservationMessageDto> content = reservationMessageDao
-                .findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, safePage, safeSize)
+                .findProjectedByReservationIdOrderByCreatedAtAsc(reservationId, page, pageSize)
                 .stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
-        return new Page<>(content, safePage, safeSize, totalItems);
-    }
-
-    private static int resolveHistoryPageSize(final Integer size, final int maxPageSize) {
-        if (size == null || size < 1) {
-            return maxPageSize;
-        }
-        return Math.min(size, maxPageSize);
+        return new Page<>(content, page, pageSize, reservationMessageDao.countByReservationId(reservationId));
     }
 
     @Override

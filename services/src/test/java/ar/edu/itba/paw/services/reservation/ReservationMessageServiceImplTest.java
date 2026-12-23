@@ -198,21 +198,20 @@ class ReservationMessageServiceImplTest {
     }
 
     @Test
-    void testGetMessagesForParticipantClampsNullPageToLastPage() {
+    void testGetMessagesForParticipantIsEmptyPastTheLastPage() {
         // 1.Arrange
         stubParticipant();
         Mockito.when(reservationMessageDao.countByReservationId(RESERVATION_ID)).thenReturn(120L);
-        Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 2, 50))
+        Mockito.when(reservationMessageDao.findProjectedByReservationIdOrderByCreatedAtAsc(RESERVATION_ID, 9, 50))
                 .thenReturn(List.of());
 
         // 2.Act
-        final Page<ReservationMessageDto> lastPage =
-                service.getMessagesForParticipant(RIDER_ID, RESERVATION_ID, null, null);
+        final Page<ReservationMessageDto> pastTheEnd =
+                service.getMessagesForParticipant(RIDER_ID, RESERVATION_ID, 9, 50);
 
         // 3.Assert
-        Assertions.assertEquals(2, lastPage.getCurrentPage());
-        Assertions.assertTrue(lastPage.isHasPrevious());
-        Assertions.assertFalse(lastPage.isHasNext());
+        Assertions.assertEquals(9, pastTheEnd.getCurrentPage());
+        Assertions.assertTrue(pastTheEnd.getContent().isEmpty());
     }
 
     @Test

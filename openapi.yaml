@@ -1978,9 +1978,8 @@ paths:
         Con `after`, la respuesta es una ventana incremental (hasta el
         tamaño de historial del chat), sin `X-Total-Count`; si la ventana
         está llena trae `Link rel="next"` con el `after` de su último mensaje.
-        Sin `after`, la colección pagina con `Link` + `X-Total-Count`; para un
-        participante el `pageSize` no pasa del tamaño de historial del chat, y
-        los links nombran el que se usó.
+        Sin `after`, la colección pagina con `Link` + `X-Total-Count`, igual
+        para un participante que para un admin.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSizeMessages"
@@ -2018,6 +2017,9 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual (solo para sus participantes).
     post:
       tags: [reservations]
       summary: Enviar un mensaje (participantes)
@@ -2063,6 +2065,9 @@ paths:
               schema: { $ref: "#/components/schemas/MessageDto" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual (solo para sus participantes).
     patch:
       tags: [reservations]
       summary: Marcar un mensaje como leído (destinatario)
@@ -2113,6 +2118,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "406": { $ref: "#/components/responses/NotAcceptable" }
+        "409":
+          description: >-
+            El chat de la reserva no está disponible en su estado actual (solo para sus participantes).
 
   #############################################################################
   # CATÁLOGO: BRANDS / MODELS
@@ -2549,7 +2557,7 @@ components:
       name: pageSize
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
-      description: Default 50 — chat de reserva (también límite de polling con `after`).
+      description: Default 50 — chat de reserva. Con `after` no se usa.
 
   headers:
     Location:

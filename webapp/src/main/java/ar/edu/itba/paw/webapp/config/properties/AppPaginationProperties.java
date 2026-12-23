@@ -18,7 +18,7 @@ public final class AppPaginationProperties {
     private static final String UI_PAGE_SIZE = "app.pagination.ui-page-size";
     private static final String DEFAULT_PAGE_SIZE = "app.pagination.default-page-size";
     private static final String LISTING_PUBLIC_REVIEWS_PAGE_SIZE = "app.pagination.listing-public-reviews-page-size";
-    private static final String ADMIN_RESERVATION_CHAT_PAGE_SIZE = "app.pagination.admin-reservation-chat-page-size";
+    private static final String RESERVATION_CHAT_PAGE_SIZE = "app.pagination.reservation-chat-page-size";
     private static final String MANAGE_PERIODS_PAGE_SIZE = "app.pagination.manage-periods-page-size";
     private static final String CAR_GALLERY_PAGE_SIZE = "app.pagination.car-gallery-page-size";
     private static final String CATALOG_PAGE_SIZE = "app.pagination.catalog-page-size";
@@ -27,7 +27,7 @@ public final class AppPaginationProperties {
 
     private static final int FALLBACK_UI_PAGE_SIZE = 8;
     private static final int FALLBACK_LISTING_PUBLIC_REVIEWS_PAGE_SIZE = 6;
-    private static final int FALLBACK_ADMIN_RESERVATION_CHAT_PAGE_SIZE = 50;
+    private static final int FALLBACK_RESERVATION_CHAT_PAGE_SIZE = 50;
     private static final int FALLBACK_MANAGE_PERIODS_PAGE_SIZE = 4;
     private static final int FALLBACK_CAR_GALLERY_PAGE_SIZE = 8;
     private static final int FALLBACK_CATALOG_PAGE_SIZE = 100;
@@ -37,7 +37,7 @@ public final class AppPaginationProperties {
     private final int uiPageSize;
     private final int defaultPageSize;
     private final int carPublicReviewsPageSize;
-    private final int adminReservationChatPageSize;
+    private final int reservationChatPageSize;
     private final int managePeriodsPageSize;
     private final int carGalleryPageSize;
     private final int catalogPageSize;
@@ -50,8 +50,8 @@ public final class AppPaginationProperties {
         this.defaultPageSize = readPositiveInt(environment, DEFAULT_PAGE_SIZE, this.uiPageSize);
         this.carPublicReviewsPageSize = readPositiveInt(
                 environment, LISTING_PUBLIC_REVIEWS_PAGE_SIZE, FALLBACK_LISTING_PUBLIC_REVIEWS_PAGE_SIZE);
-        this.adminReservationChatPageSize = readPositiveInt(
-                environment, ADMIN_RESERVATION_CHAT_PAGE_SIZE, FALLBACK_ADMIN_RESERVATION_CHAT_PAGE_SIZE);
+        this.reservationChatPageSize = readPositiveInt(
+                environment, RESERVATION_CHAT_PAGE_SIZE, FALLBACK_RESERVATION_CHAT_PAGE_SIZE);
         this.managePeriodsPageSize = readPositiveInt(
                 environment, MANAGE_PERIODS_PAGE_SIZE, FALLBACK_MANAGE_PERIODS_PAGE_SIZE);
         this.carGalleryPageSize = readPositiveInt(
@@ -77,9 +77,9 @@ public final class AppPaginationProperties {
         return carPublicReviewsPageSize;
     }
 
-    /** Admin reservation chat inspector page size. */
-    public int getAdminReservationChatPageSize() {
-        return adminReservationChatPageSize;
+    /** Page size of the messages of a reservation chat. */
+    public int getReservationChatPageSize() {
+        return reservationChatPageSize;
     }
 
     /** Manage-car-periods page size. */

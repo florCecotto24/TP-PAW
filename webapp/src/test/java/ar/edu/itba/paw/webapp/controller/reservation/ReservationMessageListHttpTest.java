@@ -28,6 +28,8 @@ import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ar.edu.itba.paw.webapp.api.common.VndMediaType;
 import ar.edu.itba.paw.webapp.config.WebContextSmokeConfig;
 import ar.edu.itba.paw.webapp.controller.ApiHttpClient;
@@ -108,11 +110,11 @@ class ReservationMessageListHttpTest {
     }
 
     @Test
-    void testThePageLinksNameTheSizeTheChatUses() throws Exception {
+    void testThePageLinksNameTheRequestedSize() throws Exception {
         // 1.Arrange — three messages, two per page
 
         // 2.Act
-        final MockHttpServletResponse response = list("page=1");
+        final MockHttpServletResponse response = list("page=1&pageSize=2");
 
         // 3.Assert
         final String last = linkWithRel(response, "last");
@@ -120,11 +122,36 @@ class ReservationMessageListHttpTest {
     }
 
     @Test
-    void testAFullBatchAfterAMessageLinksToTheNextOne() throws Exception {
+    void testAPagePastTheLastOneHasNoContent() throws Exception {
+        // 1.Arrange — three messages
+
+        // 2.Act
+        final MockHttpServletResponse response = list("page=99");
+
+        // 3.Assert
+        assertEquals(HttpServletResponse.SC_NO_CONTENT, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {RIDER, OWNER, ADMIN})
+    void testEveryReaderGetsAsManyMessagesAsTheyAskFor(final String viewer) throws Exception {
+        // 1.Arrange — three messages, one more than the chat history size
+
+        // 2.Act
+        final MockHttpServletResponse response = list(viewer, "page=1&pageSize=3");
+
+        // 3.Assert
+        assertEquals(messageIds.size(), new ObjectMapper().readTree(response.getContentAsString()).size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {RIDER, OWNER, ADMIN})
+    void testAFullBatchAfterAMessageLinksToTheNextOne(final String viewer) throws Exception {
         // 1.Arrange — two messages after the first: a full batch of two
 
         // 2.Act
-        final MockHttpServletResponse response = list("after=" + messageUrn(reservationId, messageIds.get(0)));
+        final MockHttpServletResponse response =
+                list(viewer, "after=" + messageUrn(reservationId, messageIds.get(0)));
 
         // 3.Assert
         assertTrue(linkWithRel(response, "next").endsWith(messageUrn(reservationId, messageIds.get(2))),
@@ -250,8 +277,12 @@ class ReservationMessageListHttpTest {
     }
 
     private MockHttpServletResponse list(final String query) throws Exception {
+        return list(RIDER, query);
+    }
+
+    private MockHttpServletResponse list(final String viewer, final String query) throws Exception {
         return api.get("/reservations/" + reservationId + "/messages", VndMediaType.MESSAGE_LIST_V1_JSON,
-                ApiHttpClient.basic(RIDER, PASSWORD), request -> request.setQueryString(query));
+                ApiHttpClient.basic(viewer, PASSWORD), request -> request.setQueryString(query));
     }
 
     private static String messageUrn(final long reservation, final long message) {

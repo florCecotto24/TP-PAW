@@ -9,7 +9,7 @@ import { fetchPageKnowingTotal } from '../../api/pageParam';
 /** Size of the admin lists: the server's default collection page (`app.pagination.default-page-size`). */
 export const ADMIN_PAGE_SIZE = 8;
 
-/** Size of the admin chat inspector: the server's `app.pagination.admin-reservation-chat-page-size`. */
+/** Size of the admin chat inspector: the server's `app.pagination.reservation-chat-page-size`. */
 export const ADMIN_CHAT_PAGE_SIZE = 50;
 
 interface PagedState<T> {
