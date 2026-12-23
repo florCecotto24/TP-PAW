@@ -4,6 +4,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 
@@ -11,87 +15,55 @@ class NeighborhoodNameMatcherTest {
 
     private static final List<Neighborhood> CITY = List.of(
             new Neighborhood(1L, "Palermo"),
-            new Neighborhood(2L, "Recoleta"),
-            new Neighborhood(3L, "Belgrano"),
-            new Neighborhood(4L, "Caballito"));
+            new Neighborhood(2L, "Flores"),
+            new Neighborhood(3L, "Floresta"),
+            new Neighborhood(4L, "Boedo"),
+            new Neighborhood(5L, "Núñez"),
+            new Neighborhood(6L, "Villa Crespo"));
 
-    @Test
-    void testIdsMatchingFuzzyTokensReturnsEmptyForNullQuery() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "   ")
+    void testIdsNamedByReturnsEmptyWithoutText(final String query) {
         // 1.Arrange / 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens(null, CITY, 1, 3);
+        final List<Long> ids = NeighborhoodNameMatcher.idsNamedBy(query, CITY, 1);
 
         // 3.Assert
         Assertions.assertTrue(ids.isEmpty());
     }
 
     @Test
-    void testIdsMatchingFuzzyTokensReturnsEmptyForBlankQuery() {
-        // 1.Arrange / 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens("   ", CITY, 1, 3);
-
-        // 3.Assert
-        Assertions.assertTrue(ids.isEmpty());
-    }
-
-    @Test
-    void testIdsMatchingFuzzyTokensReturnsEmptyWhenNeighborhoodsAreNullOrEmpty() {
+    void testIdsNamedByReturnsEmptyWithoutNeighborhoods() {
         // 1.Arrange / 2.Act / 3.Assert
-        Assertions.assertTrue(NeighborhoodNameMatcher.idsMatchingFuzzyTokens("palermo", null, 1, 3).isEmpty());
-        Assertions.assertTrue(NeighborhoodNameMatcher.idsMatchingFuzzyTokens("palermo", List.of(), 1, 3).isEmpty());
+        Assertions.assertTrue(NeighborhoodNameMatcher.idsNamedBy("palermo", null, 1).isEmpty());
+        Assertions.assertTrue(NeighborhoodNameMatcher.idsNamedBy("palermo", List.of(), 1).isEmpty());
     }
 
-    @Test
-    void testIdsMatchingFuzzyTokensReturnsEmptyWhenAllTokensTooShort() {
+    @ParameterizedTest
+    @CsvSource({"PALERMO, 1", "flores, 2", "nunez, 5", "núñez, 5", "'  villa   crespo ', 6"})
+    void testIdsNamedByIgnoresCaseAccentsAndExtraSpaces(final String query, final long expectedId) {
         // 1.Arrange / 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens("ab cd", CITY, 1, 4);
+        final List<Long> ids = NeighborhoodNameMatcher.idsNamedBy(query, CITY, 0);
 
         // 3.Assert
-        Assertions.assertTrue(ids.isEmpty());
+        Assertions.assertEquals(List.of(expectedId), ids);
     }
 
-    @Test
-    void testIdsMatchingFuzzyTokensMatchesExactNameCaseInsensitive() {
+    @ParameterizedTest
+    @CsvSource({"palerno, 1", "vila crespo, 6", "florres, 2"})
+    void testIdsNamedByToleratesOneTypo(final String query, final long expectedId) {
         // 1.Arrange / 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens("PALERMO", CITY, 0, 3);
+        final List<Long> ids = NeighborhoodNameMatcher.idsNamedBy(query, CITY, 1);
 
         // 3.Assert
-        Assertions.assertEquals(List.of(1L), ids);
+        Assertions.assertEquals(List.of(expectedId), ids);
     }
 
-    @Test
-    void testIdsMatchingFuzzyTokensTolerantOfOneEditWhenMaxDistanceIsOne() {
+    @ParameterizedTest
+    @ValueSource(strings = {"pajero", "toledo", "golf palermo", "crespo", "zorroland"})
+    void testIdsNamedByReturnsEmptyWhenTheWholeTextIsNotAName(final String query) {
         // 1.Arrange / 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens("palerno", CITY, 1, 3);
-
-        // 3.Assert
-        Assertions.assertEquals(List.of(1L), ids);
-    }
-
-    @Test
-    void testIdsMatchingFuzzyTokensCollectsMultipleNeighborhoodsAcrossTokens() {
-        // 1.Arrange / 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens("palermo recoleta", CITY, 1, 3);
-
-        // 3.Assert
-        Assertions.assertTrue(ids.contains(1L));
-        Assertions.assertTrue(ids.contains(2L));
-        Assertions.assertEquals(2, ids.size());
-    }
-
-    @Test
-    void testIdsMatchingFuzzyTokensDeduplicatesIds() {
-        // 1.Arrange
-        // 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens("palermo palerno", CITY, 1, 3);
-
-        // 3.Assert
-        Assertions.assertEquals(List.of(1L), ids);
-    }
-
-    @Test
-    void testIdsMatchingFuzzyTokensReturnsEmptyWhenNoNeighborhoodWithinDistance() {
-        // 1.Arrange / 2.Act
-        final List<Long> ids = NeighborhoodNameMatcher.idsMatchingFuzzyTokens("zorroland", CITY, 1, 3);
+        final List<Long> ids = NeighborhoodNameMatcher.idsNamedBy(query, CITY, 1);
 
         // 3.Assert
         Assertions.assertTrue(ids.isEmpty());

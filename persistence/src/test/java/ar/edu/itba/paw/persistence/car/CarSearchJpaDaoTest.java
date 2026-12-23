@@ -541,6 +541,41 @@ class CarSearchJpaDaoTest extends CarSearchDaoTestSupport {
         Assertions.assertEquals(List.of(corollaId), idsOf(result));
     }
 
+    @Test
+    void testSearchCarCardsFindsTheCarsThatMeetInTheNeighborhoodTheTextNames() {
+        // 1. Arrange
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long palermoId = insertOfferedCar("COR001", modelId, "100.00");
+        jdbcTemplate.update("UPDATE car_availability SET neighborhood_id = 22 WHERE car_id = ?", palermoId);
+        final long belgranoId = insertOfferedCar("COR002", modelId, "100.00");
+        jdbcTemplate.update("UPDATE car_availability SET neighborhood_id = 5 WHERE car_id = ?", belgranoId);
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(
+                browseCriteria().query("palermo").queryNeighborhoodIds(List.of(22L)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(palermoId), idsOf(result));
+    }
+
+    @Test
+    void testSearchCarCardsKeepsTheAskedNeighborhoodWhenTheTextNamesAnother() {
+        // 1. Arrange — both cars match "palermo", one by its street and the other by its neighborhood
+        final long modelId = insertModel("Toyota", "Corolla");
+        final long belgranoId = insertOfferedCar("COR001", modelId, "100.00");
+        jdbcTemplate.update("UPDATE car_availability SET neighborhood_id = 5, start_point_street = 'Palermo' "
+                + "WHERE car_id = ?", belgranoId);
+        final long palermoId = insertOfferedCar("COR002", modelId, "100.00");
+        jdbcTemplate.update("UPDATE car_availability SET neighborhood_id = 22 WHERE car_id = ?", palermoId);
+
+        // 2. Act
+        final Page<CarCard> result = dao.searchCarCards(browseCriteria()
+                .query("palermo").queryNeighborhoodIds(List.of(22L)).neighborhoodIds(List.of(5L)).build());
+
+        // 3. Assert
+        Assertions.assertEquals(List.of(belgranoId), idsOf(result));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"belgrano 742", "belgrano 7", "742"})
     void testSearchCarCardsDoesNotFindACarByItsStreetNumber(final String query) {

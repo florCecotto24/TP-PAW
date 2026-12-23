@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -38,6 +41,14 @@ public class CarSearchServiceImplTest {
     private static final CarCard CARD =
             CarCard.builder().carId(42L).status(Car.Status.ACTIVE).dayPrice(new BigDecimal("50")).build();
     private static final List<CarCardWithMarket> BADGED = List.of(new CarCardWithMarket(CARD, null));
+
+    private static final List<Neighborhood> NEIGHBORHOODS = List.of(
+            new Neighborhood(6L, "Boedo"),
+            new Neighborhood(12L, "Flores"),
+            new Neighborhood(13L, "Floresta"),
+            new Neighborhood(21L, "Núñez"),
+            new Neighborhood(22L, "Palermo"),
+            new Neighborhood(36L, "Villa Crespo"));
 
     @Mock
     private CarSearchDao carSearchDao;
@@ -207,22 +218,47 @@ public class CarSearchServiceImplTest {
         Assertions.assertEquals(List.of(999L), criteria.getNeighborhoodIds());
     }
 
-    @Test
-    void testBuildSearchCriteriaAddsTheNeighborhoodsNamedInTheText() {
+    @ParameterizedTest
+    @CsvSource({"palermo, 22", "palermp, 22", "villa crespo, 36", "flores, 12", "nunez, 21"})
+    void testBuildSearchCriteriaRecognizesTheNeighborhoodTheTextNames(final String query, final long neighborhoodId) {
         // 1.Arrange
-        final Neighborhood palermo = Mockito.mock(Neighborhood.class);
-        Mockito.when(palermo.getId()).thenReturn(5L);
-        Mockito.when(palermo.getName()).thenReturn("Palermo");
-        Mockito.when(locationService.findAllNeighborhoods()).thenReturn(List.of(palermo));
+        Mockito.when(locationService.findAllNeighborhoods()).thenReturn(NEIGHBORHOODS);
+        final CarSearchRequest request = CarSearchRequest.builder().page(0).uiPageSize(12).query(query).build();
+
+        // 2.Act
+        final CarSearchCriteria criteria = carSearchService.buildSearchCriteria(request);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(neighborhoodId), criteria.getQueryNeighborhoodIds());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pajero", "toledo", "golf palermo"})
+    void testBuildSearchCriteriaDoesNotTakeAnotherTextForANeighborhood(final String query) {
+        // 1.Arrange
+        Mockito.when(locationService.findAllNeighborhoods()).thenReturn(NEIGHBORHOODS);
+        final CarSearchRequest request = CarSearchRequest.builder().page(0).uiPageSize(12).query(query).build();
+
+        // 2.Act
+        final CarSearchCriteria criteria = carSearchService.buildSearchCriteria(request);
+
+        // 3.Assert
+        Assertions.assertEquals(List.of(), criteria.getQueryNeighborhoodIds());
+    }
+
+    @Test
+    void testBuildSearchCriteriaKeepsTheAskedNeighborhoodsApartFromTheNamedOne() {
+        // 1.Arrange
+        Mockito.when(locationService.findAllNeighborhoods()).thenReturn(NEIGHBORHOODS);
         final CarSearchRequest request = CarSearchRequest.builder()
                 .page(0).uiPageSize(12)
-                .query("palermp").neighborhoodIds(List.of(8L))
+                .query("palermo").neighborhoodIds(List.of(12L))
                 .build();
 
         // 2.Act
         final CarSearchCriteria criteria = carSearchService.buildSearchCriteria(request);
 
         // 3.Assert
-        Assertions.assertEquals(List.of(8L, 5L), criteria.getNeighborhoodIds());
+        Assertions.assertEquals(List.of(12L), criteria.getNeighborhoodIds());
     }
 }

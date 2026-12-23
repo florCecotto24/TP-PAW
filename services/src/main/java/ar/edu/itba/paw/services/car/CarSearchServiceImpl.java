@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,8 +31,7 @@ import ar.edu.itba.paw.util.NeighborhoodNameMatcher;
 @Service
 public class CarSearchServiceImpl implements CarSearchService {
 
-    private static final int NEIGHBORHOOD_MAX_TYPOS = 2;
-    private static final int NEIGHBORHOOD_MIN_TOKEN_LENGTH = 3;
+    private static final int NEIGHBORHOOD_MAX_TYPOS = 1;
 
     private final CarSearchDao carSearchDao;
     private final CarMarketInsightService carMarketInsightService;
@@ -108,9 +106,9 @@ public class CarSearchServiceImpl implements CarSearchService {
     CarSearchCriteria buildSearchCriteria(final CarSearchRequest request) {
         final String query = request.getQuery();
         final LocalDate browseWallDate = publicBrowseMinBookableWallDate();
-        final List<Long> mergedNeighborhoodIds = mergeNeighborhoodIdsForSearch(query, request.getNeighborhoodIds());
         final CarSearchCriteria.Builder builder = CarSearchCriteria.builder()
                 .query(query)
+                .queryNeighborhoodIds(neighborhoodIdsNamedBy(query))
                 .transmissions(request.getTransmissions())
                 .powertrains(request.getPowertrains())
                 .carTypes(request.getCategories())
@@ -121,7 +119,7 @@ public class CarSearchServiceImpl implements CarSearchService {
                 .uiPageSize(request.getUiPageSize())
                 .sortOrder(request.getSort())
                 .browseWallDate(browseWallDate)
-                .neighborhoodIds(mergedNeighborhoodIds)
+                .neighborhoodIds(request.getNeighborhoodIds())
                 .priceMarketPositions(PriceMarketPosition.asFilter(request.getPriceMarketPositions()));
         if (request.getFlexMonth() != null) {
             builder.flexibleMonth(request.getFlexMonth()).flexibleDays(request.getFlexDays());
@@ -150,20 +148,11 @@ public class CarSearchServiceImpl implements CarSearchService {
         return day == null ? null : startOfDay(day.plusDays(1));
     }
 
-    /** An asked neighborhood that does not exist stays in the filter: no car is there. */
-    private List<Long> mergeNeighborhoodIdsForSearch(
-            final String query, final List<Long> explicitNeighborhoodIds) {
-        final LinkedHashSet<Long> merged = new LinkedHashSet<>();
-        if (explicitNeighborhoodIds != null) {
-            merged.addAll(explicitNeighborhoodIds);
+    private List<Long> neighborhoodIdsNamedBy(final String query) {
+        if (query == null || query.isBlank()) {
+            return List.of();
         }
-        if (query != null && !query.isBlank()) {
-            merged.addAll(NeighborhoodNameMatcher.idsMatchingFuzzyTokens(
-                    query.trim(),
-                    locationService.findAllNeighborhoods(),
-                    NEIGHBORHOOD_MAX_TYPOS,
-                    NEIGHBORHOOD_MIN_TOKEN_LENGTH));
-        }
-        return List.copyOf(merged);
+        return NeighborhoodNameMatcher.idsNamedBy(
+                query, locationService.findAllNeighborhoods(), NEIGHBORHOOD_MAX_TYPOS);
     }
 }

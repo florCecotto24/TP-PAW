@@ -22,6 +22,8 @@ import ar.edu.itba.paw.models.util.time.AppTimezone;
 public final class CarSearchCriteria extends BaseSearchCriteria {
 
     private final String query;
+    /** Neighborhoods the query names: meeting there matches the text, as the brand or the street does. */
+    private final List<Long> queryNeighborhoodIds;
     private final Instant availabilityRangeStart;
     private final Instant availabilityRangeEndExclusive;
     /** When set, SQL requires published availability reaching this wall-calendar day or later. */
@@ -41,6 +43,7 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
         super(b.page, b.uiPageSize, b.carTypes, b.transmissions, b.powertrains,
                 b.minPrice, b.maxPrice, b.minimumRatings, b.sortOrder);
         this.query = b.query != null && !b.query.isBlank() ? b.query.trim() : null;
+        this.queryNeighborhoodIds = normalizeIdList(b.queryNeighborhoodIds);
         this.availabilityRangeStart = b.availabilityRangeStart;
         this.availabilityRangeEndExclusive = b.availabilityRangeEndExclusive;
         this.browseWallDate = b.browseWallDate;
@@ -61,6 +64,7 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
     public static final class Builder {
 
         private String query;
+        private List<Long> queryNeighborhoodIds = List.of();
         private List<Car.Transmission> transmissions = List.of();
         private List<Car.Powertrain> powertrains = List.of();
         private List<Car.Type> carTypes = List.of();
@@ -81,6 +85,11 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
 
         public Builder query(final String query) {
             this.query = query;
+            return this;
+        }
+
+        public Builder queryNeighborhoodIds(final List<Long> queryNeighborhoodIds) {
+            this.queryNeighborhoodIds = queryNeighborhoodIds == null ? List.of() : List.copyOf(queryNeighborhoodIds);
             return this;
         }
 
@@ -180,6 +189,10 @@ public final class CarSearchCriteria extends BaseSearchCriteria {
 
     public String getQuery() {
         return query;
+    }
+
+    public List<Long> getQueryNeighborhoodIds() {
+        return queryNeighborhoodIds;
     }
 
     public Instant getAvailabilityRangeStart() {

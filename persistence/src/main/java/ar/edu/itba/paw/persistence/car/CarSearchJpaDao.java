@@ -286,8 +286,13 @@ public class CarSearchJpaDao implements CarSearchDao {
             // The street number is not public, so the search does not tell it either.
             sql.append("AND (LOWER(CONCAT(cb.name, ' ', cm.name)) LIKE LOWER(:search) ESCAPE '\\' "
                     + "OR LOWER(COALESCE(c.description, '')) LIKE LOWER(:search) ESCAPE '\\' "
-                    + "OR LOWER(COALESCE(la.start_point_street, '')) LIKE LOWER(:search) ESCAPE '\\') ");
+                    + "OR LOWER(COALESCE(la.start_point_street, '')) LIKE LOWER(:search) ESCAPE '\\' ");
             params.put("search", q);
+            if (!criteria.getQueryNeighborhoodIds().isEmpty()) {
+                sql.append("OR la.neighborhood_id IN (:namedNeighborhoodIds)");
+                params.put("namedNeighborhoodIds", criteria.getQueryNeighborhoodIds());
+            }
+            sql.append(") ");
         }
         if (!criteria.getNeighborhoodIds().isEmpty()) {
             sql.append("AND la.neighborhood_id IN (:searchNeighborhoodIds) ");

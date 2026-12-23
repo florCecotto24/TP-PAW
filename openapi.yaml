@@ -940,9 +940,10 @@ paths:
           in: query
           schema: { type: string }
           description: >
-            Texto libre. En la búsqueda pública mira marca y modelo, descripción y calle de retiro (la altura
-            no se busca, porque no es pública); si además una palabra se parece al nombre de un barrio, sólo
-            trae autos que se retiran en ese barrio o en los de `neighborhood`. Con `owner`, sólo marca y modelo.
+            Texto libre. En la búsqueda pública: marca y modelo, descripción, calle o barrio de retiro. El barrio se
+            reconoce cuando el texto es su nombre completo, con hasta una letra de más, de menos o cambiada y sin
+            contar las tildes, y se suma a las otras coincidencias; el filtro `neighborhood` restringe aparte. La
+            altura no se busca, porque no es pública. Con `owner`, solo marca y modelo.
         - name: owner
           in: query
           schema: { type: string, format: uri }

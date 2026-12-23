@@ -1,15 +1,13 @@
 package ar.edu.itba.paw.util;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import ar.edu.itba.paw.models.domain.location.Neighborhood;
 
 /**
- * Approximate matching of search text tokens with neighborhood names (Levenshtein bounded).
+ * Recognizes the neighborhood a search text names, tolerating typos (Levenshtein bounded).
  */
 public final class NeighborhoodNameMatcher {
 
@@ -17,37 +15,26 @@ public final class NeighborhoodNameMatcher {
     }
 
     /**
-     * For each token of {@code query} with length ≥ {@code minTokenLength}, if the Levenshtein distance
-     * to the name of a neighborhood (comparison in lowercase) is ≤ {@code maxDistance}, the id is included.
+     * Ids of the neighborhoods whose full name is the whole {@code query}, give or take {@code maxTypos} edits.
+     * Case, accents and extra spaces do not count.
      */
-    public static List<Long> idsMatchingFuzzyTokens(
-            final String query,
-            final List<Neighborhood> neighborhoods,
-            final int maxDistance,
-            final int minTokenLength) {
-        final Set<Long> ids = new LinkedHashSet<>();
+    public static List<Long> idsNamedBy(
+            final String query, final List<Neighborhood> neighborhoods, final int maxTypos) {
         if (query == null || query.isBlank() || neighborhoods == null || neighborhoods.isEmpty()) {
-            return List.copyOf(ids);
+            return List.of();
         }
-        final String[] rawTokens = query.trim().toLowerCase(Locale.ROOT).split("\\s+");
-        final List<String> tokens = new ArrayList<>();
-        for (final String t : rawTokens) {
-            if (t.length() >= minTokenLength) {
-                tokens.add(t);
-            }
-        }
-        if (tokens.isEmpty()) {
-            return List.copyOf(ids);
-        }
-        for (final Neighborhood n : neighborhoods) {
-            final String name = n.getName().toLowerCase(Locale.ROOT);
-            for (final String token : tokens) {
-                if (Levenshtein.distance(token, name) <= maxDistance) {
-                    ids.add(n.getId());
-                    break;
-                }
-            }
-        }
-        return List.copyOf(ids);
+        final String text = normalize(query);
+        return neighborhoods.stream()
+                .filter(n -> Levenshtein.distance(text, normalize(n.getName())) <= maxTypos)
+                .map(Neighborhood::getId)
+                .toList();
+    }
+
+    private static String normalize(final String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.ROOT)
+                .strip()
+                .replaceAll("\\s+", " ");
     }
 }
