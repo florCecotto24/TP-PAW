@@ -465,6 +465,11 @@ public class CarAvailabilityServiceImpl implements CarAvailabilityService {
         }
         rejectIfReservationsOverlapAnyChunkByCar(carId, CarAvailabilityCalendarMath.contiguousRanges(droppedDays),
                 MessageKeys.CAR_AVAILABILITY_EDIT_CONFLICT);
+        // The days the period gains are published now, so they cannot hold a reservation either.
+        final SortedSet<LocalDate> addedDays = new TreeSet<>(newDays);
+        addedDays.removeAll(CarAvailabilityCalendarMath.daysBetween(old.getStartInclusive(), old.getEndInclusive()));
+        rejectIfReservationsOverlapAnyChunkByCar(carId, CarAvailabilityCalendarMath.contiguousRanges(addedDays),
+                MessageKeys.CAR_AVAILABILITY_PUBLISH_CONFLICT);
 
         // A period a reservation was priced with is that reservation's pickup snapshot (address, times):
         // it never changes in place. New terms go in a new row on top of it.

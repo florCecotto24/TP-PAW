@@ -359,6 +359,51 @@ public class CarAvailabilityServiceImplTest {
     }
 
     @Test
+    public void testExtendingAPeriodOverDaysWithActiveReservationsIsAConflict() {
+        // 1. Arrange - a newer period takes over the last days of an older one a reservation was priced with
+        final CarAvailability period = row(2L, aug(1), aug(9), NEWER);
+        givenCarRows(row(1L, aug(10), aug(20), OLDER), period);
+        Mockito.when(carAvailabilityDao.reloadCurrentById(CAR_ID, 2L)).thenReturn(Optional.of(period));
+        givenOwnerNotBlocked();
+        givenReservationFromThe12thToThe14thWhenLookingUpThe10thToThe15th();
+
+        // 2. Act
+        final ReservationConflictException ex = Assertions.assertThrows(ReservationConflictException.class,
+                () -> carAvailabilityService.editAvailability(
+                        CAR_ID, 2L, AvailabilityPatchCommand.builder().endDate(aug(15)).build()));
+
+        // 3. Assert
+        Assertions.assertEquals(MessageKeys.CAR_AVAILABILITY_PUBLISH_CONFLICT, ex.getMessageCode());
+    }
+
+    @Test
+    public void testThePriceOfAPeriodWithActiveReservationsOnItsOwnDaysCanStillChange() {
+        // 1. Arrange
+        final CarAvailability period = row(1L, aug(1), aug(31), OLDER);
+        givenCarRows(period);
+        givenLockedPeriod(period, false);
+        givenOwnerNotBlocked();
+        final CarAvailability updated = givenUpdate(period, aug(1), aug(31));
+
+        // 2. Act - no day is added or dropped, so reservations are not looked up
+        final CarAvailability result = carAvailabilityService.editAvailability(
+                CAR_ID, 1L, editTo(aug(1), aug(31)));
+
+        // 3. Assert
+        Assertions.assertSame(updated, result);
+    }
+
+    private void givenReservationFromThe12thToThe14thWhenLookingUpThe10thToThe15th() {
+        final BlockingReservationProjection reservation = Mockito.mock(BlockingReservationProjection.class);
+        Mockito.when(reservation.getStartDate()).thenReturn(OffsetDateTime.parse("2030-08-12T10:00:00-03:00"));
+        Mockito.when(reservation.getEndDate()).thenReturn(OffsetDateTime.parse("2030-08-14T18:00:00-03:00"));
+        Mockito.when(reservationService.findBlockingReservationsByCarIdInRange(
+                        CAR_ID, OffsetDateTime.parse("2030-08-10T00:00:00-03:00"),
+                        OffsetDateTime.parse("2030-08-16T00:00:00-03:00")))
+                .thenReturn(List.of(reservation));
+    }
+
+    @Test
     public void testEditingToDatesANewerPeriodCoversEntirelyIsRejected() {
         // 1. Arrange - a new start date is checked against the pickup lead time
         final CarAvailability period = row(1L, aug(1), aug(31), OLDER);

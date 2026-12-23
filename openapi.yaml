@@ -1408,7 +1408,8 @@ paths:
         "404": { $ref: "#/components/responses/CarNotFound" }
         "409":
           description: >-
-            Hay reservas activas en los días que se quitan, o el auto está `deactivated`
+            Hay reservas activas en los días que se quitan (`carAvailability.editConflict`) o en los que se
+            agregan (`carAvailability.publishConflict`), o el auto está `deactivated`
             (`car.invalidStatusTransition`).
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
     delete:
